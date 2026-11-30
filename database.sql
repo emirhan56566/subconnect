@@ -53,13 +53,13 @@ create policy sc_documents_admin on storage.objects for all to authenticated usi
 alter table public.sc_requests add column if not exists closed_at timestamptz;
 alter table public.sc_requests add column if not exists retain_until timestamptz;
 alter table public.sc_requests add column if not exists legal_hold boolean not null default false;
-create or replace function public.sc_set_closed_at() returns trigger language plpgsql set search_path='' as $
+create or replace function public.sc_set_closed_at() returns trigger language plpgsql set search_path='' as $$
 begin
  if new.status in ('Abgeschlossen','Abgelehnt') then
    if old.status not in ('Abgeschlossen','Abgelehnt') or new.closed_at is null then new.closed_at=now(); end if;
  else new.closed_at=null; end if;
  return new;
-end $;
+end $$;
 drop trigger if exists sc_closed_at on public.sc_requests;
 create trigger sc_closed_at before update of status on public.sc_requests for each row execute function public.sc_set_closed_at();
 -- No automatic deletion until storage, backups, tax retention and legal holds are coordinated.
@@ -73,16 +73,16 @@ grant select on public.sc_staff to authenticated;
 drop policy if exists sc_staff_read on public.sc_staff;
 create policy sc_staff_read on public.sc_staff for select to authenticated using(public.sc_is_admin() or user_id=auth.uid());
 alter table public.sc_requests add column if not exists assigned_to uuid references auth.users(id) on delete set null;
-create or replace function public.sc_role() returns text language sql stable security definer set search_path='' as $ select case when public.sc_is_admin() then 'owner' else (select role from public.sc_staff where user_id=auth.uid() and active) end $;
+create or replace function public.sc_role() returns text language sql stable security definer set search_path='' as $$ select case when public.sc_is_admin() then 'owner' else (select role from public.sc_staff where user_id=auth.uid() and active) end $$;
 revoke all on function public.sc_role() from public;
 grant execute on function public.sc_role() to authenticated;
-create or replace function public.sc_case_access(p_id uuid) returns boolean language sql stable security definer set search_path='' as $ select exists(select 1 from public.sc_requests where id=p_id and (public.sc_is_admin() or (public.sc_role() in ('mediator','lead') and assigned_to=auth.uid()))) $;
+create or replace function public.sc_case_access(p_id uuid) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.sc_requests where id=p_id and (public.sc_is_admin() or (public.sc_role() in ('mediator','lead') and assigned_to=auth.uid()))) $$;
 revoke all on function public.sc_case_access(uuid) from public;
 grant execute on function public.sc_case_access(uuid) to authenticated;
 -- Staff receive only explicitly selected case fields via RPC, never direct table access.
-create or replace function public.sc_cases() returns jsonb language sql stable security definer set search_path='' as $
+create or replace function public.sc_cases() returns jsonb language sql stable security definer set search_path='' as $$
  select coalesce(jsonb_agg(jsonb_build_object('id',id,'kind',kind,'created_at',created_at,'status',status,'payload',payload,'internal_note',internal_note,'partner',partner,'follow_up',follow_up,'assigned_to',assigned_to,'commission',case when public.sc_is_admin() then commission else null end) order by created_at desc),'[]'::jsonb) from (select * from public.sc_requests where public.sc_case_access(id) order by created_at desc limit 500) q
-$;
+$$;
 revoke all on function public.sc_cases() from public;
 grant execute on function public.sc_cases() to authenticated;
 create table if not exists public.sc_steps(code text primary key, position integer not null, title text not null);
@@ -104,7 +104,7 @@ revoke all on public.sc_audit from public,anon,authenticated;
 grant select on public.sc_audit to authenticated;
 drop policy if exists sc_audit_read on public.sc_audit;
 create policy sc_audit_read on public.sc_audit for select to authenticated using(public.sc_is_admin());
-create or replace function public.sc_step_save(p_id uuid,p_code text,p_done boolean,p_evidence text) returns void language plpgsql security definer set search_path='' as $
+create or replace function public.sc_step_save(p_id uuid,p_code text,p_done boolean,p_evidence text) returns void language plpgsql security definer set search_path='' as $$
 begin
  if not public.sc_case_access(p_id) then raise exception 'Kein Zugriff'; end if;
  if p_code in ('fee','claim','invoice','close') and not public.sc_is_admin() then raise exception 'Freigabe durch Geschäftsführung erforderlich'; end if;
@@ -112,10 +112,10 @@ begin
  if length(coalesce(p_evidence,''))>2000 then raise exception 'Nachweis zu lang'; end if;
  insert into public.sc_progress(request_id,code,done,evidence,updated_by) values(p_id,p_code,p_done,coalesce(p_evidence,''),auth.uid()) on conflict(request_id,code) do update set done=excluded.done,evidence=excluded.evidence,updated_by=auth.uid(),updated_at=now();
  insert into public.sc_audit(request_id,actor,action) values(p_id,auth.uid(),'SOP:'||p_code||':'||p_done::text);
-end $;
+end $$;
 revoke all on function public.sc_step_save(uuid,text,boolean,text) from public;
 grant execute on function public.sc_step_save(uuid,text,boolean,text) to authenticated;
-create or replace function public.sc_case_save(p_id uuid,p_status text,p_note text,p_partner text,p_follow date,p_commission numeric,p_assigned uuid) returns void language plpgsql security definer set search_path='' as $
+create or replace function public.sc_case_save(p_id uuid,p_status text,p_note text,p_partner text,p_follow date,p_commission numeric,p_assigned uuid) returns void language plpgsql security definer set search_path='' as $$
 begin
  if not public.sc_case_access(p_id) then raise exception 'Kein Zugriff'; end if;
  if p_status not in ('Neu','In Recherche','Kontakt hergestellt','Vermittelt','Abgeschlossen','Abgelehnt') then raise exception 'Ungültiger Status'; end if;
@@ -126,7 +126,7 @@ begin
  if public.sc_is_admin() and p_assigned is not null and not exists(select 1 from public.sc_staff where user_id=p_assigned and active and role in ('mediator','lead')) then raise exception 'Ungültige Zuweisung'; end if;
  update public.sc_requests set status=p_status,internal_note=left(coalesce(p_note,''),12000),partner=left(coalesce(p_partner,''),12000),follow_up=p_follow,commission=case when public.sc_is_admin() then coalesce(p_commission,0) else commission end,assigned_to=case when public.sc_is_admin() then p_assigned else assigned_to end where id=p_id;
  insert into public.sc_audit(request_id,actor,action) values(p_id,auth.uid(),'Status:'||p_status);
-end $;
+end $$;
 revoke all on function public.sc_case_save(uuid,text,text,text,date,numeric,uuid) from public;
 grant execute on function public.sc_case_save(uuid,text,text,text,date,numeric,uuid) to authenticated;
 -- All case writes now go through controlled RPC; remove legacy direct write permission.
@@ -143,7 +143,7 @@ drop policy if exists sc_task_add on public.sc_tasks;
 create policy sc_task_add on public.sc_tasks for insert to authenticated with check(public.sc_case_access(request_id) and length(title) between 3 and 200);
 drop policy if exists sc_task_update on public.sc_tasks;
 create policy sc_task_update on public.sc_tasks for update to authenticated using(public.sc_case_access(request_id)) with check(public.sc_case_access(request_id));
-create or replace function public.sc_initial_task() returns trigger language plpgsql security definer set search_path='' as $ begin insert into public.sc_tasks(request_id,title,due) values(new.id,case when new.kind='sos' then 'SOS-Anfrage zeitnah beurteilen (keine Kundenzusage)' else 'Anfrage qualifizieren' end,current_date); return new; end $;
+create or replace function public.sc_initial_task() returns trigger language plpgsql security definer set search_path='' as $$ begin insert into public.sc_tasks(request_id,title,due) values(new.id,case when new.kind='sos' then 'SOS-Anfrage zeitnah beurteilen (keine Kundenzusage)' else 'Anfrage qualifizieren' end,current_date); return new; end $$;
 drop trigger if exists sc_new_task on public.sc_requests;
 create trigger sc_new_task after insert on public.sc_requests for each row execute function public.sc_initial_task();
 
@@ -160,7 +160,7 @@ do $ declare t text; begin foreach t in array array['sc_customers','sc_contracto
  execute format('grant select on public.%I to authenticated',t);
  execute format('drop policy if exists sc_owner_read on public.%I',t);
  execute format('create policy sc_owner_read on public.%I for select to authenticated using(public.sc_is_admin())',t);
- end loop; end $;
+ end loop; end $$;
 grant insert(name,email,phone,notes),update(name,email,phone,notes) on public.sc_customers to authenticated;
 grant insert(company,trade,region,contact,source,notes,review_due),update(company,trade,region,contact,source,notes,review_due) on public.sc_contractors to authenticated;
 do $ declare t text; begin foreach t in array array['sc_customers','sc_contractors'] loop
@@ -168,14 +168,14 @@ do $ declare t text; begin foreach t in array array['sc_customers','sc_contracto
  execute format('create policy sc_owner_insert on public.%I for insert to authenticated with check(public.sc_is_admin())',t);
  execute format('drop policy if exists sc_owner_update on public.%I',t);
  execute format('create policy sc_owner_update on public.%I for update to authenticated using(public.sc_is_admin()) with check(public.sc_is_admin())',t);
- end loop; end $;
-create or replace function public.sc_link_customer(p_id uuid,p_customer uuid) returns void language plpgsql security definer set search_path='' as $ begin
+ end loop; end $$;
+create or replace function public.sc_link_customer(p_id uuid,p_customer uuid) returns void language plpgsql security definer set search_path='' as $$ begin
  if not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
  if not exists(select 1 from public.sc_customers where id=p_customer) then raise exception 'Kunde fehlt'; end if;
  update public.sc_requests set customer_id=p_customer where id=p_id;
  if not found then raise exception 'Vorgang fehlt'; end if;
  insert into public.sc_audit(request_id,actor,action) values(p_id,auth.uid(),'Kundenakte zugeordnet');
-end $;
+end $$;
 revoke all on function public.sc_link_customer(uuid,uuid) from public;
 grant execute on function public.sc_link_customer(uuid,uuid) to authenticated;
 drop policy if exists sc_owner_read on public.sc_documents;
@@ -184,9 +184,9 @@ grant insert(request_id,path,label) on public.sc_documents to authenticated;
 drop policy if exists sc_doc_add on public.sc_documents;
 create policy sc_doc_add on public.sc_documents for insert to authenticated with check(public.sc_case_access(request_id) and split_part(path,'/',1)=request_id::text and length(label) between 1 and 200);
 -- Storage paths start with the request UUID. Staff can read/upload only assigned cases; no overwrite or deletion from UI.
-create or replace function public.sc_can_access_path(p_path text) returns boolean language plpgsql stable security definer set search_path='' as $ begin
+create or replace function public.sc_can_access_path(p_path text) returns boolean language plpgsql stable security definer set search_path='' as $$ begin
  return public.sc_case_access(split_part(p_path,'/',1)::uuid);
- exception when invalid_text_representation then return false; end $;
+ exception when invalid_text_representation then return false; end $$;
 revoke all on function public.sc_can_access_path(text) from public;
 grant execute on function public.sc_can_access_path(text) to authenticated;
 drop policy if exists sc_documents_admin on storage.objects;
@@ -194,7 +194,7 @@ drop policy if exists sc_documents_read on storage.objects;
 create policy sc_documents_read on storage.objects for select to authenticated using(bucket_id='sc-documents' and public.sc_can_access_path(name));
 drop policy if exists sc_documents_add on storage.objects;
 create policy sc_documents_add on storage.objects for insert to authenticated with check(bucket_id='sc-documents' and public.sc_can_access_path(name));
-create or replace function public.sc_invoice_prepare(p_id uuid) returns uuid language plpgsql security definer set search_path='' as $
+create or replace function public.sc_invoice_prepare(p_id uuid) returns uuid language plpgsql security definer set search_path='' as $$
 declare r public.sc_requests; v uuid;
 begin
  if not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
@@ -204,15 +204,15 @@ begin
  insert into public.sc_invoice_queue(request_id,amount) values(p_id,r.commission) on conflict(request_id) do nothing returning id into v;
  if v is null then select id into v from public.sc_invoice_queue where request_id=p_id; end if;
  return v;
-end $;
+end $$;
 revoke all on function public.sc_invoice_prepare(uuid) from public;
 grant execute on function public.sc_invoice_prepare(uuid) to authenticated;
 -- No automatic external sending: invoice drafts remain in review until verified tax, debtor and provider details exist.
-create or replace function public.sc_case_customer(p_id uuid) returns uuid language sql stable security definer set search_path='' as $ select customer_id from public.sc_requests where id=p_id and public.sc_case_access(id) $;
+create or replace function public.sc_case_customer(p_id uuid) returns uuid language sql stable security definer set search_path='' as $$ select customer_id from public.sc_requests where id=p_id and public.sc_case_access(id) $$;
 revoke all on function public.sc_case_customer(uuid) from public;
 grant execute on function public.sc_case_customer(uuid) to authenticated;
 -- Owner-only review of retention candidates (no automatic deletion).
-create or replace function public.sc_retention_review() returns jsonb language sql stable security definer set search_path='' as $ select coalesce(jsonb_agg(jsonb_build_object('id',id,'closed_at',closed_at)),'[]'::jsonb) from public.sc_requests where public.sc_is_admin() and status='Abgelehnt' and commission=0 and not legal_hold and closed_at<now()-interval '6 months' and (retain_until is null or retain_until<now()) $;
+create or replace function public.sc_retention_review() returns jsonb language sql stable security definer set search_path='' as $$ select coalesce(jsonb_agg(jsonb_build_object('id',id,'closed_at',closed_at)),'[]'::jsonb) from public.sc_requests where public.sc_is_admin() and status='Abgelehnt' and commission=0 and not legal_hold and closed_at<now()-interval '6 months' and (retain_until is null or retain_until<now()) $$;
 revoke all on function public.sc_retention_review() from public;
 grant execute on function public.sc_retention_review() to authenticated;
 
@@ -226,15 +226,15 @@ do $ declare t text; begin foreach t in array array['sc_process_catalog','sc_pro
  execute format('grant select on public.%I to authenticated',t);
  execute format('drop policy if exists sc_owner_read on public.%I',t);
  execute format('create policy sc_owner_read on public.%I for select to authenticated using(public.sc_is_admin())',t);
- end loop; end $;
-create or replace function public.sc_process_start(p_code text,p_title text,p_due date) returns uuid language plpgsql security definer set search_path='' as $ declare v uuid; begin
+ end loop; end $$;
+create or replace function public.sc_process_start(p_code text,p_title text,p_due date) returns uuid language plpgsql security definer set search_path='' as $$ declare v uuid; begin
  if not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
  if length(trim(coalesce(p_title,''))) not between 3 and 200 then raise exception 'Titel erforderlich'; end if;
  insert into public.sc_process_runs(code,title,due) values(p_code,p_title,p_due) returning id into v; return v;
-end $;
+end $$;
 revoke all on function public.sc_process_start(text,text,date) from public;
 grant execute on function public.sc_process_start(text,text,date) to authenticated;
-create or replace function public.sc_process_check(p_run uuid,p_position integer,p_evidence text) returns void language plpgsql security definer set search_path='' as $ declare n integer; begin
+create or replace function public.sc_process_check(p_run uuid,p_position integer,p_evidence text) returns void language plpgsql security definer set search_path='' as $$ declare n integer; begin
  if not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
  perform 1 from public.sc_process_runs where id=p_run and completed_at is null for update;
  if not found then raise exception 'Offener Prozess fehlt'; end if;
@@ -242,11 +242,11 @@ create or replace function public.sc_process_check(p_run uuid,p_position integer
  if n is null or p_position not between 1 and n or length(trim(coalesce(p_evidence,''))) not between 3 and 2000 then raise exception 'Gültiger Schritt und Nachweis erforderlich'; end if;
  insert into public.sc_process_checks(run_id,position,evidence,actor) values(p_run,p_position,p_evidence,auth.uid()) on conflict(run_id,position) do update set evidence=excluded.evidence,actor=auth.uid(),checked_at=now();
  if (select count(*) from public.sc_process_checks where run_id=p_run)=n then update public.sc_process_runs set completed_at=now() where id=p_run; end if;
-end $;
+end $$;
 revoke all on function public.sc_process_check(uuid,integer,text) from public;
 grant execute on function public.sc_process_check(uuid,integer,text) to authenticated;
 -- Operational follow-up view, restricted to assigned case or owner.
-create or replace function public.sc_due_cases() returns jsonb language sql stable security definer set search_path='' as $ select coalesce(jsonb_agg(jsonb_build_object('id',id,'follow_up',follow_up,'kind',kind,'status',status) order by follow_up),'[]'::jsonb) from public.sc_requests where public.sc_case_access(id) and follow_up<=current_date and status not in ('Abgeschlossen','Abgelehnt') $;
+create or replace function public.sc_due_cases() returns jsonb language sql stable security definer set search_path='' as $$ select coalesce(jsonb_agg(jsonb_build_object('id',id,'follow_up',follow_up,'kind',kind,'status',status) order by follow_up),'[]'::jsonb) from public.sc_requests where public.sc_case_access(id) and follow_up<=current_date and status not in ('Abgeschlossen','Abgelehnt') $$;
 revoke all on function public.sc_due_cases() from public;
 grant execute on function public.sc_due_cases() to authenticated;
 
@@ -350,29 +350,29 @@ do $ declare t text; begin foreach t in array array['sc_calendar_rules','sc_cale
  execute format('revoke all on public.%I from public,anon,authenticated',t);
  execute format('grant select on public.%I to authenticated',t);
  execute format('drop policy if exists sc_calendar_read on public.%I',t);
- end loop; end $;
+ end loop; end $$;
 create policy sc_calendar_read on public.sc_calendar_rules for select to authenticated using(public.sc_is_admin());
 create policy sc_calendar_read on public.sc_calendar_config for select to authenticated using(public.sc_is_admin());
 create policy sc_calendar_read on public.sc_calendar_items for select to authenticated using(public.sc_role() is not null and ((category='Persönlich' and assigned_to=auth.uid()) or (category<>'Persönlich' and (public.sc_is_admin() or assigned_to=auth.uid()))));
-create or replace function public.sc_calendar_add(p_title text,p_category text,p_due date,p_assigned uuid) returns uuid language plpgsql security definer set search_path='' as $ declare v uuid; begin
+create or replace function public.sc_calendar_add(p_title text,p_category text,p_due date,p_assigned uuid) returns uuid language plpgsql security definer set search_path='' as $$ declare v uuid; begin
  if public.sc_role() is null then raise exception 'Kein Zugriff'; end if;
  if p_category='Persönlich' then p_assigned=auth.uid(); elsif not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
  if p_assigned is not null and p_assigned<>auth.uid() and not exists(select 1 from public.sc_staff where user_id=p_assigned and active) then raise exception 'Ungültige Zuweisung'; end if;
  insert into public.sc_calendar_items(title,category,due,assigned_to,created_by,confirmed) values(p_title,p_category,p_due,p_assigned,auth.uid(),true) returning id into v; return v;
-end $;
-create or replace function public.sc_calendar_complete(p_id uuid,p_done boolean,p_evidence text) returns void language plpgsql security definer set search_path='' as $ declare r public.sc_calendar_items; begin
+end $$;
+create or replace function public.sc_calendar_complete(p_id uuid,p_done boolean,p_evidence text) returns void language plpgsql security definer set search_path='' as $$ declare r public.sc_calendar_items; begin
  select * into r from public.sc_calendar_items where id=p_id for update;
  if not found or public.sc_role() is null or not ((r.category='Persönlich' and r.assigned_to=auth.uid()) or (r.category<>'Persönlich' and (public.sc_is_admin() or r.assigned_to=auth.uid()))) then raise exception 'Kein Zugriff'; end if;
  if p_done and not r.confirmed then raise exception 'Frist zuerst bestätigen'; end if;
  if p_done and r.category in ('Steuern','Behörden','Personal') and length(trim(coalesce(p_evidence,'')))<3 then raise exception 'Nachweis erforderlich'; end if;
  update public.sc_calendar_items set done=p_done,evidence=left(coalesce(p_evidence,''),2000),updated_at=now() where id=p_id;
-end $;
-create or replace function public.sc_calendar_activate(p_code text,p_active boolean) returns void language plpgsql security definer set search_path='' as $ begin
+end $$;
+create or replace function public.sc_calendar_activate(p_code text,p_active boolean) returns void language plpgsql security definer set search_path='' as $$ begin
  if not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
  if p_active and exists(select 1 from public.sc_calendar_config where active and code<>p_code and ((code like 'VAT-%' and p_code like 'VAT-%') or (code like 'PAYROLL-%' and p_code like 'PAYROLL-%') or (code in ('INCOME-TAX','CORP-TAX') and p_code in ('INCOME-TAX','CORP-TAX')))) then raise exception 'Widersprüchliche Regel zuerst deaktivieren'; end if;
  insert into public.sc_calendar_config(code,active,confirmed_by) values(p_code,p_active,auth.uid()) on conflict(code) do update set active=excluded.active,confirmed_by=auth.uid(),confirmed_at=now();
-end $;
-create or replace function public.sc_calendar_generate(p_year integer) returns integer language plpgsql security definer set search_path='' as $ declare n integer; begin
+end $$;
+create or replace function public.sc_calendar_generate(p_year integer) returns integer language plpgsql security definer set search_path='' as $$ declare n integer; begin
  if not public.sc_is_admin() or p_year not between 2025 and 2100 then raise exception 'Nicht erlaubt'; end if;
  insert into public.sc_calendar_items(title,category,due,rule_code,nominal_date,created_by,confirmed)
  select r.title,r.category,make_date(p_year,m,r.day_of_month),r.code,make_date(p_year,m,r.day_of_month),auth.uid(),r.category='Betrieb'
@@ -380,14 +380,51 @@ create or replace function public.sc_calendar_generate(p_year integer) returns i
  where r.day_of_month is not null and make_date(p_year,m,r.day_of_month)>=(now() at time zone 'Europe/Berlin')::date
  on conflict(rule_code,nominal_date) do nothing;
  get diagnostics n=row_count; return n;
-end $;
-create or replace function public.sc_calendar_confirm(p_id uuid,p_due date) returns void language plpgsql security definer set search_path='' as $ begin
+end $$;
+create or replace function public.sc_calendar_confirm(p_id uuid,p_due date) returns void language plpgsql security definer set search_path='' as $$ begin
  if not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
  update public.sc_calendar_items set due=p_due,confirmed=true,updated_at=now() where id=p_id and category<>'Persönlich' and not done;
  if not found then raise exception 'Offener Unternehmenstermin fehlt'; end if;
-end $;
+end $$;
 revoke all on function public.sc_calendar_add(text,text,date,uuid),public.sc_calendar_complete(uuid,boolean,text),public.sc_calendar_activate(text,boolean),public.sc_calendar_generate(integer),public.sc_calendar_confirm(uuid,date) from public;
 grant execute on function public.sc_calendar_add(text,text,date,uuid),public.sc_calendar_complete(uuid,boolean,text),public.sc_calendar_activate(text,boolean),public.sc_calendar_generate(integer),public.sc_calendar_confirm(uuid,date) to authenticated;
+
+-- Owner-controlled staff access. Authentication accounts must already exist.
+alter table public.sc_staff add column if not exists case_work boolean not null default true;
+alter table public.sc_staff add column if not exists contractor_read boolean not null default false;
+create table if not exists public.sc_staff_audit(id bigint generated always as identity primary key, actor uuid not null, target uuid not null, settings jsonb not null, happened_at timestamptz not null default now());
+alter table public.sc_staff_audit enable row level security;
+revoke all on public.sc_staff_audit from public,anon,authenticated;
+grant select on public.sc_staff_audit to authenticated;
+drop policy if exists sc_staff_audit_owner on public.sc_staff_audit;
+create policy sc_staff_audit_owner on public.sc_staff_audit for select to authenticated using(public.sc_is_admin());
+create or replace function public.sc_permission(p_key text) returns boolean language sql stable security definer set search_path='' as $$
+ select public.sc_is_admin() or coalesce((select case p_key when 'case_work' then case_work and role in ('mediator','lead') when 'contractor_read' then contractor_read else false end from public.sc_staff where user_id=auth.uid() and active),false)
+$$;
+revoke all on function public.sc_permission(text) from public;
+grant execute on function public.sc_permission(text) to authenticated;
+create or replace function public.sc_case_access(p_id uuid) returns boolean language sql stable security definer set search_path='' as $$
+ select exists(select 1 from public.sc_requests where id=p_id and (public.sc_is_admin() or (public.sc_permission('case_work') and assigned_to=auth.uid())))
+$$;
+drop policy if exists sc_owner_read on public.sc_contractors;
+create policy sc_owner_read on public.sc_contractors for select to authenticated using(public.sc_permission('contractor_read'));
+create or replace function public.sc_staff_save(p_email text,p_name text,p_role text,p_active boolean,p_case_work boolean,p_contractor_read boolean) returns uuid language plpgsql security definer set search_path='' as $$
+declare v uuid;
+begin
+ if not public.sc_is_admin() then raise exception 'Nur Geschäftsleitung'; end if;
+ if length(trim(coalesce(p_name,''))) not between 2 and 200 or p_role not in ('mediator','lead','finance') or p_active is null or p_case_work is null or p_contractor_read is null then raise exception 'Ungültige Einstellungen'; end if;
+ select id into v from auth.users where lower(email)=lower(trim(p_email));
+ if v is null then raise exception 'Auth-Konto zuerst in Supabase anlegen'; end if;
+ if exists(select 1 from public.sc_admins where user_id=v) then raise exception 'Geschäftsleitung kann hier nicht geändert werden'; end if;
+ insert into public.sc_staff(user_id,display_name,role,active,case_work,contractor_read) values(v,trim(p_name),p_role,p_active,p_case_work,p_contractor_read) on conflict(user_id) do update set display_name=excluded.display_name,role=excluded.role,active=excluded.active,case_work=excluded.case_work,contractor_read=excluded.contractor_read;
+ insert into public.sc_staff_audit(actor,target,settings) values(auth.uid(),v,jsonb_build_object('role',p_role,'active',p_active,'case_work',p_case_work,'contractor_read',p_contractor_read));
+ return v;
+end $$;
+create or replace function public.sc_staff_list() returns jsonb language sql stable security definer set search_path='' as $$
+ select coalesce(jsonb_agg(to_jsonb(s)||jsonb_build_object('email',u.email) order by s.display_name),'[]'::jsonb) from public.sc_staff s join auth.users u on u.id=s.user_id where public.sc_is_admin()
+$$;
+revoke all on function public.sc_staff_save(text,text,text,boolean,boolean,boolean),public.sc_staff_list() from public;
+grant execute on function public.sc_staff_save(text,text,text,boolean,boolean,boolean),public.sc_staff_list() to authenticated;
 
 commit;
 -- Only after legal review, production spam protection and testing:
