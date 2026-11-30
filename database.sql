@@ -147,6 +147,75 @@ create or replace function public.sc_initial_task() returns trigger language plp
 drop trigger if exists sc_new_task on public.sc_requests;
 create trigger sc_new_task after insert on public.sc_requests for each row execute function public.sc_initial_task();
 
+-- CRM directories, owner-managed, no public registration.
+create table if not exists public.sc_customers(id uuid primary key default gen_random_uuid(),name text not null,email text,phone text,notes text not null default '',created_at timestamptz not null default now());
+create unique index if not exists sc_customer_email_unique on public.sc_customers(lower(trim(email))) where email is not null and trim(email)<>'';
+alter table public.sc_requests add column if not exists customer_id uuid references public.sc_customers(id) on delete set null;
+create table if not exists public.sc_contractors(id uuid primary key default gen_random_uuid(),company text not null,trade text not null,region text not null default '',contact text not null default '',source text not null default '',notes text not null default '',review_due date,created_at timestamptz not null default now());
+create table if not exists public.sc_documents(id uuid primary key default gen_random_uuid(),request_id uuid not null references public.sc_requests(id) on delete cascade,path text not null unique,label text not null,created_at timestamptz not null default now());
+create table if not exists public.sc_invoice_queue(id uuid primary key default gen_random_uuid(),request_id uuid not null unique references public.sc_requests(id) on delete restrict,amount numeric(12,2) not null check(amount>0),state text not null default 'review' check(state in ('review','approved','processing','created','error','cancelled')),external_id text,last_error text,created_at timestamptz not null default now());
+do $ declare t text; begin foreach t in array array['sc_customers','sc_contractors','sc_documents','sc_invoice_queue'] loop
+ execute format('alter table public.%I enable row level security',t);
+ execute format('revoke all on public.%I from public,anon,authenticated',t);
+ execute format('grant select on public.%I to authenticated',t);
+ execute format('drop policy if exists sc_owner_read on public.%I',t);
+ execute format('create policy sc_owner_read on public.%I for select to authenticated using(public.sc_is_admin())',t);
+ end loop; end $;
+grant insert(name,email,phone,notes),update(name,email,phone,notes) on public.sc_customers to authenticated;
+grant insert(company,trade,region,contact,source,notes,review_due),update(company,trade,region,contact,source,notes,review_due) on public.sc_contractors to authenticated;
+do $ declare t text; begin foreach t in array array['sc_customers','sc_contractors'] loop
+ execute format('drop policy if exists sc_owner_insert on public.%I',t);
+ execute format('create policy sc_owner_insert on public.%I for insert to authenticated with check(public.sc_is_admin())',t);
+ execute format('drop policy if exists sc_owner_update on public.%I',t);
+ execute format('create policy sc_owner_update on public.%I for update to authenticated using(public.sc_is_admin()) with check(public.sc_is_admin())',t);
+ end loop; end $;
+create or replace function public.sc_link_customer(p_id uuid,p_customer uuid) returns void language plpgsql security definer set search_path='' as $ begin
+ if not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
+ if not exists(select 1 from public.sc_customers where id=p_customer) then raise exception 'Kunde fehlt'; end if;
+ update public.sc_requests set customer_id=p_customer where id=p_id;
+ if not found then raise exception 'Vorgang fehlt'; end if;
+ insert into public.sc_audit(request_id,actor,action) values(p_id,auth.uid(),'Kundenakte zugeordnet');
+end $;
+revoke all on function public.sc_link_customer(uuid,uuid) from public;
+grant execute on function public.sc_link_customer(uuid,uuid) to authenticated;
+drop policy if exists sc_owner_read on public.sc_documents;
+create policy sc_owner_read on public.sc_documents for select to authenticated using(public.sc_case_access(request_id));
+grant insert(request_id,path,label) on public.sc_documents to authenticated;
+drop policy if exists sc_doc_add on public.sc_documents;
+create policy sc_doc_add on public.sc_documents for insert to authenticated with check(public.sc_case_access(request_id) and split_part(path,'/',1)=request_id::text and length(label) between 1 and 200);
+-- Storage paths start with the request UUID. Staff can read/upload only assigned cases; no overwrite or deletion from UI.
+create or replace function public.sc_can_access_path(p_path text) returns boolean language plpgsql stable security definer set search_path='' as $ begin
+ return public.sc_case_access(split_part(p_path,'/',1)::uuid);
+ exception when invalid_text_representation then return false; end $;
+revoke all on function public.sc_can_access_path(text) from public;
+grant execute on function public.sc_can_access_path(text) to authenticated;
+drop policy if exists sc_documents_admin on storage.objects;
+drop policy if exists sc_documents_read on storage.objects;
+create policy sc_documents_read on storage.objects for select to authenticated using(bucket_id='sc-documents' and public.sc_can_access_path(name));
+drop policy if exists sc_documents_add on storage.objects;
+create policy sc_documents_add on storage.objects for insert to authenticated with check(bucket_id='sc-documents' and public.sc_can_access_path(name));
+create or replace function public.sc_invoice_prepare(p_id uuid) returns uuid language plpgsql security definer set search_path='' as $
+declare r public.sc_requests; v uuid;
+begin
+ if not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
+ select * into r from public.sc_requests where id=p_id for update;
+ if not found or r.commission<=0 or r.status not in ('Vermittelt','Abgeschlossen') or r.customer_id is null then raise exception 'Vermittlung, Kunde und Provision erforderlich'; end if;
+ if exists(select 1 from (values('fee'),('contract'),('claim'),('invoice')) required(code) where not exists(select 1 from public.sc_progress p where p.request_id=p_id and p.code=required.code and p.done)) then raise exception 'Freigaben und Nachweise fehlen'; end if;
+ insert into public.sc_invoice_queue(request_id,amount) values(p_id,r.commission) on conflict(request_id) do nothing returning id into v;
+ if v is null then select id into v from public.sc_invoice_queue where request_id=p_id; end if;
+ return v;
+end $;
+revoke all on function public.sc_invoice_prepare(uuid) from public;
+grant execute on function public.sc_invoice_prepare(uuid) to authenticated;
+-- No automatic external sending: invoice drafts remain in review until verified tax, debtor and provider details exist.
+create or replace function public.sc_case_customer(p_id uuid) returns uuid language sql stable security definer set search_path='' as $ select customer_id from public.sc_requests where id=p_id and public.sc_case_access(id) $;
+revoke all on function public.sc_case_customer(uuid) from public;
+grant execute on function public.sc_case_customer(uuid) to authenticated;
+-- Owner-only review of retention candidates (no automatic deletion).
+create or replace function public.sc_retention_review() returns jsonb language sql stable security definer set search_path='' as $ select coalesce(jsonb_agg(jsonb_build_object('id',id,'closed_at',closed_at)),'[]'::jsonb) from public.sc_requests where public.sc_is_admin() and status='Abgelehnt' and commission=0 and not legal_hold and closed_at<now()-interval '6 months' and (retain_until is null or retain_until<now()) $;
+revoke all on function public.sc_retention_review() from public;
+grant execute on function public.sc_retention_review() to authenticated;
+
 commit;
 -- Only after legal review, production spam protection and testing:
 -- update public.sc_launch_control set intake_enabled=true where singleton;
