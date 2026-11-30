@@ -1,2 +1,3 @@
-// Public Supabase project URL and publishable/anon key ONLY. Never service_role.
-window.SC_CONFIG={url:'',key:'',email:'',phone:'',whatsapp:'',company:'',address:'',representative:''};
+// Public configuration only. Never enter a service_role key or other secret.
+// Keep launchApproved false until legal review, production hosting, data protection and abuse prevention are complete.
+window.SC_CONFIG={url:'',key:'',email:'',phone:'',whatsapp:'',company:'',address:'',representative:'',register:'',taxId:'',authority:'',dispute:'',dpo:'',hostDetails:'',databaseDetails:'',mailDetails:'',launchApproved:false};
