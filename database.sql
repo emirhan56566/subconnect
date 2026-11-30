@@ -65,6 +65,88 @@ create trigger sc_closed_at before update of status on public.sc_requests for ea
 -- No automatic deletion until storage, backups, tax retention and legal holds are coordinated.
 -- Review candidates privately using SQL Editor, excluding commissioned and potentially contract-related requests:
 -- select id,closed_at from public.sc_requests where status='Abgelehnt' and commission=0 and not legal_hold and closed_at < now()-interval '6 months' and (retain_until is null or retain_until < now());
+-- ERP module: owner-only financial permissions, assigned cases for staff.
+create table if not exists public.sc_staff(user_id uuid primary key references auth.users(id) on delete cascade, display_name text not null, role text not null check(role in ('mediator','finance','lead')), active boolean not null default true);
+alter table public.sc_staff enable row level security;
+revoke all on public.sc_staff from public,anon,authenticated;
+grant select on public.sc_staff to authenticated;
+drop policy if exists sc_staff_read on public.sc_staff;
+create policy sc_staff_read on public.sc_staff for select to authenticated using(public.sc_is_admin() or user_id=auth.uid());
+alter table public.sc_requests add column if not exists assigned_to uuid references auth.users(id) on delete set null;
+create or replace function public.sc_role() returns text language sql stable security definer set search_path='' as $ select case when public.sc_is_admin() then 'owner' else (select role from public.sc_staff where user_id=auth.uid() and active) end $;
+revoke all on function public.sc_role() from public;
+grant execute on function public.sc_role() to authenticated;
+create or replace function public.sc_case_access(p_id uuid) returns boolean language sql stable security definer set search_path='' as $ select exists(select 1 from public.sc_requests where id=p_id and (public.sc_is_admin() or (public.sc_role() in ('mediator','lead') and assigned_to=auth.uid()))) $;
+revoke all on function public.sc_case_access(uuid) from public;
+grant execute on function public.sc_case_access(uuid) to authenticated;
+-- Staff receive only explicitly selected case fields via RPC, never direct table access.
+create or replace function public.sc_cases() returns jsonb language sql stable security definer set search_path='' as $
+ select coalesce(jsonb_agg(jsonb_build_object('id',id,'kind',kind,'created_at',created_at,'status',status,'payload',payload,'internal_note',internal_note,'partner',partner,'follow_up',follow_up,'assigned_to',assigned_to,'commission',case when public.sc_is_admin() then commission else null end) order by created_at desc),'[]'::jsonb) from (select * from public.sc_requests where public.sc_case_access(id) order by created_at desc limit 500) q
+$;
+revoke all on function public.sc_cases() from public;
+grant execute on function public.sc_cases() to authenticated;
+create table if not exists public.sc_steps(code text primary key, position integer not null, title text not null);
+insert into public.sc_steps values ('qualify',1,'Anfrage qualifizieren'),('customer',2,'Kundenakte zuordnen'),('scope',3,'Projektanforderungen bestätigen'),('fee',4,'Vergütung vereinbaren'),('research',5,'Fachbetriebe recherchieren'),('evidence',6,'Nachweise beurteilen'),('capacity',7,'Kapazitäten erfragen'),('privacy',8,'Datenweitergabe abstimmen'),('handover',9,'Kontaktvermittlung dokumentieren'),('contract',10,'Hauptvertrag nachverfolgen'),('claim',11,'Provisionsanspruch prüfen'),('invoice',12,'Rechnungsfreigabe vorbereiten'),('close',13,'Vorgang abschließen') on conflict(code) do nothing;
+alter table public.sc_steps enable row level security;
+revoke all on public.sc_steps from public,anon,authenticated;
+grant select on public.sc_steps to authenticated;
+drop policy if exists sc_steps_read on public.sc_steps;
+create policy sc_steps_read on public.sc_steps for select to authenticated using(public.sc_role() is not null);
+create table if not exists public.sc_progress(request_id uuid references public.sc_requests(id) on delete cascade, code text references public.sc_steps(code), done boolean not null default false, evidence text not null default '', updated_at timestamptz not null default now(), updated_by uuid references auth.users(id), primary key(request_id,code));
+alter table public.sc_progress enable row level security;
+revoke all on public.sc_progress from public,anon,authenticated;
+grant select on public.sc_progress to authenticated;
+drop policy if exists sc_progress_read on public.sc_progress;
+create policy sc_progress_read on public.sc_progress for select to authenticated using(public.sc_case_access(request_id));
+create table if not exists public.sc_audit(id bigint generated always as identity primary key, request_id uuid references public.sc_requests(id) on delete cascade, actor uuid references auth.users(id), action text not null, happened_at timestamptz not null default now());
+alter table public.sc_audit enable row level security;
+revoke all on public.sc_audit from public,anon,authenticated;
+grant select on public.sc_audit to authenticated;
+drop policy if exists sc_audit_read on public.sc_audit;
+create policy sc_audit_read on public.sc_audit for select to authenticated using(public.sc_is_admin());
+create or replace function public.sc_step_save(p_id uuid,p_code text,p_done boolean,p_evidence text) returns void language plpgsql security definer set search_path='' as $
+begin
+ if not public.sc_case_access(p_id) then raise exception 'Kein Zugriff'; end if;
+ if p_code in ('fee','claim','invoice','close') and not public.sc_is_admin() then raise exception 'Freigabe durch Geschäftsführung erforderlich'; end if;
+ if p_done and length(trim(coalesce(p_evidence,'')))<3 then raise exception 'Nachweis erforderlich'; end if;
+ if length(coalesce(p_evidence,''))>2000 then raise exception 'Nachweis zu lang'; end if;
+ insert into public.sc_progress(request_id,code,done,evidence,updated_by) values(p_id,p_code,p_done,coalesce(p_evidence,''),auth.uid()) on conflict(request_id,code) do update set done=excluded.done,evidence=excluded.evidence,updated_by=auth.uid(),updated_at=now();
+ insert into public.sc_audit(request_id,actor,action) values(p_id,auth.uid(),'SOP:'||p_code||':'||p_done::text);
+end $;
+revoke all on function public.sc_step_save(uuid,text,boolean,text) from public;
+grant execute on function public.sc_step_save(uuid,text,boolean,text) to authenticated;
+create or replace function public.sc_case_save(p_id uuid,p_status text,p_note text,p_partner text,p_follow date,p_commission numeric,p_assigned uuid) returns void language plpgsql security definer set search_path='' as $
+begin
+ if not public.sc_case_access(p_id) then raise exception 'Kein Zugriff'; end if;
+ if p_status not in ('Neu','In Recherche','Kontakt hergestellt','Vermittelt','Abgeschlossen','Abgelehnt') then raise exception 'Ungültiger Status'; end if;
+ if p_status in ('Vermittelt','Abgeschlossen','Abgelehnt') and not public.sc_is_admin() then raise exception 'Geschäftsführung erforderlich'; end if;
+ if p_status in ('Kontakt hergestellt','Vermittelt','Abgeschlossen') and not exists(select 1 from public.sc_progress where request_id=p_id and code='handover' and done) then raise exception 'Vermittlungsnachweis fehlt'; end if;
+ if p_status in ('Vermittelt','Abgeschlossen') and not exists(select 1 from public.sc_progress where request_id=p_id and code='contract' and done) then raise exception 'Vertragsnachweis fehlt'; end if;
+ if p_status='Abgeschlossen' and not exists(select 1 from public.sc_progress where request_id=p_id and code='close' and done) then raise exception 'Abschlussfreigabe fehlt'; end if;
+ if public.sc_is_admin() and p_assigned is not null and not exists(select 1 from public.sc_staff where user_id=p_assigned and active and role in ('mediator','lead')) then raise exception 'Ungültige Zuweisung'; end if;
+ update public.sc_requests set status=p_status,internal_note=left(coalesce(p_note,''),12000),partner=left(coalesce(p_partner,''),12000),follow_up=p_follow,commission=case when public.sc_is_admin() then coalesce(p_commission,0) else commission end,assigned_to=case when public.sc_is_admin() then p_assigned else assigned_to end where id=p_id;
+ insert into public.sc_audit(request_id,actor,action) values(p_id,auth.uid(),'Status:'||p_status);
+end $;
+revoke all on function public.sc_case_save(uuid,text,text,text,date,numeric,uuid) from public;
+grant execute on function public.sc_case_save(uuid,text,text,text,date,numeric,uuid) to authenticated;
+-- All case writes now go through controlled RPC; remove legacy direct write permission.
+revoke update(status,internal_note,partner,commission,follow_up) on public.sc_requests from authenticated;
+create table if not exists public.sc_tasks(id uuid primary key default gen_random_uuid(),request_id uuid references public.sc_requests(id) on delete cascade,title text not null,due date,done boolean not null default false,created_at timestamptz default now());
+alter table public.sc_tasks enable row level security;
+revoke all on public.sc_tasks from public,anon,authenticated;
+grant select on public.sc_tasks to authenticated;
+grant update(done) on public.sc_tasks to authenticated;
+grant insert(request_id,title,due) on public.sc_tasks to authenticated;
+drop policy if exists sc_task_read on public.sc_tasks;
+create policy sc_task_read on public.sc_tasks for select to authenticated using(public.sc_case_access(request_id));
+drop policy if exists sc_task_add on public.sc_tasks;
+create policy sc_task_add on public.sc_tasks for insert to authenticated with check(public.sc_case_access(request_id) and length(title) between 3 and 200);
+drop policy if exists sc_task_update on public.sc_tasks;
+create policy sc_task_update on public.sc_tasks for update to authenticated using(public.sc_case_access(request_id)) with check(public.sc_case_access(request_id));
+create or replace function public.sc_initial_task() returns trigger language plpgsql security definer set search_path='' as $ begin insert into public.sc_tasks(request_id,title,due) values(new.id,case when new.kind='sos' then 'SOS-Anfrage zeitnah beurteilen (keine Kundenzusage)' else 'Anfrage qualifizieren' end,current_date); return new; end $;
+drop trigger if exists sc_new_task on public.sc_requests;
+create trigger sc_new_task after insert on public.sc_requests for each row execute function public.sc_initial_task();
+
 commit;
 -- Only after legal review, production spam protection and testing:
 -- update public.sc_launch_control set intake_enabled=true where singleton;
