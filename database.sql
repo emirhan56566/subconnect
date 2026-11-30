@@ -316,6 +316,79 @@ insert into public.sc_process_catalog(code,title,area,checklist) values
 ('QM-03','Fachbetriebsnachweise bewerten','Qualität','["Freigegebene Original-SOP QM-03 aus der Unternehmenszentrale öffnen; Zuständigkeit und Auslöser prüfen","SOP vollständig ausführen; erforderliche Unterlagen und Entscheidungen dokumentieren","Ergebnis, offene Ausnahmen und erforderliche Freigabe prüfen; Abschlussnachweis hinterlegen"]'::jsonb)
 on conflict(code) do nothing;
 
+-- Calendar and personal worklist. Dates use Europe/Berlin; statutory rules require explicit confirmation.
+create table if not exists public.sc_calendar_rules(code text primary key,title text not null,category text not null,source text not null,frequency text not null,months integer[] not null default '{}',day_of_month integer,notes text not null);
+insert into public.sc_calendar_rules(code,title,category,source,frequency,months,day_of_month,notes) values
+('VAT-M','Umsatzsteuer-Voranmeldung monatlich','Steuern','https://www.gesetze-im-internet.de/ustg_1980/__18.html','monthly',array[1,2,3,4,5,6,7,8,9,10,11,12],10,'Nur bei monatlicher Pflicht ohne Dauerfristverlängerung; Vorperiode; Feiertage und Bescheid prüfen.'),
+('VAT-Q','Umsatzsteuer-Voranmeldung quartalsweise','Steuern','https://www.gesetze-im-internet.de/ustg_1980/__18.html','quarterly',array[1,4,7,10],10,'Nur bei quartalsweiser Pflicht ohne Dauerfristverlängerung.'),
+('VAT-M-DFV','Umsatzsteuer-Voranmeldung monatlich mit Dauerfristverlängerung','Steuern','https://www.gesetze-im-internet.de/ustdv_1980/__46.html','monthly',array[1,2,3,4,5,6,7,8,9,10,11,12],10,'Nur bei bestätigter Dauerfristverlängerung; vorletzter Monat. Sondervorauszahlung separat prüfen.'),
+('VAT-Q-DFV','Umsatzsteuer-Voranmeldung quartalsweise mit Dauerfristverlängerung','Steuern','https://www.gesetze-im-internet.de/ustdv_1980/__46.html','quarterly',array[2,5,8,11],10,'Nur bei bestätigter Dauerfristverlängerung.'),
+('TRADE-TAX','Gewerbesteuer-Vorauszahlung','Steuern','https://www.gesetze-im-internet.de/gewstg/__19.html','quarterly',array[2,5,8,11],15,'Nur bei festgesetzten Vorauszahlungen; Bescheid maßgeblich.'),
+('INCOME-TAX','Einkommensteuer-Vorauszahlung','Steuern','https://www.gesetze-im-internet.de/estg/__37.html','quarterly',array[3,6,9,12],10,'Persönliche Steuer des Inhabers; nur bei Festsetzung; vertraulich.'),
+('CORP-TAX','Körperschaftsteuer-Vorauszahlung','Steuern','https://www.gesetze-im-internet.de/kstg_1977/__31.html','quarterly',array[3,6,9,12],10,'Nur bei entsprechender Rechtsform und Festsetzung.'),
+('PAYROLL-M','Lohnsteuer-Anmeldung monatlich','Personal','https://www.gesetze-im-internet.de/estg/__41a.html','monthly',array[1,2,3,4,5,6,7,8,9,10,11,12],10,'Nur bei bestätigtem monatlichem Anmeldungszeitraum.'),
+('PAYROLL-Q','Lohnsteuer-Anmeldung quartalsweise','Personal','https://www.gesetze-im-internet.de/estg/__41a.html','quarterly',array[1,4,7,10],10,'Nur bei bestätigtem quartalsweisem Anmeldungszeitraum.'),
+('PAYROLL-Y','Lohnsteuer-Anmeldung jährlich','Personal','https://www.gesetze-im-internet.de/estg/__41a.html','annual',array[1],10,'Nur bei bestätigtem jährlichem Anmeldungszeitraum.'),
+('SOCIAL','Sozialversicherungsbeiträge und Beitragsnachweis','Personal','https://www.gesetze-im-internet.de/sgb_4/__23.html','manual','{}',null,'Drittletzter Bankarbeitstag; Beitragsnachweis früher; offiziellen Kalender der Einzugsstelle übernehmen.'),
+('ANNUAL-TAX','Jahressteuererklärungen','Steuern','https://www.gesetze-im-internet.de/ao_1977/__149.html','manual','{}',null,'Abgabefrist nach Steuerjahr, Beratung und Bescheid prüfen.'),
+('TRADE-REGISTER','Gewerbeanmeldung oder Ummeldung','Behörden','https://www.gesetze-im-internet.de/gewo/__14.html','manual','{}',null,'Anlassbezogen; vor/bei Tätigkeitsaufnahme bzw. Änderung klären.'),
+('TAX-REGISTER','Fragebogen steuerliche Erfassung','Behörden','https://www.gesetze-im-internet.de/ao_1977/__138.html','manual','{}',null,'Anlassbezogen; Beginn und Monatsfrist prüfen.'),
+('BG','Berufsgenossenschaft Anmeldung und Meldungen','Behörden','https://www.gesetze-im-internet.de/sgb_7/__192.html','manual','{}',null,'Zuständigkeit, Aufnahmefrist und jährliche Meldungen prüfen.'),
+('IHK','IHK Beitragsbescheid und Rückfragen','Behörden','https://www.ihk.de/','manual','{}',null,'Bescheidabhängig; tatsächliche Frist erfassen.'),
+('DISCLOSURE','Jahresabschluss Offenlegung oder Hinterlegung','Behörden','https://www.gesetze-im-internet.de/hgb/__325.html','manual','{}',null,'Nur bei entsprechender Rechtsform; Geschäftsjahr und Sonderregeln prüfen.'),
+('INSURANCE','Versicherungsprüfung und Verlängerung','Betrieb','SOP 22 / Versicherungspolice','manual','{}',null,'Vertragsdatum und Kündigungsfrist übernehmen.'),
+('MONTH-END','Monatsabschluss Lexware','Betrieb','FIN-04','monthly',array[1,2,3,4,5,6,7,8,9,10,11,12],5,'Interne Planfrist, keine gesetzliche Frist.'),
+('KPI','Monatlicher Geschäftsbericht','Betrieb','CTRL-02','monthly',array[1,2,3,4,5,6,7,8,9,10,11,12],7,'Interne Planfrist.'),
+('PRIVACY','Lösch- und Aufbewahrungsprüfung','Betrieb','OPS-16','monthly',array[1,2,3,4,5,6,7,8,9,10,11,12],15,'Keine automatische Löschung.'),
+('SAFETY','Arbeitsschutz und Unterweisungsprüfung','Personal','SAFE-01 / SAFE-02','manual','{}',null,'Bei Einstellung, Änderung und erforderlicher Wiederholung.'),
+('NOTICE','Individuelle Behörden- oder Bescheidfrist','Behörden','Bescheid / Schreiben','manual','{}',null,'Konkrete Frist aus Originalschreiben übernehmen.')
+on conflict(code) do nothing;
+create table if not exists public.sc_calendar_config(code text primary key references public.sc_calendar_rules(code),confirmed_by uuid references auth.users(id),confirmed_at timestamptz not null default now(),active boolean not null default true);
+create table if not exists public.sc_calendar_items(id uuid primary key default gen_random_uuid(),title text not null check(length(trim(title)) between 3 and 200),category text not null check(category in ('Steuern','Behörden','Betrieb','Personal','Kunden','Persönlich')),due date not null,assigned_to uuid references auth.users(id) on delete cascade,created_by uuid references auth.users(id),rule_code text references public.sc_calendar_rules(code),nominal_date date,confirmed boolean not null default false,done boolean not null default false,evidence text not null default '',created_at timestamptz not null default now(),updated_at timestamptz not null default now(),unique(rule_code,nominal_date));
+do $ declare t text; begin foreach t in array array['sc_calendar_rules','sc_calendar_config','sc_calendar_items'] loop
+ execute format('alter table public.%I enable row level security',t);
+ execute format('revoke all on public.%I from public,anon,authenticated',t);
+ execute format('grant select on public.%I to authenticated',t);
+ execute format('drop policy if exists sc_calendar_read on public.%I',t);
+ end loop; end $;
+create policy sc_calendar_read on public.sc_calendar_rules for select to authenticated using(public.sc_is_admin());
+create policy sc_calendar_read on public.sc_calendar_config for select to authenticated using(public.sc_is_admin());
+create policy sc_calendar_read on public.sc_calendar_items for select to authenticated using(public.sc_role() is not null and ((category='Persönlich' and assigned_to=auth.uid()) or (category<>'Persönlich' and (public.sc_is_admin() or assigned_to=auth.uid()))));
+create or replace function public.sc_calendar_add(p_title text,p_category text,p_due date,p_assigned uuid) returns uuid language plpgsql security definer set search_path='' as $ declare v uuid; begin
+ if public.sc_role() is null then raise exception 'Kein Zugriff'; end if;
+ if p_category='Persönlich' then p_assigned=auth.uid(); elsif not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
+ if p_assigned is not null and p_assigned<>auth.uid() and not exists(select 1 from public.sc_staff where user_id=p_assigned and active) then raise exception 'Ungültige Zuweisung'; end if;
+ insert into public.sc_calendar_items(title,category,due,assigned_to,created_by,confirmed) values(p_title,p_category,p_due,p_assigned,auth.uid(),true) returning id into v; return v;
+end $;
+create or replace function public.sc_calendar_complete(p_id uuid,p_done boolean,p_evidence text) returns void language plpgsql security definer set search_path='' as $ declare r public.sc_calendar_items; begin
+ select * into r from public.sc_calendar_items where id=p_id for update;
+ if not found or public.sc_role() is null or not ((r.category='Persönlich' and r.assigned_to=auth.uid()) or (r.category<>'Persönlich' and (public.sc_is_admin() or r.assigned_to=auth.uid()))) then raise exception 'Kein Zugriff'; end if;
+ if p_done and not r.confirmed then raise exception 'Frist zuerst bestätigen'; end if;
+ if p_done and r.category in ('Steuern','Behörden','Personal') and length(trim(coalesce(p_evidence,'')))<3 then raise exception 'Nachweis erforderlich'; end if;
+ update public.sc_calendar_items set done=p_done,evidence=left(coalesce(p_evidence,''),2000),updated_at=now() where id=p_id;
+end $;
+create or replace function public.sc_calendar_activate(p_code text,p_active boolean) returns void language plpgsql security definer set search_path='' as $ begin
+ if not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
+ if p_active and exists(select 1 from public.sc_calendar_config where active and code<>p_code and ((code like 'VAT-%' and p_code like 'VAT-%') or (code like 'PAYROLL-%' and p_code like 'PAYROLL-%') or (code in ('INCOME-TAX','CORP-TAX') and p_code in ('INCOME-TAX','CORP-TAX')))) then raise exception 'Widersprüchliche Regel zuerst deaktivieren'; end if;
+ insert into public.sc_calendar_config(code,active,confirmed_by) values(p_code,p_active,auth.uid()) on conflict(code) do update set active=excluded.active,confirmed_by=auth.uid(),confirmed_at=now();
+end $;
+create or replace function public.sc_calendar_generate(p_year integer) returns integer language plpgsql security definer set search_path='' as $ declare n integer; begin
+ if not public.sc_is_admin() or p_year not between 2025 and 2100 then raise exception 'Nicht erlaubt'; end if;
+ insert into public.sc_calendar_items(title,category,due,rule_code,nominal_date,created_by,confirmed)
+ select r.title,r.category,make_date(p_year,m,r.day_of_month),r.code,make_date(p_year,m,r.day_of_month),auth.uid(),r.category='Betrieb'
+ from public.sc_calendar_rules r join public.sc_calendar_config c on c.code=r.code and c.active cross join lateral unnest(r.months) m
+ where r.day_of_month is not null and make_date(p_year,m,r.day_of_month)>=(now() at time zone 'Europe/Berlin')::date
+ on conflict(rule_code,nominal_date) do nothing;
+ get diagnostics n=row_count; return n;
+end $;
+create or replace function public.sc_calendar_confirm(p_id uuid,p_due date) returns void language plpgsql security definer set search_path='' as $ begin
+ if not public.sc_is_admin() then raise exception 'Nur Geschäftsführung'; end if;
+ update public.sc_calendar_items set due=p_due,confirmed=true,updated_at=now() where id=p_id and category<>'Persönlich' and not done;
+ if not found then raise exception 'Offener Unternehmenstermin fehlt'; end if;
+end $;
+revoke all on function public.sc_calendar_add(text,text,date,uuid),public.sc_calendar_complete(uuid,boolean,text),public.sc_calendar_activate(text,boolean),public.sc_calendar_generate(integer),public.sc_calendar_confirm(uuid,date) from public;
+grant execute on function public.sc_calendar_add(text,text,date,uuid),public.sc_calendar_complete(uuid,boolean,text),public.sc_calendar_activate(text,boolean),public.sc_calendar_generate(integer),public.sc_calendar_confirm(uuid,date) to authenticated;
+
 commit;
 -- Only after legal review, production spam protection and testing:
 -- update public.sc_launch_control set intake_enabled=true where singleton;
