@@ -426,6 +426,90 @@ $$;
 revoke all on function public.sc_staff_save(text,text,text,boolean,boolean,boolean),public.sc_staff_list() from public;
 grant execute on function public.sc_staff_save(text,text,text,boolean,boolean,boolean),public.sc_staff_list() to authenticated;
 
+-- Enterprise work registers. Separate module grants; sensitive records remain owner-only by default.
+create table if not exists public.sc_module_catalog(code text primary key,title text not null,description text not null,delegable boolean not null default true);
+insert into public.sc_module_catalog values
+('sales','Vertrieb und Leads','Potenzielle Aufträge und nächste Schritte',true),
+('communication','Kommunikationshistorie','Manuell dokumentierte Kontakte und Vereinbarungen',true),
+('contracts','Vertragsregister','Vertragsreferenzen, Versionen und Fristen; keine digitale Signatur',true),
+('tickets','Ticket-System','Beschwerden, interne Probleme und Eskalationen',true),
+('procurement','Einkauf und Lieferanten','Bestellungen, Anbieter und Ausgaben',true),
+('subscriptions','Abonnements und Lizenzen','Verlängerungen, Kündigungsfristen und Kosten',true),
+('quality','Qualitätsmanagement','Prüfungen und Verbesserungen',true),
+('privacy','Datenschutz','Anfragen und Vorfälle; keine automatische Löschung',false),
+('authority','Behördenmanagement','Bescheide und Nachweise',false),
+('hr','Personalorganisation','Organisatorische Aufgaben, keine Lohnabrechnung oder Gesundheitsakten',false),
+('coverage','Vertretungsmanagement','Übergaben und Zuständigkeiten; keine automatische Rechteübertragung',true),
+('knowledge','Wissensmanagement','Freigegebene SOP-Referenzen',true),
+('automation','Automatisierungsregister','Manuelle Betriebsnachweise und Fehlerbehandlung',false),
+('monitoring','Systemüberwachung','Manuelle Prüfungen, Störungen und Wiederherstellung',false),
+('controlling','Controlling','Manuell erfasste Plan- und Istwerte',false),
+('receivables','Forderungsmanagement','Lexware-Referenzen und Zahlungskontrolle',false),
+('documents','Dokumentenregister','Versions- und Ablagereferenzen',true),
+('marketing','Marketing','Kampagnen und Auswertung',true),
+('risk','Risiko und Notfallmanagement','Risiken, Notfalltests und Maßnahmen',false)
+on conflict(code) do nothing;
+create table if not exists public.sc_module_grants(user_id uuid references public.sc_staff(user_id) on delete cascade,module text references public.sc_module_catalog(code),level integer not null check(level between 1 and 2),primary key(user_id,module));
+create table if not exists public.sc_business_records(id uuid primary key default gen_random_uuid(),module text not null references public.sc_module_catalog(code),title text not null check(length(trim(title)) between 3 and 200),details text not null default '' check(length(details)<=12000),status text not null default 'open' check(status in ('open','working','review','done','cancelled')),due date,request_id uuid references public.sc_requests(id) on delete set null,assigned_to uuid references auth.users(id) on delete set null,reference text not null default '' check(length(reference)<=500),amount numeric(14,2),created_by uuid references auth.users(id),created_at timestamptz not null default now(),updated_at timestamptz not null default now());
+create table if not exists public.sc_approvals(id uuid primary key default gen_random_uuid(),record_id uuid not null references public.sc_business_records(id) on delete restrict,requested_by uuid references auth.users(id),reason text not null check(length(trim(reason)) between 3 and 2000),state text not null default 'pending' check(state in ('pending','approved','rejected')),decision_note text,decided_by uuid references auth.users(id),created_at timestamptz not null default now(),decided_at timestamptz);
+create unique index if not exists sc_one_pending_approval on public.sc_approvals(record_id) where state='pending';
+create table if not exists public.sc_record_audit(id bigint generated always as identity primary key,record_id uuid references public.sc_business_records(id),actor uuid references auth.users(id),action text not null,happened_at timestamptz not null default now());
+do $ declare t text; begin foreach t in array array['sc_module_catalog','sc_module_grants','sc_business_records','sc_approvals','sc_record_audit'] loop
+ execute format('alter table public.%I enable row level security',t);
+ execute format('revoke all on public.%I from public,anon,authenticated',t);
+ execute format('grant select on public.%I to authenticated',t);
+ execute format('drop policy if exists sc_enterprise_read on public.%I',t);
+ end loop; end $;
+create or replace function public.sc_module_level(p_module text) returns integer language sql stable security definer set search_path='' as $ select case when public.sc_is_admin() then 4 else coalesce((select g.level from public.sc_module_grants g join public.sc_staff s on s.user_id=g.user_id join public.sc_module_catalog c on c.code=g.module where g.user_id=auth.uid() and g.module=p_module and s.active and c.delegable),0) end $;
+create or replace function public.sc_record_access(p_id uuid,p_level integer) returns boolean language sql stable security definer set search_path='' as $ select exists(select 1 from public.sc_business_records r where r.id=p_id and public.sc_module_level(r.module)>=p_level and (public.sc_is_admin() or (r.assigned_to=auth.uid() and (r.request_id is null or public.sc_case_access(r.request_id))))) $;
+create policy sc_enterprise_read on public.sc_module_catalog for select to authenticated using(public.sc_module_level(code)>0);
+create policy sc_enterprise_read on public.sc_module_grants for select to authenticated using(public.sc_is_admin() or (user_id=auth.uid() and public.sc_role() is not null));
+create policy sc_enterprise_read on public.sc_business_records for select to authenticated using(public.sc_record_access(id,1));
+create policy sc_enterprise_read on public.sc_approvals for select to authenticated using(public.sc_is_admin() or (requested_by=auth.uid() and public.sc_record_access(record_id,1)));
+create policy sc_enterprise_read on public.sc_record_audit for select to authenticated using(public.sc_is_admin());
+create or replace function public.sc_grant_module(p_user uuid,p_module text,p_level integer) returns void language plpgsql security definer set search_path='' as $ begin
+ if not public.sc_is_admin() or p_level is null or p_level not between 0 and 2 or not exists(select 1 from public.sc_module_catalog where code=p_module and delegable) or not exists(select 1 from public.sc_staff where user_id=p_user) then raise exception 'Ungültige Freigabe'; end if;
+ if p_level=0 then delete from public.sc_module_grants where user_id=p_user and module=p_module; else insert into public.sc_module_grants values(p_user,p_module,p_level) on conflict(user_id,module) do update set level=excluded.level; end if;
+ insert into public.sc_staff_audit(actor,target,settings) values(auth.uid(),p_user,jsonb_build_object('module',p_module,'level',p_level));
+end $;
+create or replace function public.sc_record_save(p_id uuid,p_module text,p_title text,p_details text,p_status text,p_due date,p_request uuid,p_assigned uuid,p_reference text,p_amount numeric) returns uuid language plpgsql security definer set search_path='' as $ declare v uuid; begin
+ if public.sc_module_level(p_module)<2 then raise exception 'Kein Bearbeitungsrecht'; end if;
+ if p_status not in ('open','working','review','done','cancelled') then raise exception 'Ungültiger Status'; end if;
+ if not public.sc_is_admin() then
+  p_assigned=auth.uid();
+  if p_status in ('review','done','cancelled') then raise exception 'Geschäftsleitung entscheidet'; end if;
+  if p_request is not null and not public.sc_case_access(p_request) then raise exception 'Kein Auftragszugriff'; end if;
+ end if;
+ if p_assigned is not null and not exists(select 1 from public.sc_staff where user_id=p_assigned and active) and p_assigned<>auth.uid() then raise exception 'Ungültige Zuweisung'; end if;
+ if p_id is null then
+ insert into public.sc_business_records(module,title,details,status,due,request_id,assigned_to,reference,amount,created_by) values(p_module,p_title,coalesce(p_details,''),p_status,p_due,p_request,p_assigned,coalesce(p_reference,''),p_amount,auth.uid()) returning id into v;
+ else
+ perform 1 from public.sc_business_records where id=p_id and module=p_module and public.sc_record_access(id,2) for update;
+ if not found then raise exception 'Kein Zugriff'; end if;
+ if exists(select 1 from public.sc_approvals where record_id=p_id and state='pending') then raise exception 'Offene Freigabe zuerst entscheiden'; end if;
+ update public.sc_business_records set title=p_title,details=coalesce(p_details,''),status=p_status,due=p_due,request_id=p_request,assigned_to=p_assigned,reference=coalesce(p_reference,''),amount=p_amount,updated_at=now() where id=p_id; v=p_id;
+ end if;
+ insert into public.sc_record_audit(record_id,actor,action) values(v,auth.uid(),'Datensatz gespeichert');
+ return v;
+end $;
+create or replace function public.sc_approval_request(p_id uuid,p_reason text) returns uuid language plpgsql security definer set search_path='' as $ declare v uuid; begin
+ if not public.sc_record_access(p_id,2) then raise exception 'Kein Zugriff'; end if;
+ perform 1 from public.sc_business_records where id=p_id and status in ('open','working') for update;
+ if not found then raise exception 'Vorgang nicht offen'; end if;
+ insert into public.sc_approvals(record_id,requested_by,reason) values(p_id,auth.uid(),p_reason) returning id into v;
+ update public.sc_business_records set status='review',updated_at=now() where id=p_id;
+ insert into public.sc_record_audit(record_id,actor,action) values(p_id,auth.uid(),'Freigabe beantragt'); return v;
+end $;
+create or replace function public.sc_approval_decide(p_id uuid,p_approve boolean,p_note text) returns void language plpgsql security definer set search_path='' as $ declare v uuid; begin
+ if not public.sc_is_admin() or p_approve is null or length(trim(coalesce(p_note,''))) not between 3 and 2000 then raise exception 'Geschäftsleitung und Begründung erforderlich'; end if;
+ update public.sc_approvals set state=case when p_approve then 'approved' else 'rejected' end,decision_note=p_note,decided_by=auth.uid(),decided_at=now() where id=p_id and state='pending' returning record_id into v;
+ if not found then raise exception 'Keine offene Freigabe'; end if;
+ update public.sc_business_records set status=case when p_approve then 'done' else 'working' end,updated_at=now() where id=v;
+ insert into public.sc_record_audit(record_id,actor,action) values(v,auth.uid(),case when p_approve then 'Freigabe genehmigt' else 'Freigabe abgelehnt' end);
+end $;
+revoke all on function public.sc_module_level(text),public.sc_record_access(uuid,integer),public.sc_grant_module(uuid,text,integer),public.sc_record_save(uuid,text,text,text,text,date,uuid,uuid,text,numeric),public.sc_approval_request(uuid,text),public.sc_approval_decide(uuid,boolean,text) from public;
+grant execute on function public.sc_module_level(text),public.sc_record_access(uuid,integer),public.sc_grant_module(uuid,text,integer),public.sc_record_save(uuid,text,text,text,text,date,uuid,uuid,text,numeric),public.sc_approval_request(uuid,text),public.sc_approval_decide(uuid,boolean,text) to authenticated;
+
 commit;
 -- Only after legal review, production spam protection and testing:
 -- update public.sc_launch_control set intake_enabled=true where singleton;
