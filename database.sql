@@ -154,7 +154,7 @@ alter table public.sc_requests add column if not exists customer_id uuid referen
 create table if not exists public.sc_contractors(id uuid primary key default gen_random_uuid(),company text not null,trade text not null,region text not null default '',contact text not null default '',source text not null default '',notes text not null default '',review_due date,created_at timestamptz not null default now());
 create table if not exists public.sc_documents(id uuid primary key default gen_random_uuid(),request_id uuid not null references public.sc_requests(id) on delete cascade,path text not null unique,label text not null,created_at timestamptz not null default now());
 create table if not exists public.sc_invoice_queue(id uuid primary key default gen_random_uuid(),request_id uuid not null unique references public.sc_requests(id) on delete restrict,amount numeric(12,2) not null check(amount>0),state text not null default 'review' check(state in ('review','approved','processing','created','error','cancelled')),external_id text,last_error text,created_at timestamptz not null default now());
-do $ declare t text; begin foreach t in array array['sc_customers','sc_contractors','sc_documents','sc_invoice_queue'] loop
+do $$ declare t text; begin foreach t in array array['sc_customers','sc_contractors','sc_documents','sc_invoice_queue'] loop
  execute format('alter table public.%I enable row level security',t);
  execute format('revoke all on public.%I from public,anon,authenticated',t);
  execute format('grant select on public.%I to authenticated',t);
@@ -163,7 +163,7 @@ do $ declare t text; begin foreach t in array array['sc_customers','sc_contracto
  end loop; end $$;
 grant insert(name,email,phone,notes),update(name,email,phone,notes) on public.sc_customers to authenticated;
 grant insert(company,trade,region,contact,source,notes,review_due),update(company,trade,region,contact,source,notes,review_due) on public.sc_contractors to authenticated;
-do $ declare t text; begin foreach t in array array['sc_customers','sc_contractors'] loop
+do $$ declare t text; begin foreach t in array array['sc_customers','sc_contractors'] loop
  execute format('drop policy if exists sc_owner_insert on public.%I',t);
  execute format('create policy sc_owner_insert on public.%I for insert to authenticated with check(public.sc_is_admin())',t);
  execute format('drop policy if exists sc_owner_update on public.%I',t);
@@ -220,7 +220,7 @@ grant execute on function public.sc_retention_review() to authenticated;
 create table if not exists public.sc_process_catalog(code text primary key,title text not null,area text not null,checklist jsonb not null);
 create table if not exists public.sc_process_runs(id uuid primary key default gen_random_uuid(),code text not null references public.sc_process_catalog(code),title text not null,due date,created_at timestamptz not null default now(),completed_at timestamptz);
 create table if not exists public.sc_process_checks(run_id uuid not null references public.sc_process_runs(id) on delete cascade,position integer not null,evidence text not null,actor uuid references auth.users(id),checked_at timestamptz not null default now(),primary key(run_id,position));
-do $ declare t text; begin foreach t in array array['sc_process_catalog','sc_process_runs','sc_process_checks'] loop
+do $$ declare t text; begin foreach t in array array['sc_process_catalog','sc_process_runs','sc_process_checks'] loop
  execute format('alter table public.%I enable row level security',t);
  execute format('revoke all on public.%I from public,anon,authenticated',t);
  execute format('grant select on public.%I to authenticated',t);
@@ -345,7 +345,7 @@ insert into public.sc_calendar_rules(code,title,category,source,frequency,months
 on conflict(code) do nothing;
 create table if not exists public.sc_calendar_config(code text primary key references public.sc_calendar_rules(code),confirmed_by uuid references auth.users(id),confirmed_at timestamptz not null default now(),active boolean not null default true);
 create table if not exists public.sc_calendar_items(id uuid primary key default gen_random_uuid(),title text not null check(length(trim(title)) between 3 and 200),category text not null check(category in ('Steuern','Behörden','Betrieb','Personal','Kunden','Persönlich')),due date not null,assigned_to uuid references auth.users(id) on delete cascade,created_by uuid references auth.users(id),rule_code text references public.sc_calendar_rules(code),nominal_date date,confirmed boolean not null default false,done boolean not null default false,evidence text not null default '',created_at timestamptz not null default now(),updated_at timestamptz not null default now(),unique(rule_code,nominal_date));
-do $ declare t text; begin foreach t in array array['sc_calendar_rules','sc_calendar_config','sc_calendar_items'] loop
+do $$ declare t text; begin foreach t in array array['sc_calendar_rules','sc_calendar_config','sc_calendar_items'] loop
  execute format('alter table public.%I enable row level security',t);
  execute format('revoke all on public.%I from public,anon,authenticated',t);
  execute format('grant select on public.%I to authenticated',t);
@@ -454,7 +454,7 @@ create table if not exists public.sc_business_records(id uuid primary key defaul
 create table if not exists public.sc_approvals(id uuid primary key default gen_random_uuid(),record_id uuid not null references public.sc_business_records(id) on delete restrict,requested_by uuid references auth.users(id),reason text not null check(length(trim(reason)) between 3 and 2000),state text not null default 'pending' check(state in ('pending','approved','rejected')),decision_note text,decided_by uuid references auth.users(id),created_at timestamptz not null default now(),decided_at timestamptz);
 create unique index if not exists sc_one_pending_approval on public.sc_approvals(record_id) where state='pending';
 create table if not exists public.sc_record_audit(id bigint generated always as identity primary key,record_id uuid references public.sc_business_records(id),actor uuid references auth.users(id),action text not null,happened_at timestamptz not null default now());
-do $ declare t text; begin foreach t in array array['sc_module_catalog','sc_module_grants','sc_business_records','sc_approvals','sc_record_audit'] loop
+do $$ declare t text; begin foreach t in array array['sc_module_catalog','sc_module_grants','sc_business_records','sc_approvals','sc_record_audit'] loop
  execute format('alter table public.%I enable row level security',t);
  execute format('revoke all on public.%I from public,anon,authenticated',t);
  execute format('grant select on public.%I to authenticated',t);
