@@ -459,20 +459,20 @@ do $ declare t text; begin foreach t in array array['sc_module_catalog','sc_modu
  execute format('revoke all on public.%I from public,anon,authenticated',t);
  execute format('grant select on public.%I to authenticated',t);
  execute format('drop policy if exists sc_enterprise_read on public.%I',t);
- end loop; end $;
-create or replace function public.sc_module_level(p_module text) returns integer language sql stable security definer set search_path='' as $ select case when public.sc_is_admin() then 4 else coalesce((select g.level from public.sc_module_grants g join public.sc_staff s on s.user_id=g.user_id join public.sc_module_catalog c on c.code=g.module where g.user_id=auth.uid() and g.module=p_module and s.active and c.delegable),0) end $;
-create or replace function public.sc_record_access(p_id uuid,p_level integer) returns boolean language sql stable security definer set search_path='' as $ select exists(select 1 from public.sc_business_records r where r.id=p_id and public.sc_module_level(r.module)>=p_level and (public.sc_is_admin() or (r.assigned_to=auth.uid() and (r.request_id is null or public.sc_case_access(r.request_id))))) $;
+ end loop; end $$;
+create or replace function public.sc_module_level(p_module text) returns integer language sql stable security definer set search_path='' as $$ select case when public.sc_is_admin() then 4 else coalesce((select g.level from public.sc_module_grants g join public.sc_staff s on s.user_id=g.user_id join public.sc_module_catalog c on c.code=g.module where g.user_id=auth.uid() and g.module=p_module and s.active and c.delegable),0) end $$;
+create or replace function public.sc_record_access(p_id uuid,p_level integer) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.sc_business_records r where r.id=p_id and public.sc_module_level(r.module)>=p_level and (public.sc_is_admin() or (r.assigned_to=auth.uid() and (r.request_id is null or public.sc_case_access(r.request_id))))) $$;
 create policy sc_enterprise_read on public.sc_module_catalog for select to authenticated using(public.sc_module_level(code)>0);
 create policy sc_enterprise_read on public.sc_module_grants for select to authenticated using(public.sc_is_admin() or (user_id=auth.uid() and public.sc_role() is not null));
 create policy sc_enterprise_read on public.sc_business_records for select to authenticated using(public.sc_record_access(id,1));
 create policy sc_enterprise_read on public.sc_approvals for select to authenticated using(public.sc_is_admin() or (requested_by=auth.uid() and public.sc_record_access(record_id,1)));
 create policy sc_enterprise_read on public.sc_record_audit for select to authenticated using(public.sc_is_admin());
-create or replace function public.sc_grant_module(p_user uuid,p_module text,p_level integer) returns void language plpgsql security definer set search_path='' as $ begin
+create or replace function public.sc_grant_module(p_user uuid,p_module text,p_level integer) returns void language plpgsql security definer set search_path='' as $$ begin
  if not public.sc_is_admin() or p_level is null or p_level not between 0 and 2 or not exists(select 1 from public.sc_module_catalog where code=p_module and delegable) or not exists(select 1 from public.sc_staff where user_id=p_user) then raise exception 'Ungültige Freigabe'; end if;
  if p_level=0 then delete from public.sc_module_grants where user_id=p_user and module=p_module; else insert into public.sc_module_grants values(p_user,p_module,p_level) on conflict(user_id,module) do update set level=excluded.level; end if;
  insert into public.sc_staff_audit(actor,target,settings) values(auth.uid(),p_user,jsonb_build_object('module',p_module,'level',p_level));
-end $;
-create or replace function public.sc_record_save(p_id uuid,p_module text,p_title text,p_details text,p_status text,p_due date,p_request uuid,p_assigned uuid,p_reference text,p_amount numeric) returns uuid language plpgsql security definer set search_path='' as $ declare v uuid; begin
+end $$;
+create or replace function public.sc_record_save(p_id uuid,p_module text,p_title text,p_details text,p_status text,p_due date,p_request uuid,p_assigned uuid,p_reference text,p_amount numeric) returns uuid language plpgsql security definer set search_path='' as $$ declare v uuid; begin
  if public.sc_module_level(p_module)<2 then raise exception 'Kein Bearbeitungsrecht'; end if;
  if p_status not in ('open','working','review','done','cancelled') then raise exception 'Ungültiger Status'; end if;
  if not public.sc_is_admin() then
@@ -491,24 +491,78 @@ create or replace function public.sc_record_save(p_id uuid,p_module text,p_title
  end if;
  insert into public.sc_record_audit(record_id,actor,action) values(v,auth.uid(),'Datensatz gespeichert');
  return v;
-end $;
-create or replace function public.sc_approval_request(p_id uuid,p_reason text) returns uuid language plpgsql security definer set search_path='' as $ declare v uuid; begin
+end $$;
+create or replace function public.sc_approval_request(p_id uuid,p_reason text) returns uuid language plpgsql security definer set search_path='' as $$ declare v uuid; begin
  if not public.sc_record_access(p_id,2) then raise exception 'Kein Zugriff'; end if;
  perform 1 from public.sc_business_records where id=p_id and status in ('open','working') for update;
  if not found then raise exception 'Vorgang nicht offen'; end if;
  insert into public.sc_approvals(record_id,requested_by,reason) values(p_id,auth.uid(),p_reason) returning id into v;
  update public.sc_business_records set status='review',updated_at=now() where id=p_id;
  insert into public.sc_record_audit(record_id,actor,action) values(p_id,auth.uid(),'Freigabe beantragt'); return v;
-end $;
-create or replace function public.sc_approval_decide(p_id uuid,p_approve boolean,p_note text) returns void language plpgsql security definer set search_path='' as $ declare v uuid; begin
+end $$;
+create or replace function public.sc_approval_decide(p_id uuid,p_approve boolean,p_note text) returns void language plpgsql security definer set search_path='' as $$ declare v uuid; begin
  if not public.sc_is_admin() or p_approve is null or length(trim(coalesce(p_note,''))) not between 3 and 2000 then raise exception 'Geschäftsleitung und Begründung erforderlich'; end if;
  update public.sc_approvals set state=case when p_approve then 'approved' else 'rejected' end,decision_note=p_note,decided_by=auth.uid(),decided_at=now() where id=p_id and state='pending' returning record_id into v;
  if not found then raise exception 'Keine offene Freigabe'; end if;
  update public.sc_business_records set status=case when p_approve then 'done' else 'working' end,updated_at=now() where id=v;
  insert into public.sc_record_audit(record_id,actor,action) values(v,auth.uid(),case when p_approve then 'Freigabe genehmigt' else 'Freigabe abgelehnt' end);
-end $;
+end $$;
 revoke all on function public.sc_module_level(text),public.sc_record_access(uuid,integer),public.sc_grant_module(uuid,text,integer),public.sc_record_save(uuid,text,text,text,text,date,uuid,uuid,text,numeric),public.sc_approval_request(uuid,text),public.sc_approval_decide(uuid,boolean,text) from public;
 grant execute on function public.sc_module_level(text),public.sc_record_access(uuid,integer),public.sc_grant_module(uuid,text,integer),public.sc_record_save(uuid,text,text,text,text,date,uuid,uuid,text,numeric),public.sc_approval_request(uuid,text),public.sc_approval_decide(uuid,boolean,text) to authenticated;
+
+-- Executive cockpit: verified manual finance inputs, not inferred from commission amounts.
+create table if not exists public.sc_finance_snapshot(id bigint generated always as identity primary key,as_of date not null,cash_balance numeric(14,2) not null,reserve_floor numeric(14,2) not null check(reserve_floor>=0),invoiced_net numeric(14,2) not null check(invoiced_net>=0),paid_net numeric(14,2) not null check(paid_net>=0),outstanding_gross numeric(14,2) not null check(outstanding_gross>=0),ad_spend numeric(14,2) not null check(ad_spend>=0),source text not null check(length(trim(source)) between 3 and 500),created_by uuid references auth.users(id),created_at timestamptz not null default now());
+alter table public.sc_finance_snapshot enable row level security;
+revoke all on public.sc_finance_snapshot from public,anon,authenticated;
+grant select on public.sc_finance_snapshot to authenticated;
+drop policy if exists sc_snapshot_read on public.sc_finance_snapshot;
+create policy sc_snapshot_read on public.sc_finance_snapshot for select to authenticated using(public.sc_is_admin());
+create or replace function public.sc_snapshot_add(p_as_of date,p_cash numeric,p_reserve numeric,p_invoiced numeric,p_paid numeric,p_outstanding numeric,p_ads numeric,p_source text) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if not public.sc_is_admin() then raise exception 'Nur Geschäftsleitung'; end if;
+ if p_as_of>(now() at time zone 'Europe/Berlin')::date then raise exception 'Kein zukünftiger Iststand'; end if;
+ insert into public.sc_finance_snapshot(as_of,cash_balance,reserve_floor,invoiced_net,paid_net,outstanding_gross,ad_spend,source,created_by) values(p_as_of,p_cash,p_reserve,p_invoiced,p_paid,p_outstanding,p_ads,p_source,auth.uid());
+end $$;
+create or replace function public.sc_executive_metrics() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare d date:=(now() at time zone 'Europe/Berlin')::date; result jsonb;
+begin
+ if not public.sc_is_admin() then raise exception 'Nur Geschäftsleitung'; end if;
+ select jsonb_build_object(
+ 'requests',(select count(*) from public.sc_requests),
+ 'new',(select count(*) from public.sc_requests where status='Neu'),
+ 'qualified',(select count(*) from public.sc_progress where code='qualify' and done),
+ 'fee_agreed',(select count(*) from public.sc_progress where code='fee' and done),
+ 'handover',(select count(*) from public.sc_progress where code='handover' and done),
+ 'contract',(select count(*) from public.sc_progress where code='contract' and done),
+ 'claim_count',(select count(*) from public.sc_progress where code='claim' and done),
+ 'claim_net',(select coalesce(sum(r.commission),0) from public.sc_requests r where exists(select 1 from public.sc_progress p where p.request_id=r.id and p.code='claim' and p.done)),
+ 'commission_recorded',(select coalesce(sum(commission),0) from public.sc_requests),
+ 'pending_approvals',(select count(*) from public.sc_approvals where state='pending'),
+ 'overdue_tasks',(select count(*) from public.sc_tasks where not done and due<d),
+ 'overdue_cases',(select count(*) from public.sc_requests where follow_up<d and status not in ('Abgeschlossen','Abgelehnt')),
+ 'overdue_calendar',(select count(*) from public.sc_calendar_items where not done and due<d and category<>'Persönlich'),
+ 'unconfirmed_deadlines',(select count(*) from public.sc_calendar_items where not confirmed and not done and category<>'Persönlich'),
+ 'overdue_records',(select count(*) from public.sc_business_records where due<d and status not in ('done','cancelled')),
+ 'overdue_processes',(select count(*) from public.sc_process_runs where due<d and completed_at is null),
+ 'snapshot',(select to_jsonb(f) - 'created_by' from public.sc_finance_snapshot f order by as_of desc,created_at desc,id desc limit 1)
+ ) into result; return result;
+end $$;
+revoke all on function public.sc_snapshot_add(date,numeric,numeric,numeric,numeric,numeric,numeric,text),public.sc_executive_metrics() from public;
+grant execute on function public.sc_snapshot_add(date,numeric,numeric,numeric,numeric,numeric,numeric,text),public.sc_executive_metrics() to authenticated;
+-- All register deadlines available for authorized users; no cross-user personal records.
+create or replace function public.sc_register_deadlines(p_until date) returns jsonb language sql stable security definer set search_path='' as $$
+ select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'module',r.module,'title',r.title,'due',r.due,'status',r.status) order by r.due),'[]'::jsonb) from public.sc_business_records r where r.due<=p_until and r.status not in ('done','cancelled') and public.sc_record_access(r.id,1)
+$$;
+revoke all on function public.sc_register_deadlines(date) from public;
+grant execute on function public.sc_register_deadlines(date) to authenticated;
+-- Reject status/amount changes to cases with a queued invoice until a separately audited correction is implemented.
+create or replace function public.sc_invoice_guard() returns trigger language plpgsql set search_path='' as $$
+begin
+ if (new.commission is distinct from old.commission or new.customer_id is distinct from old.customer_id or (new.status is distinct from old.status and new.status not in ('Vermittelt','Abgeschlossen'))) and exists(select 1 from public.sc_invoice_queue where request_id=old.id and state<>'cancelled') then raise exception 'Rechnungswarteschlange vorhanden; Korrektur durch Geschäftsleitung außerhalb des Standardprozesses klären'; end if;
+ return new;
+end $$;
+drop trigger if exists sc_invoice_guard on public.sc_requests;
+create trigger sc_invoice_guard before update on public.sc_requests for each row execute function public.sc_invoice_guard();
 
 commit;
 -- Only after legal review, production spam protection and testing:
