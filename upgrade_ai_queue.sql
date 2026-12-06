@@ -54,3 +54,12 @@ end $$;
 revoke all on function public.sc_ai_enqueue_intake(),public.sc_ai_overview(),public.sc_ai_enqueue_brief(),public.sc_ai_review(uuid,boolean),public.sc_ai_claim(),public.sc_ai_finish(uuid,boolean,text,integer,integer) from public,anon,authenticated;
 grant execute on function public.sc_ai_overview(),public.sc_ai_enqueue_brief(),public.sc_ai_review(uuid,boolean) to authenticated;
 grant execute on function public.sc_ai_claim(),public.sc_ai_finish(uuid,boolean,text,integer,integer) to service_role;
+
+create or replace function public.sc_ai_set_control(p_enabled boolean,p_auto_queue boolean) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if not public.sc_is_admin() then raise exception 'Nur Geschäftsleitung'; end if;
+ if p_enabled is null or p_auto_queue is null then raise exception 'Ungültige Einstellung'; end if;
+ update public.sc_ai_control set enabled=p_enabled,auto_queue=p_enabled and p_auto_queue where singleton;
+end $$;
+revoke all on function public.sc_ai_set_control(boolean,boolean) from public,anon,authenticated;
+grant execute on function public.sc_ai_set_control(boolean,boolean) to authenticated;
