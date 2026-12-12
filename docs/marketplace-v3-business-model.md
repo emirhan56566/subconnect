@@ -34,3 +34,6 @@ https://dtvp.de/agb-unternehmen/
 - Kein persönliches Owner-Auth-Konto, keine Cloud-Registrierungsabnahme; alter Supabase-Zugriffsfehler bleibt. Keine produktive Migration.
 - Vollständige Quellenabdeckung und ausreichende Nutzerbasis fehlen. Abo-Preis ist Annahme, nicht validierte Zahlungsbereitschaft. Kostenfreie Daten allein garantieren keinen Umsatz.
 - Stripe Billing + Provisionszahlungen, abschließende Sicherheit, Geschäfts-/Datenschutz-/Vertragsfreigabe, erste zahlende Abonnenten. Kommerzielle externe Partnerschaften optional für neue Einnahmen, nicht Voraussetzung für den öffentlichen Open-Data-Katalog.
+
+## Abnahme-Nachtrag
+CI 48997292937: isolierte PostgreSQL-V3-Entitlement-Prüfungen (Free, aktives Basic, abgelaufenes Basic, Owner, Filter/Seiten-Bypass, alte Projektion) bestanden; 6 BKMS-Fixtures bestanden; echter Chromium-Cloud-Browsertest mit 10 sichtbaren/40 gesperrten Aufträgen und Basic-Tarifseite bestanden; TED-Lesetest bestanden. BKMS-Lesetest aus Tagesexport vom 11.12.2026: 306 normalisierte Bekanntmachungen mit zukünftiger Frist, keine Speicherung oder Veröffentlichung. Link-/Fristen-/Versionsabgleich, Vollständigkeit und quellenübergreifende Dublettenprüfung noch offen. Der vierte CI-Job für erneuten lokalen Supabase-Test war beim letzten Abruf noch nicht beendet. Kein echter Bezahltest oder persönlicher Cloud-Login.
