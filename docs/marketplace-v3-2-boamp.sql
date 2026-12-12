@@ -1,4 +1,4 @@
-create function gewerkora_v2.run_boamp(p_offset integer default 0) returns integer
+create or replace function gewerkora_v2.run_boamp(p_offset integer default 0) returns integer
 language plpgsql security invoker set search_path=pg_catalog,gewerkora_v2 as $$
 declare response extensions.http_response; sid uuid; n integer;
 begin
@@ -11,7 +11,7 @@ begin
  if response.status<>200 then insert into international_runs(source,outcome) values('BOAMP','http_'||response.status); return 0;end if;
  if length(response.content)>16000000 then raise exception 'Response limit';end if;
  insert into jobs(kind,source_id,external_id,source_url,title,sector,region,public_description,fee_bps,deadline,country_codes,location_quality,source_updated_at,status,published_at)
- select 'information',sid,r->>'idweb','https://www.boamp.fr/pages/avis/?q=idweb:'||(r->>'idweb'),left(r->>'objet',120),case when r->'type_marche' ? 'TRAVAUX' then 'construction' else 'other' end,'France'||case when r->>'code_departement_prestation' ~ '^[0-9A-Z, ]{1,20}$' then ' · '||r->>'code_departement_prestation' else '' end,'Source : DILA – BOAMP, Licence Ouverte 2.0. Vérifier l’avis original.',0,(r->>'datelimitereponse')::timestamptz,array['FRA'],'source_country',(r->>'dateparution')::date::timestamptz,'open',now()
+ select 'information',sid,r->>'idweb','https://www.boamp.fr/pages/avis/?q=idweb:'||(r->>'idweb'),left(r->>'objet',120),case when r->'type_marche' ? 'TRAVAUX' then 'construction' else 'other' end,'France'||case when r->>'code_departement_prestation' ~ '^[0-9A-Z, ]{1,20}$' then ' · '||(r->>'code_departement_prestation') else '' end,'Source : DILA – BOAMP, Licence Ouverte 2.0. Vérifier l’avis original.',0,(r->>'datelimitereponse')::timestamptz,array['FRA'],'source_country',(r->>'dateparution')::date::timestamptz,'open',now()
  from jsonb_array_elements(response.content::jsonb->'results') r
  where r->>'idweb' ~ '^[0-9]{2}-[0-9]{1,10}$' and r->>'famille'='MAPA' and r->>'nature'='APPEL_OFFRE' and r->>'etat'='INITIAL' and (r->>'datelimitereponse')::timestamptz>now() and nullif(btrim(r->>'objet'),'') is not null
  on conflict(source_id,external_id) do nothing;
