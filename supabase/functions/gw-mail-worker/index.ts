@@ -56,7 +56,7 @@ async function authorized(req: Request): Promise<boolean> {
 }
 
 
-type EventKind = "request_received" | "sos_received";
+type EventKind = keyof typeof templates;
 const templates = {
  request_received: {
   subject: "Gewerkora – Ihre Anfrage ist eingegangen",
@@ -68,6 +68,14 @@ const templates = {
   heading: "Ihre dringende Anfrage ist eingegangen.",
   body: "Wir prüfen Ihre SOS-Anfrage. Eine sofortige Bearbeitung oder Vermittlung ist nicht garantiert. Bei akuter Gefahr wenden Sie sich bitte an die zuständigen Notdienste."
  }
+,
+ status_changed: {"subject":"Gewerkora – Aktualisierung Ihres Auftrags","heading":"Der Auftragsstatus wurde aktualisiert.","body":"In Ihrem Gewerkora-Konto finden Sie den aktuellen Stand. Bitte melden Sie sich an, um die Änderungen einzusehen. Eine Statusänderung allein ist keine neue Beauftragung."},
+ internal_sos: {"subject":"Gewerkora – interne SOS-Meldung","heading":"Neue SOS-Anfrage zur Prüfung","body":"Bitte prüfen Sie den neuen dringenden Vorgang im geschützten Arbeitscockpit. Diese Meldung ersetzt keine Notfallversorgung."},
+ internal_request: {"subject":"Gewerkora – neue Kundenanfrage","heading":"Neue Vermittlungsanfrage eingegangen","body":"Bitte öffnen Sie das geschützte Arbeitscockpit, prüfen Sie den Vorgang und koordinieren Sie die nächsten Schritte."},
+ tender_alert: {"subject":"Gewerkora – neue passende Ausschreibung","heading":"Eine Ausschreibung passt zu Ihrer gespeicherten Suche.","body":"Details und Teilnahmebedingungen finden Sie nach der Anmeldung im Ausschreibungsbereich. Diese Information ist keine Auftragszusage."},
+ customer_message: {"subject":"Gewerkora – neue Nachricht zu Ihrer Anfrage","heading":"Sie haben eine neue Nachricht.","body":"Bitte melden Sie sich bei Gewerkora an, um die Nachricht in Ihrem Kundenbereich zu lesen."},
+ internal_message: {"subject":"Gewerkora – interne Nachrichtenmeldung","heading":"Neue Nachricht zur Bearbeitung","body":"Bitte prüfen Sie die Nachricht im geschützten Arbeitscockpit. Der Nachrichteninhalt wird aus Datenschutzgründen nicht per E-Mail übertragen."},
+ company_message: {"subject":"Gewerkora – neue Nachricht im Fachbetriebsbereich","heading":"Eine neue Nachricht ist verfügbar.","body":"Bitte melden Sie sich an, um Ihre Nachrichten einzusehen. Inhalte werden aus Datenschutzgründen nicht per E-Mail übertragen."}
 } as const;
 function render(kind: EventKind) {
  const t=templates[kind];
