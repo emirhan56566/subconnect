@@ -1,0 +1,29 @@
+// Pure adapter. No network or secrets. Unit-testable in Node and Deno.
+const flatten=v=>typeof v==='string'||typeof v==='number'?[String(v)]:Array.isArray(v)?v.flatMap(flatten):v&&typeof v==='object'?Object.values(v).flatMap(flatten):[];
+function sectorFor(v){
+ const codes=flatten(v).map(s=>s.match(/^\d{2}/)?.[0]).filter(Boolean);
+ const sectors=new Set(codes.map(c=>({45:'construction',71:'construction',60:'transport',63:'transport',72:'it',48:'it',90:'cleaning',77:'garden',79:'services',50:'industry'})[c]||'other'));
+ return sectors.size===1?[...sectors][0]:'other';
+}
+function normalizeTed(raw,now=Date.now()){
+ const f=raw?.fields&&typeof raw.fields==='object'?raw.fields:raw;
+ if(!f||typeof f!=='object')return null;
+ const id=flatten(f['publication-number']??raw?.['publication-number'])[0];
+ if(!id||!/^\d{1,9}-\d{4}$/.test(id))return null;
+ const titleField=f['notice-title'];const title=(flatten(titleField?.deu??titleField?.eng??titleField?.fra??titleField)[0]||'').trim();
+ if(!title)return null;
+ // Multi-lot notices: earliest valid deadline, conservative. Date-only expires at start of UTC day.
+ const dates=flatten(f['deadline-receipt-tender-date-lot']).filter(s=>/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(s)).map(s=>Date.parse(s)).filter(Number.isFinite);
+ if(!dates.length)return null;
+ const deadline=Math.min(...dates);
+ if(deadline<=now)return null;
+ return {external_id:id,title:title.slice(0,120),sector:sectorFor(f['classification-cpv']),region:(flatten(f['buyer-country']).join(', ')||'EU').slice(0,150),deadline:new Date(deadline).toISOString()};
+}
+function normalizeBatch(data,now=Date.now()){
+ if(!data||!Array.isArray(data.notices))throw Error('Unexpected TED response');
+ const map=new Map();for(const raw of data.notices.slice(0,100)){const item=normalizeTed(raw,now);if(item&&!map.has(item.external_id))map.set(item.external_id,item)}
+ return [...map.values()];
+}
+if(typeof module!=='undefined')module.exports={normalizeTed,normalizeBatch,sectorFor};
+
+export {normalizeTed,normalizeBatch,sectorFor};
