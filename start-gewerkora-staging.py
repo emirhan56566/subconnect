@@ -8,6 +8,7 @@ from getpass import getpass
 import json
 import re
 import webbrowser
+import sys
 ROOT = Path(__file__).resolve().parent
 PROJECT = "https://oyyvkppkqtermfzqbbeb.supabase.co"
 ORIGIN = "http://127.0.0.1:8765"
@@ -19,8 +20,8 @@ FILES = {
 print("Gewerkora – isolierter Cloud-Testbetrieb")
 print("Publishable Key: https://supabase.com/dashboard/project/oyyvkppkqtermfzqbbeb/settings/api-keys")
 print("Nur sb_publishable_... eingeben, niemals Secret/Service-Role-Key.")
-key = getpass("Publishable Key (nur im Arbeitsspeicher): ").strip()
-if not re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]+",key):
+key = "" if "--read-only" in sys.argv else getpass("Publishable Key (nur im Arbeitsspeicher): ").strip()
+if key and not re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]+",key):
     raise SystemExit("Ungueltiger Publishable Key.")
 CONFIG = json.dumps({"enabled":True,"url":PROJECT,"publishableKey":key,"cloud":True})
 class Handler(BaseHTTPRequestHandler):
@@ -52,7 +53,8 @@ class Handler(BaseHTTPRequestHandler):
 with ThreadingHTTPServer(("127.0.0.1",8765),Handler) as server:
     print("Testwebsite: "+ORIGIN+"/marketplace-staging.html")
     print("Beenden: Strg+C. Keine Schluessel werden gespeichert.")
-    webbrowser.open(ORIGIN+"/marketplace-staging.html")
+    if "--no-browser" not in sys.argv:
+        webbrowser.open(ORIGIN+"/marketplace-staging.html")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
