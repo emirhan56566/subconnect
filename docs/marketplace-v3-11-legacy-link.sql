@@ -14,6 +14,7 @@ begin
    if not exists(select 1 from legacy_links l join jobs x on x.id=l.job_id join request_contacts c on c.job_id=x.id where l.job_id=j and l.reviewed_at is not null and x.kind in ('request','sos') and lower(btrim(c.contact_email))=em) then raise exception 'Reviewed legacy request and matching verified email required';end if;
    if exists(select 1 from test_request_details where job_id=j) then raise exception 'Already linked';end if;
    insert into test_request_details(job_id,actor,trade,postal_code) values(j,target,'','');
+   insert into case_notes(job_id,body,actor) values(j,'Kontozuordnung geprüft: '||btrim(p_data->>'evidence'),p_actor);
    insert into audit_log(actor,action,entity_id) values(p_actor,'customer.legacy_link_verified',j);
    return '{"ok":true}';
   elsif p_action='create_code' then
