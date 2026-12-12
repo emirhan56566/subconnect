@@ -93,7 +93,7 @@ Deno.serve(async(req)=>{
   }
   if(input?.action==="guest_intake"){
     const d=input.data||{};
-    if(!["submit_guest","guest_status","contact","create_code","codes","revoke_code","contacts","close_contact"].includes(d.op))return reply(400,{error:"INVALID_INPUT"},origin);
+    if(!["submit_guest","guest_status","contact","create_code","codes","revoke_code","contacts","close_contact","link_legacy"].includes(d.op))return reply(400,{error:"INVALID_INPUT"},origin);
     let actor=null;
     if(req.headers.has("authorization")){
       const user=await verifiedUser(req);
