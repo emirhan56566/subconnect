@@ -24,6 +24,17 @@ create table gewerkora_v2.messages(
  body text not null check(length(btrim(body)) between 1 and 2000),
  created_at timestamptz not null default now()
 );
+create table gewerkora_v2.owner_notifications(
+ id uuid primary key default gen_random_uuid(),
+ job_id uuid not null references gewerkora_v2.jobs(id),
+ kind text not null check(kind in ('message','match')),
+ event_key text unique not null,
+ created_at timestamptz not null default now(), read_at timestamptz
+);
+alter table gewerkora_v2.owner_notifications enable row level security;
+revoke all on gewerkora_v2.owner_notifications from public,anon,authenticated;
+grant select,insert on gewerkora_v2.owner_notifications to service_role;
+grant update(read_at) on gewerkora_v2.owner_notifications to service_role;
 create table gewerkora_v2.import_runs(
  id uuid primary key default gen_random_uuid(),
  source_id uuid not null references gewerkora_v2.sources(id),
@@ -112,13 +123,19 @@ begin
    (select j.id,j.kind,j.title,j.sector,j.region,j.public_description,j.budget_cents,j.fee_bps,j.status,j.deadline from jobs j where j.company_id=c.id or exists(select 1 from offers o where o.job_id=j.id and o.company_id=c.id) order by j.created_at desc limit 200)x;
    return result;
  end if;
+ if p_action='notifications' and own then
+   select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select n.id,n.job_id,n.kind,n.created_at,n.read_at,j.title from owner_notifications n join jobs j on j.id=n.job_id order by n.created_at desc limit 100)x; return result;
+ end if;
+ if p_action='read_notification' and own then
+   update owner_notifications set read_at=now() where id=(p_data->>'id')::uuid; if not found then raise exception 'Not found';end if;return '{"ok":true}';
+ end if;
  if p_action='notifications' then select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select n.id,n.job_id,n.kind,n.created_at,n.read_at,j.title from notifications n join jobs j on j.id=n.job_id where n.company_id=c.id order by n.created_at desc limit 100)x; return result; end if;
  if p_action='read_notification' then update notifications set read_at=now() where id=(p_data->>'id')::uuid and company_id=c.id; if not found then raise exception 'Not found';end if;return '{"ok":true}'; end if;
  jid:=(p_data->>'id')::uuid;
  select * into j from jobs where id=jid;
  if not found then raise exception 'Not available'; end if;
  select * into a from awards where job_id=jid;
- is_party:=own or (c.id is not null and (j.company_id=c.id or exists(select 1 from offers o where o.job_id=jid and o.company_id=c.id)));
+ is_party:=own or (c.id is not null and (coalesce(j.company_id=c.id,false) or exists(select 1 from offers o where o.job_id=jid and o.company_id=c.id)));
  if p_action='detail' then
    if not is_party and not exists(select 1 from public_jobs() x where x.id=jid) then raise exception 'Not available'; end if;
    return jsonb_build_object('job',jsonb_build_object('id',j.id,'kind',j.kind,'title',j.title,'sector',j.sector,'region',j.region,'description',j.public_description,'budget_cents',j.budget_cents,'fee_bps',j.fee_bps,'status',j.status,'source_url',case when j.kind='information' then j.source_url else null end),
@@ -150,7 +167,7 @@ begin
      if not exists(select 1 from companies z where z.id=target and z.review_status='approved' and (z.id=j.company_id or exists(select 1 from offers o where o.job_id=jid and o.company_id=z.id))) then raise exception 'Invalid recipient';end if;
    else target:=null; end if;
    insert into messages(job_id,sender,recipient_company,body) values(jid,p_actor,target,b) returning id into msgid;
-   if target is not null then insert into notifications(company_id,job_id,kind,event_key) values(target,jid,'message','message:'||msgid); end if;
+   if target is not null then insert into notifications(company_id,job_id,kind,event_key) values(target,jid,'message','message:'||msgid); else insert into owner_notifications(job_id,kind,event_key) values(jid,'message','message:'||msgid); end if;
    insert into audit_log(actor,action,entity_id) values(p_actor,'message.sent',msgid);
    return jsonb_build_object('id',msgid);
  end if;
@@ -164,6 +181,16 @@ revoke all on function public.gw_v2_dispatch(uuid,text,jsonb) from public,anon,a
 grant execute on function public.gw_v2_dispatch(uuid,text,jsonb) to service_role;
 revoke all on function gewerkora_v2.match_jobs(uuid) from public,anon,authenticated;
 grant execute on function gewerkora_v2.match_jobs(uuid) to service_role;
+-- Limited public staging projection, without private contacts or offers.
+create function public.gw_v2_public_jobs() returns jsonb
+language plpgsql security invoker set search_path=pg_catalog,gewerkora_v2 as $
+declare result jsonb;
+begin
+ if not exists(select 1 from settings where singleton and staging_enabled) then raise exception 'Staging disabled';end if;
+ select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select * from public_jobs() limit 200)x;return result;
+end $;
+revoke all on function public.gw_v2_public_jobs() from public,anon,authenticated;
+grant execute on function public.gw_v2_public_jobs() to service_role;
 -- Import one bounded batch, one transaction. Explicit source authorization, no automatic publication.
 create function public.gw_v2_import_ted(p_items jsonb) returns jsonb
 language plpgsql security invoker set search_path=pg_catalog,gewerkora_v2 as $$
