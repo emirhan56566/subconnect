@@ -54,6 +54,13 @@ Deno.serve(async(req)=>{
     const page=Number.isSafeInteger(d.page)?Math.max(1,Math.min(10000,d.page)):1;
     return reply(200,await rpc("gw_v3_catalog",{p_actor:actor,p_page:page,p_query:String(d.query??"").slice(0,100),p_sector:String(d.sector??"").slice(0,100)}),origin);
   }
+  if(input?.action==="premium_request"){
+    const user=await verifiedUser(req);
+    if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
+    if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
+    const d=input.data||{};
+    return reply(200,await rpc("gw_v3_premium_request",{p_actor:user.id,p_kind:d.kind,p_title:d.title,p_sector:d.sector,p_region:d.region,p_description:d.description,p_budget:d.budget_cents,p_name:d.name,p_email:user.email}),origin);
+  }
   if(input?.action==="basic_price"){
     const user=await verifiedUser(req);
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
