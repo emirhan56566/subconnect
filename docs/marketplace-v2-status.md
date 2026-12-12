@@ -76,3 +76,6 @@ Aktuelle tatsächliche Cloud-Quellen, Automatisierungen, 298 aktive Ausschreibun
 
 ## Nachtrag Gewerkora 3.2
 Aktueller Stand docs/marketplace-v3-2-status.md: 490 aktive Aufträge aus 4 Quellen, 10 frei / 480 gesperrt. UK/FR aktiv, Kanada geprüft/deaktiviert, Contracts Finder Lesetest. Kombinierte Filter, 23 Stadtzentren/11 geografisch zugeordnete Aufträge, Basic-Testverwaltung und In-App-Suchprofilmeldungen eingerichtet und Cloud-SQL-fixture geprüft. Keine echten Konten/Zahlungen. CI 49000102170 drei Jobs erfolgreich, BKMS-Timeout. Neue geplante Läufe, vollständige Cloud-Auth und Sicherheit noch offen.
+
+## Nachtrag Gewerkora 3.3
+Siehe docs/marketplace-v3-3-dach-benelux.md. TenderNed aktiv mit 6 nationalen Aufträgen, stündlicher Abruf; Österreich und Schweiz API/Detailtests erfolgreich, Quellen deaktiviert wegen offener Format-/Lizenzauflagen. Letzter Cloud-Katalog 595 aktive Aufträge, 10 frei / 585 gesperrt. Kein Produktivdeployment oder neue Lizenzkosten.
