@@ -148,6 +148,11 @@ Deno.serve(async(req:Request)=>{
   if(item===null)return response(200,{ok:true,mode:"simulator",state:"empty"});
   if(!/^[a-f0-9-]{36}$/i.test(item.id)||!Object.hasOwn(templates,item.event_kind))return response(500,{error:"INVALID_QUEUE_ITEM"});
   const id=item.id as string;
+  // Invoices must be sent only through a separate owner-confirmed workflow.
+  if(item.event_kind==="invoice_issued"){
+   if(await rpc("gw_mail_record_route",{p_id:id,p_status:"blocked",p_roles:[]})!==true)return response(502,{error:"ROUTE_NOT_RECORDED"});
+   return response(200,{ok:true,mode:"simulator",state:"blocked",error:"INVOICE_REQUIRES_OWNER_MANUAL_SEND"});
+  }
   const route=await resolveRoute(id);
   if(await rpc("gw_mail_record_route",{p_id:id,p_status:route.status,p_roles:route.roles})!==true)return response(502,{error:"ROUTE_NOT_RECORDED"});
   if(route.status==="blocked")return response(200,{ok:true,mode:"simulator",state:"blocked",event_kind:item.event_kind});
