@@ -2,7 +2,7 @@
 // No production deployment or real data without release approval.
 import { normalizeBatch } from "./ted-adapter.js";
 const env=(k:string)=>Deno.env.get(k)||"";
-const actions=new Set(["me","register","market","submit","owner_companies","owner_intake","owner_jobs","approve_company","publish","reject","offer","my_jobs","notifications","read_notification","detail","select","approve_award","confirm","release","messages","send_message","owner_participants"]);
+const actions=new Set(["me","register","market","submit","owner_companies","legacy_sync","legacy_review","owner_intake","owner_jobs","approve_company","publish","reject","offer","my_jobs","notifications","read_notification","detail","select","approve_award","confirm","release","messages","send_message","owner_participants"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function reply(status:number,body:unknown,origin=""){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...(origin?{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type","Vary":"Origin"}:{})}})}
 function serverKey(){try{const k=JSON.parse(env("SUPABASE_SECRET_KEYS")).default;if(typeof k==="string"&&k.startsWith("sb_secret_"))return k}catch{}return env("SUPABASE_SERVICE_ROLE_KEY")}
@@ -44,6 +44,12 @@ Deno.serve(async(req)=>{
   if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
   if(!input||typeof input!=="object"||!actions.has(input.action)||!input.data||typeof input.data!=="object"||Array.isArray(input.data))return reply(400,{error:"INVALID_INPUT"},origin);
   const data={...input.data};
+  if(input.action==="legacy_sync"||input.action==="legacy_review"){
+    const me=await rpc("gw_v2_dispatch",{p_actor:user.id,p_action:"me",p_data:{}});
+    if(!me?.owner)return reply(403,{error:"OWNER_REQUIRED"},origin);
+    const result=input.action==="legacy_sync"?await rpc("gw_v2_sync_legacy",{}):await rpc("gw_v2_review_legacy",{p_actor:user.id,p_job:data.id,p_title:data.title,p_sector:data.sector,p_region:data.region,p_description:data.description,p_budget:data.budget_cents??null});
+    return reply(200,result,origin);
+  }
   if(input.action==="register")data.email=user.email; // verified email only
   // Identity and authorization never come from the client. SQL verifies roles and relationships.
   const result=await rpc("gw_v2_dispatch",{p_actor:user.id,p_action:input.action,p_data:data});
