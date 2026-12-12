@@ -11,7 +11,7 @@ export function parseNotice(bytes,now=Date.now(),stats=null){
  p.on("opentag",tag=>{if(stack.length>100)throw Error("XML depth");if(!stack.length)root=tag.local;stack.push({name:tag.local,text:""});if(["Changes","ChangeNotice","NoticeChange"].includes(tag.local))changed=true;});
  p.on("text",v=>{const x=stack.at(-1);if(x)x.text=(x.text+v).slice(0,2000)});
  p.on("closetag",()=>{const x=stack.pop(),path=stack.map(z=>z.name),v=x.text.trim();if(path.length===1&&x.name==="ID")id=v;if(path.length===1&&x.name==="VersionID")version=v;
- if(x.name==="NoticeSubTypeCode")types.push(v);
+ if(x.name==="SubTypeCode"&&path.at(-1)==="NoticeSubType")types.push(v);
  if(x.name==="Name"&&path.length===2&&path[1]==="ProcurementProject")names.push(v);
  if(x.name==="EndDate"&&path.some(z=>["TenderSubmissionDeadlinePeriod","ParticipationRequestReceptionPeriod"].includes(z)))dates.push(v);
  if(x.name==="ItemClassificationCode"&&/^\d{8}(?:-\d)?$/.test(v))codes.push(v.slice(0,8));
