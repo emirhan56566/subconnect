@@ -1,0 +1,36 @@
+'use strict';
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const read=p=>fs.readFileSync(path.join(__dirname,p),'utf8');
+const adapter=read('supabase/functions/gw-v2/ted-adapter.js').replace(/\nexport \{normalizeTed,normalizeBatch,sectorFor\};\s*$/,'');
+const {normalizeTed,normalizeBatch}=new Function(adapter+'\nreturn {normalizeTed,normalizeBatch};')();
+const now=Date.parse('2026-12-12T12:00:00Z');
+const base={'publication-number':'123456-2026','notice-title':{deu:'Test Reinigung'},'buyer-country':['DEU'],'classification-cpv':['90910000'],'deadline-receipt-tender-date-lot':['2027-01-20']};
+const cases=[
+ ()=>assert.equal(normalizeTed(base,now).external_id,'123456-2026'),
+ ()=>assert.equal(normalizeTed(base,now).title,'Test Reinigung'),
+ ()=>assert.equal(normalizeTed(base,now).sector,'cleaning'),
+ ()=>assert.equal(normalizeTed({...base,'deadline-receipt-tender-date-lot':['2026-12-01']},now),null),
+ ()=>assert.equal(normalizeTed({...base,'deadline-receipt-tender-date-lot':null},now),null),
+ ()=>assert.equal(normalizeTed({...base,'publication-number':'<script>'},now),null),
+ ()=>assert.equal(normalizeBatch({notices:[base,base]},now).length,1),
+ ()=>assert.equal(normalizeTed({fields:base},now).external_id,'123456-2026'),
+ ()=>assert.equal(normalizeTed({...base,'deadline-receipt-tender-date-lot':['2027-02-01','2027-01-20']},now).deadline,'2027-01-20T00:00:00.000Z'),
+ ()=>assert.throws(()=>normalizeBatch({results:[]},now))
+];
+cases.forEach(f=>f());
+const ui=read('marketplace-staging.js');new Function(ui);
+const dict=new Function(ui.slice(0,ui.indexOf('const sectors='))+'\nreturn L;')();
+for(const [k,v] of Object.entries(dict))assert.ok(v.length===4&&v.every(s=>typeof s==='string'&&s.length),k);
+const sql=read('docs/marketplace-v2-server-extension.sql'),edge=read('supabase/functions/gw-v2/index.ts');
+const guards=[
+ sql.includes('coalesce(j.company_id=c.id,false)'),
+ sql.includes('revoke all on function public.gw_v2_public_jobs() from public,anon,authenticated'),
+ edge.includes('p_actor:user.id'),
+ edge.includes('GW_V2_STAGING_ENABLED")!=="true"'),
+ edge.includes('equalSecret'),
+ !edge.includes('"simulatePayment"')
+];guards.forEach(v=>assert.equal(v,true));
+console.log(cases.length+' TED fixture tests passed; '+Object.keys(dict).length+' translation keys have four nonempty entries; '+guards.length+' static checks passed; JS syntax valid.');
+console.log('No real network, PostgreSQL, Auth, Edge runtime, browser or security integration test.');
