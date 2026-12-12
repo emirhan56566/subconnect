@@ -14,14 +14,16 @@ async function verifiedUser(req:Request){const key=publicKey(),token=req.headers
 async function importTed(){
  const date=new Date().toISOString().slice(0,10).replaceAll("-","");
  let imported=0,skipped=0,pages=0;
+ const maxPages=Math.max(1,Math.min(3,Number.parseInt(env('GW_V2_TED_MAX_PAGES'),10)||3));
+ const pageSize=Math.max(1,Math.min(100,Number.parseInt(env('GW_V2_TED_PAGE_SIZE'),10)||100));
  // Bounded pilot; no promise of exhaustive TED coverage. Stop on empty/short page.
- for(let page=1;page<=3;page++){
-  const r=await fetch("https://api.ted.europa.eu/v3/notices/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"deadline-receipt-tender-date-lot >= "+date,fields:["publication-number","notice-title","buyer-country","classification-cpv","deadline-receipt-tender-date-lot"],scope:"ACTIVE",page,limit:100}),signal:AbortSignal.timeout(15000),redirect:"error"});
+ for(let page=1;page<=maxPages;page++){
+  const r=await fetch("https://api.ted.europa.eu/v3/notices/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"deadline-receipt-tender-date-lot >= "+date,fields:["publication-number","notice-title","buyer-country","classification-cpv","deadline-receipt-tender-date-lot"],scope:"ACTIVE",page,limit:pageSize}),signal:AbortSignal.timeout(15000),redirect:"error"});
   if(!r.ok)throw Error("TED upstream "+r.status);
   const data=await readJson(r,2000000),items=normalizeBatch(data);
   const result=await rpc("gw_v2_import_ted",{p_items:items});
   imported+=Number(result.imported||0);skipped+=Number(result.skipped||0);pages++;
-  if(data.notices.length<100)break;
+  if(data.notices.length<pageSize)break;
  }
  return {imported,skipped,pages};
 }
