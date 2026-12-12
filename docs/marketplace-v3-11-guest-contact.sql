@@ -30,7 +30,7 @@ begin
   perform require_owner(p_actor);
   if p_action='create_code' then
    purpose_name:=p_data->>'purpose';
-   if purpose_name not in ('request','contact') then raise exception 'Invalid purpose';end if;
+   if purpose_name is null or purpose_name not in ('request','contact') then raise exception 'Invalid purpose';end if;
    perform pg_advisory_xact_lock(hashtext('gw311_codes'));
    if (select count(*) from guest_test_codes where revoked_at is null and expires_at>now() and used_at is null)>=30 then raise exception 'Code limit';end if;
    code:=replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-','');
@@ -46,7 +46,7 @@ begin
    update contact_inbox set status='done' where id=(p_data->>'id')::uuid;return '{"ok":true}';
   end if;
  end if;
- if p_action not in ('submit_guest','guest_status','contact') then raise exception 'Unknown action';end if;
+ if p_action is null or p_action not in ('submit_guest','guest_status','contact') then raise exception 'Unknown action';end if;
  if p_action='contact' and p_actor is not null then
   if not public.gw_v2_cloud_allowed(p_actor) then raise exception 'Test access required';end if;
   select email into em from auth.users where id=p_actor and email_confirmed_at is not null;
@@ -61,7 +61,7 @@ begin
    if g.purpose<>'request' or g.used_at is null or g.job_id is null then raise exception 'Invalid or expired test code';end if;
    return (select jsonb_build_object('id',id,'status',status) from jobs where id=g.job_id);
   end if;
-  if g.used_at is not null or g.purpose<>case when p_action='contact' then 'contact' else 'request' end then raise exception 'Invalid or expired test code';end if;
+  if g.used_at is not null or g.purpose<>(case when p_action='contact' then 'contact' else 'request' end) then raise exception 'Invalid or expired test code';end if;
   em:=btrim(coalesce(p_data->>'email',''));
  end if;
  n:=btrim(coalesce(p_data->>'name',''));b:=btrim(coalesce(p_data->>'description',''));
@@ -72,7 +72,7 @@ begin
   return jsonb_build_object('id',j,'contact',true);
  end if;
  tr:=p_data->>'trade';z:=p_data->>'zip';k:=p_data->>'kind';
- if not exists(select 1 from research_terms where trade=tr) or coalesce(z,'')!~'^[0-9]{5}$' or k not in ('request','sos') or coalesce(length(btrim(p_data->>'title')),0) not between 1 and 120 then raise exception 'Invalid request';end if;
+ if not exists(select 1 from research_terms where trade=tr) or coalesce(z,'')!~'^[0-9]{5}$' or k is null or k not in ('request','sos') or coalesce(length(btrim(p_data->>'title')),0) not between 1 and 120 then raise exception 'Invalid request';end if;
  ph:=nullif(btrim(p_data->>'phone'),'');
  if ph is not null and (length(ph)>40 or ph!~'^[0-9+() /.-]{3,40}$') then raise exception 'Invalid phone';end if;
  if k='sos' and (ph is null or coalesce(p_data->>'urgency','') not in ('Heute','Innerhalb von 24 Stunden','Innerhalb von 48 Stunden','Innerhalb einer Woche')) then raise exception 'Invalid SOS';end if;
