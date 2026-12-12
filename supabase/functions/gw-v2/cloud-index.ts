@@ -91,6 +91,14 @@ Deno.serve(async(req)=>{
     const filters=Object.fromEntries(["query","sector","cpv","country","city","radius","center_country","center_city"].map(k=>[k,String(d[k]??"").slice(0,100)]));
     return reply(200,await rpc("gw_v32_catalog",{p_actor:actor,p_page:page,p_filters:filters}),origin);
   }
+  if(input?.action==="research"){
+    const user=await verifiedUser(req);
+    if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
+    const identity=await rpc("gw_v37_team",{p_actor:user.id,p_action:"identity",p_data:{}});
+    if(!identity?.owner)return reply(403,{error:"OWNER_REQUIRED"},origin);
+    const d=input.data||{};
+    return reply(200,await rpc("gw_v38_research",{p_actor:user.id,p_action:d.op,p_data:d.payload||{}}),origin);
+  }
   if(input?.action==="team"){
     const user=await verifiedUser(req);
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
