@@ -1,0 +1,125 @@
+// Gewerkora staging only. No real recipient, no client-supplied message.
+// Test delivery via Resend's simulator. Existing auth and application routes unchanged.
+const PROJECT = "https://oyyvkppkqtermfzqbbeb.supabase.co";
+const env = (name: string) => Deno.env.get(name) || "";
+const response = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: {
+    "Content-Type": "application/json", "Cache-Control": "no-store"
+  } });
+
+async function equalSecret(a: string, b: string) {
+  if (!a || !b || a.length > 12000) return false;
+  const digest = async (s: string) =>
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  const [x,y] = await Promise.all([digest(a), digest(b)]);
+  let diff = 0;
+  for (let i=0;i<x.length;i++) diff |= x[i]^y[i];
+  return diff === 0;
+}
+
+function configuredKey(name: string, prefix: string) {
+  try {
+    const key = JSON.parse(env(name)).default;
+    return typeof key === "string" && key.startsWith(prefix) ? key : "";
+  } catch { return ""; }
+}
+
+async function authorized(req: Request): Promise<boolean> {
+  const bearer = req.headers.get("authorization") || "";
+  const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+  const apiKey = req.headers.get("apikey") || "";
+  const secret = configuredKey("SUPABASE_SECRET_KEYS", "sb_secret_");
+  const legacy = env("SUPABASE_SERVICE_ROLE_KEY");
+  // Dashboard/service calls may use either the new secret key or legacy service-role JWT.
+  if (await equalSecret(apiKey, secret) || await equalSecret(token, secret) ||
+      await equalSecret(token, legacy) || await equalSecret(apiKey, legacy)) return true;
+  if (!/^Bearer [A-Za-z0-9_.-]+$/.test(bearer) || bearer.length > 12000) return false;
+  const pub = configuredKey("SUPABASE_PUBLISHABLE_KEYS", "sb_publishable_") ||
+    env("GW_V2_PUBLISHABLE_KEY") || env("SUPABASE_ANON_KEY");
+  if (!pub || !(secret || legacy)) return false;
+  const auth = await fetch(PROJECT + "/auth/v1/user", {
+    headers: { apikey: pub, Authorization: bearer }, signal: AbortSignal.timeout(8000)
+  });
+  if (!auth.ok) return false;
+  const user = await auth.json();
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(user.id || "") ||
+      !user.email_confirmed_at || user.is_anonymous) return false;
+  const serverKey = secret || legacy;
+  const identity = await fetch(PROJECT + "/rest/v1/rpc/gw_v37_team", {
+    method: "POST",
+    headers: { apikey: serverKey, ...(secret ? {} : { Authorization: "Bearer " + legacy }),
+      "Content-Type": "application/json" },
+    body: JSON.stringify({p_actor:user.id,p_action:"identity",p_data:{}}),
+    signal: AbortSignal.timeout(8000)
+  });
+  return identity.ok && (await identity.json()).owner === true;
+}
+
+
+type EventKind = "request_received" | "sos_received";
+const templates = {
+ request_received: {
+  subject: "Gewerkora – Ihre Anfrage ist eingegangen",
+  heading: "Vielen Dank für Ihre Anfrage!",
+  body: "Wir haben Ihre Anfrage erhalten und prüfen sie. Sobald es Neuigkeiten gibt, informieren wir Sie. Eine Vermittlung oder Beauftragung ist damit noch nicht bestätigt."
+ },
+ sos_received: {
+  subject: "Gewerkora – Ihre SOS-Anfrage ist eingegangen",
+  heading: "Ihre dringende Anfrage ist eingegangen.",
+  body: "Wir prüfen Ihre SOS-Anfrage. Eine sofortige Bearbeitung oder Vermittlung ist nicht garantiert. Bei akuter Gefahr wenden Sie sich bitte an die zuständigen Notdienste."
+ }
+} as const;
+function render(kind: EventKind) {
+ const t=templates[kind];
+ return {
+  from: "Gewerkora <noreply@mail.gewerkora.com>",
+  to: ["delivered@resend.dev"],
+  subject: "[TEST] "+t.subject,
+  text: "GEWERKORA\n\n"+t.heading+"\n\n"+t.body+"\n\nIhr Gewerkora-Team\n\nNur Testumgebung – keine echte Kundenkommunikation.",
+  html: '<!doctype html><html lang="de"><body style="margin:0;background:#f2f5f7;font-family:Arial,sans-serif;color:#142332"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px"><table role="presentation" width="100%" style="max-width:560px;background:white;border-radius:12px;overflow:hidden" cellpadding="0" cellspacing="0"><tr><td style="padding:24px;background:#142332;color:white;font-size:24px;font-weight:bold">GEWERKORA</td></tr><tr><td style="padding:28px"><p style="font-size:12px;color:#526373">TESTUMGEBUNG</p><h1 style="font-size:24px;line-height:1.3">'+t.heading+'</h1><p style="font-size:16px;line-height:1.6">'+t.body+'</p><p style="margin-top:24px">Ihr Gewerkora-Team</p></td></tr><tr><td style="padding:18px 28px;background:#e8eef2;font-size:12px;color:#405263">Nur Testumgebung – keine echte Kundenkommunikation.</td></tr></table></td></tr></table></body></html>'
+ };
+}
+async function rpc(name: string, args: Record<string,unknown>) {
+ const secret=configuredKey("SUPABASE_SECRET_KEYS","sb_secret_");
+ const legacy=env("SUPABASE_SERVICE_ROLE_KEY");
+ const key=secret||legacy;
+ if(!key)throw Error("SERVER_CONFIG");
+ const r=await fetch(PROJECT+"/rest/v1/rpc/"+name,{
+  method:"POST",headers:{apikey:key,...(secret?{}:{Authorization:"Bearer "+legacy}),"Content-Type":"application/json"},
+  body:JSON.stringify(args),signal:AbortSignal.timeout(8000),redirect:"error"
+ });
+ if(!r.ok)throw Error("RPC_FAILED");
+ return await r.json();
+}
+Deno.serve(async(req:Request)=>{
+ if(env("SUPABASE_URL").replace(/\/$/,"")!==PROJECT)return response(503,{error:"WRONG_PROJECT"});
+ if(req.method!=="POST")return response(405,{error:"METHOD"});
+ try{
+  if(!await authorized(req))return response(403,{error:"FORBIDDEN"});
+  const key=env("RESEND_API_KEY");
+  if(!key)return response(503,{error:"RESEND_NOT_CONFIGURED"});
+  const item=await rpc("gw_mail_claim",{});
+  if(item===null)return response(200,{ok:true,mode:"simulator",state:"empty"});
+  if(!/^[a-f0-9-]{36}$/i.test(item.id)||!Object.hasOwn(templates,item.event_kind))return response(500,{error:"INVALID_QUEUE_ITEM"});
+  const id=item.id as string;
+  let providerId:string|null=null,providerStatus:number|null=null,errorCode:string|null=null;
+  try{
+   const r=await fetch("https://api.resend.com/emails",{
+    method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json","Idempotency-Key":"gw-staging-mail-v1/"+id},
+    body:JSON.stringify(render(item.event_kind as EventKind)),signal:AbortSignal.timeout(12000),redirect:"error"
+   });
+   providerStatus=r.status;
+   if(!r.ok)errorCode="PROVIDER_REJECTED";
+   else {
+    const data=await r.json();
+    if(typeof data.id==="string"&&data.id.length>0&&data.id.length<=100)providerId=data.id;
+    else errorCode="INVALID_RESPONSE";
+   }
+  }catch{errorCode="UNCERTAIN";}
+  try{
+   const recorded=await rpc("gw_mail_finish",{p_id:id,p_provider_id:providerId,p_provider_status:providerStatus,p_error_code:errorCode});
+   if(recorded!==true)throw Error("NOT_RECORDED");
+  }catch{return response(502,{error:"OUTCOME_NOT_RECORDED",state:"processing",mode:"simulator"});}
+  return response(providerId?200:502,{ok:!!providerId,mode:"simulator",event_kind:item.event_kind,state:providerId?"accepted":"failed",provider_id:providerId,provider_status:providerStatus,error:errorCode});
+ }catch{return response(502,{error:"MAIL_WORKER_FAILED"});}
+});
