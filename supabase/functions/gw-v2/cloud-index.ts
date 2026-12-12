@@ -91,6 +91,19 @@ Deno.serve(async(req)=>{
     const filters=Object.fromEntries(["query","sector","cpv","country","city","radius","center_country","center_city"].map(k=>[k,String(d[k]??"").slice(0,100)]));
     return reply(200,await rpc("gw_v32_catalog",{p_actor:actor,p_page:page,p_filters:filters}),origin);
   }
+  if(input?.action==="guest_intake"){
+    const d=input.data||{};
+    if(!["submit_guest","guest_status","contact","create_code","codes","revoke_code","contacts","close_contact"].includes(d.op))return reply(400,{error:"INVALID_INPUT"},origin);
+    let actor=null;
+    if(req.headers.has("authorization")){
+      const user=await verifiedUser(req);
+      if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
+      if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
+      actor=user.id;
+    }
+    if(!actor&&!["submit_guest","guest_status","contact"].includes(d.op))return reply(401,{error:"AUTH_REQUIRED"},origin);
+    return reply(200,await rpc("gw_v311_intake",{p_actor:actor,p_action:d.op,p_data:d.payload||{}}),origin);
+  }
   if(input?.action==="customer_portal"){
     const user=await verifiedUser(req);
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
