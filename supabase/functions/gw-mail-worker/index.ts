@@ -95,7 +95,9 @@ Deno.serve(async(req:Request)=>{
  if(env("SUPABASE_URL").replace(/\/$/,"")!==PROJECT)return response(503,{error:"WRONG_PROJECT"});
  if(req.method!=="POST")return response(405,{error:"METHOD"});
  try{
-  if(!await authorized(req))return response(403,{error:"FORBIDDEN"});
+  const schedulerToken=req.headers.get("x-gw-mail-scheduler")||"";
+  const allowed=schedulerToken ? (/^[0-9a-f]{64}$/.test(schedulerToken)&&await rpc("gw_mail_scheduler_ok",{p_token:schedulerToken})===true) : await authorized(req);
+  if(!allowed)return response(403,{error:"FORBIDDEN"});
   const key=env("RESEND_API_KEY");
   if(!key)return response(503,{error:"RESEND_NOT_CONFIGURED"});
   const item=await rpc("gw_mail_claim",{});
