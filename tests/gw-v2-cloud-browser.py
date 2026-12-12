@@ -17,13 +17,17 @@ try:
         with page.expect_response(lambda r:"oyyvkppkqtermfzqbbeb.supabase.co/functions/v1/gw-v2" in r.url and r.request.method=="POST") as resp:
             page.goto("http://127.0.0.1:8765/marketplace-staging.html")
         assert resp.value.status==200,resp.value.status
-        assert isinstance(resp.value.json(),list)
-        expect(page.get_by_role("heading",name="Auftragsbörse")).to_be_visible()
+        catalog=resp.value.json()
+        assert len(catalog['items'])==10 and catalog['locked']>0 and not catalog['basic'],catalog.keys()
+        expect(page.get_by_role("heading",name="Öffentliche Aufträge")).to_be_visible()
         expect(page.get_by_text("Isolierte Cloud-Testumgebung.",exact=False).first).to_be_visible()
         assert page.locator("a[href*='index.html']").count()==0
         assert page.locator("a[href*='admin.html']").count()==0
         page.locator("#lang").select_option("en")
-        expect(page.get_by_role("heading",name="Marketplace")).to_be_visible()
+        expect(page.get_by_role("heading",name="Public tenders")).to_be_visible()
+        expect(page.get_by_text("More locked tenders",exact=False)).to_be_visible()
+        page.get_by_role("button",name="Basic subscription",exact=True).first.click()
+        expect(page.get_by_text("Subscription payments are disabled in staging.")).to_be_visible()
         assert not errors,errors
         browser.close()
         print("Actual cloud staging website: localhost launcher -> hosted Edge API HTTP 200; no credentials; mobile layout and language switch passed.")
