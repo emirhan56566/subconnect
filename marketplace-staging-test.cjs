@@ -17,6 +17,9 @@ const cases=[
  ()=>assert.equal(normalizeBatch({notices:[base,base]},now).length,1),
  ()=>assert.equal(normalizeTed({fields:base},now).external_id,'123456-2026'),
  ()=>assert.equal(normalizeTed({...base,'deadline-receipt-tender-date-lot':['2027-02-01','2027-01-20']},now).deadline,'2027-01-20T00:00:00.000Z'),
+ ()=>assert.equal(normalizeTed({...base,'deadline-receipt-tender-date-lot':['2026-12-31+02:00']},now).deadline,'2026-12-30T22:00:00.000Z'),
+ ()=>assert.equal(normalizeTed({...base,'deadline-receipt-tender-date-lot':['20261231']},now).deadline,'2026-12-31T00:00:00.000Z'),
+ ()=>assert.equal(normalizeTed({...base,'deadline-receipt-tender-date-lot':['2027-02-31']},now),null),
  ()=>assert.throws(()=>normalizeBatch({results:[]},now))
 ];
 cases.forEach(f=>f());
