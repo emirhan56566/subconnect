@@ -9,6 +9,8 @@ const {normalizeBatch}=new Function(adapter+'\nreturn {normalizeBatch};')();
  if(!r.ok){const msg=(await r.text()).slice(0,600);throw new Error('TED HTTP '+r.status+': '+msg)}
  const data=await r.json();assert.ok(Array.isArray(data.notices),'TED response shape');
  const items=normalizeBatch(data);
+ console.log('TED response HTTP '+r.status+'; returned '+data.notices.length+' notices; normalized '+items.length+'; total '+String(data.totalNoticeCount??data.total??'unknown'));
+ if(data.notices.length&&!items.length){const a=data.notices[0].fields??data.notices[0];console.log('First notice shape: '+JSON.stringify({keys:Object.keys(a),id:a['publication-number'],deadline:a['deadline-receipt-tender-date-lot'],titleType:typeof a['notice-title'],titleKeys:Object.keys(a['notice-title']??{}).slice(0,20)}).slice(0,800))}
  assert.ok(data.notices.length>0&&items.length>0,'Expected at least one normalized active notice');
  console.log('TED HTTP '+r.status+'; received '+data.notices.length+' public notices, normalized '+items.length+'. No notices stored or published.');
 })().catch(e=>{console.error(e.message);process.exitCode=1});
