@@ -15,7 +15,7 @@ async function importTed(){
  const date=new Date().toISOString().slice(0,10).replaceAll("-","");
  let imported=0,skipped=0,pages=0;
  const maxPages=1;
- const pageSize=10;
+ const pageSize=50;
  // Bounded pilot; no promise of exhaustive TED coverage. Stop on empty/short page.
  for(let page=1;page<=maxPages;page++){
   const r=await fetch("https://api.ted.europa.eu/v3/notices/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"deadline-receipt-tender-date-lot >= "+date,fields:["publication-number","notice-title","buyer-country","classification-cpv","deadline-receipt-tender-date-lot"],scope:"ACTIVE",page,limit:pageSize}),signal:AbortSignal.timeout(15000),redirect:"error"});
