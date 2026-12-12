@@ -41,7 +41,7 @@ Deno.serve(async(req)=>{
     if(origin||!/^[a-f0-9]{64}$/.test(secret)||!(await rpc("gw_v32_canada_worker_ok",{p_secret:secret})))return reply(403,{error:"IMPORT_FORBIDDEN"});
     const result=await fetchCanada();
     const write=await rpc("gw_v32_import_canada",{p_items:result.items});
-    return reply(200,{...write,rows:result.rows,eligible:result.items.length,stats:result.stats});
+    return reply(200,{...write,rows:result.rows,eligible:result.items.length,stats:result.stats,diagnostics:result.diagnostics});
   }
   if(new URL(req.url).pathname.endsWith("/import-bkms")){
     const secret=req.headers.get("x-gw-import-secret")||"";
