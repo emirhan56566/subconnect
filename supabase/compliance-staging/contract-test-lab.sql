@@ -7,10 +7,13 @@ create table gewerkora_contract_test.terms (
  audience text not null check(audience in ('buyer_consumer','buyer_business','supplier','membership_consumer','membership_business')),
  version text not null check(version ~ '^TEST-[A-Za-z0-9.-]{1,60}$'),
  body text not null check(length(body) between 20 and 40000 and left(body,5)='TEST:'),
- content_hash text generated always as (encode(sha256(convert_to(body,'UTF8')),'hex')) stored,
+ content_hash text not null check(content_hash=encode(sha256(convert_to(body,'UTF8')),'hex')),
  created_at timestamptz not null default now(),
  unique(audience,version)
 );
+create function gewerkora_contract_test.hash_terms() returns trigger language plpgsql security invoker set search_path=pg_catalog as $
+begin new.content_hash:=encode(sha256(convert_to(new.body,'UTF8')),'hex');return new;end $;
+create trigger compute_terms_hash before insert on gewerkora_contract_test.terms for each row execute function gewerkora_contract_test.hash_terms();
 create table gewerkora_contract_test.proposals (
  id uuid primary key default gen_random_uuid(),
  case_key text not null unique check(case_key ~ '^TEST-[A-Z0-9-]{1,60}$'),
@@ -75,8 +78,8 @@ begin
  if not exists(select 1 from gewerkora_v2.settings where singleton and staging_enabled) or not exists(select 1 from gewerkora_billing.compliance_profile where singleton and not legal_release_enabled and mediation_fee_policy='one_party_only') then raise exception 'Test gate closed';end if;
  select * into strict p from gewerkora_contract_test.proposals where id=p_id for update;
  select * into strict t from gewerkora_contract_test.terms where id=p.terms_id;
- if p_explicit is distinct from true or p_actor is distinct from case when p.payer_side='buyer' then p.buyer_key else p.supplier_key end then raise exception 'Explicit sole payer acceptance required';end if;
- if t.audience is distinct from case when p.payer_side='supplier' then 'supplier' when p.buyer_kind='consumer' then 'buyer_consumer' else 'buyer_business' end then raise exception 'Wrong terms audience';end if;
+ if p_explicit is distinct from true or p_actor is distinct from (case when p.payer_side='buyer' then p.buyer_key else p.supplier_key end) then raise exception 'Explicit sole payer acceptance required';end if;
+ if t.audience is distinct from (case when p.payer_side='supplier' then 'supplier' when p.buyer_kind='consumer' then 'buyer_consumer' else 'buyer_business' end) then raise exception 'Wrong terms audience';end if;
  if p_terms_hash is distinct from t.content_hash or p_proposal_hash is distinct from gewerkora_contract_test.proposal_digest(p,t.content_hash) then raise exception 'Exact version mismatch';end if;
  if exists(select 1 from gewerkora_contract_test.rights_receipts where proposal_id=p.id and kind='withdrawal') then raise exception 'Withdrawal recorded';end if;
  select * into a from gewerkora_contract_test.acceptances where proposal_id=p.id;
