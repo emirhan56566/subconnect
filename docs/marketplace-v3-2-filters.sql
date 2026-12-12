@@ -20,7 +20,7 @@ select p_actor is not null and (exists(select 1 from owner_identity where user_i
 $$;
 revoke all on function gewerkora_v2.basic_active(uuid) from public,anon,authenticated;
 grant execute on function gewerkora_v2.basic_active(uuid) to service_role;
-create function gewerkora_v2.catalog_matches(j jobs,p jsonb) returns boolean language sql stable security invoker set search_path=pg_catalog,gewerkora_v2 as $$
+create function gewerkora_v2.catalog_matches(j gewerkora_v2.jobs,p jsonb) returns boolean language sql stable security invoker set search_path=pg_catalog,gewerkora_v2 as $$
  select
  (coalesce(p->>'sector','')='' or j.sector=p->>'sector')
  and (coalesce(p->>'query','')='' or position(lower(left(p->>'query',100)) in lower(concat_ws(' ',j.title,j.region,j.public_description,array_to_string(j.cpv_codes,' '))))>0)
