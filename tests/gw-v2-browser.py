@@ -101,6 +101,9 @@ with sync_playwright() as p:
             op=data["data"]["op"]
             if op=="case": result={"checks":[],"capacity":[],"companies":[]}
             else: raise AssertionError(op)
+        elif data.get("action")=="customer_portal":
+            if data["data"]["op"]=="request": result={"legacy":True}
+            else: raise AssertionError(data)
         elif data.get("action")=="operations":
             op=data["data"]["op"]; payload=data["data"]["payload"]
             if op=="summary": result={"cases":1,"new":1,"sos":1,"due":0,"tasks":len(fixture_tasks),"overdue_tasks":0,"candidates":0,"companies":0}
@@ -127,7 +130,7 @@ with sync_playwright() as p:
     page.locator("input[name=email]").fill("fixture@example.invalid")
     page.locator("input[name=password]").fill("FixturePassword123!")
     page.locator("form[data-form=login] button").click()
-    expect(page.get_by_role("heading",name="Arbeitscockpit 3.9")).to_be_visible()
+    expect(page.get_by_role("heading",name="Arbeitscockpit 3.10")).to_be_visible()
     page.locator("button[data-action=ops_case]").click()
     page.locator("form[data-form='ops:case_save'] select[name=stage]").select_option("research")
     page.locator("form[data-form='ops:case_save'] input[name=next_action]").fill("Fiktive Recherche")
@@ -170,6 +173,42 @@ with sync_playwright() as p:
     page.locator("form[data-form='team:submit'] textarea").fill("Fiktiver Ergebnisbericht")
     page.locator("form[data-form='team:submit'] button").click()
     expect(page.get_by_text("Fiktiver Ergebnisbericht",exact=True)).to_be_visible()
+    # Customer portal mock: separate authenticated customer without company profile.
+    customer_item={"id":jobid,"title":"Fiktive Kundenanfrage","kind":"request","status":"pending","region":"PLZ 56068","trade":"Elektro","postal_code":"56068","description":"Fiktives Projekt","unread":0}
+    customer_messages=[]
+    def mock_customer(route):
+        req=route.request
+        if req.method=="OPTIONS":
+            route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
+            return
+        data=req.post_data_json
+        if "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
+        elif data.get("action")=="team": result={"owner":False,"staff_role":None}
+        elif data.get("action")=="me": result={"owner":False,"company":None,"terms_version":"STAGING-v1"}
+        elif data.get("action")=="customer_portal":
+            op=data["data"]["op"]
+            if op=="profile": result={"email":"customer@example.invalid","display_name":"Testkunde","phone":""}
+            elif op=="my_requests": result={"total":1,"page":1,"items":[customer_item]}
+            elif op=="request": result={"job":customer_item,"messages":customer_messages}
+            elif op=="send":
+                customer_messages.append({"body":data["data"]["payload"]["body"],"from_owner":False,"created_at":"2026-12-12T12:00:00Z"})
+                result={"ok":True}
+            else: raise AssertionError(op)
+        else: raise AssertionError(data)
+        route.fulfill(status=200,content_type="application/json",body=json.dumps(result),headers={"access-control-allow-origin":"*"})
+    page.unroute("https://fixture.supabase.co/**")
+    page.route("https://fixture.supabase.co/**",mock_customer)
+    page.goto(BASE+"/marketplace-staging.html")
+    page.locator(".nav-direct button[data-id=login]").click()
+    page.locator("input[name=email]").fill("customer@example.invalid")
+    page.locator("input[name=password]").fill("FixturePassword123!")
+    page.locator("form[data-form=login] button").click()
+    expect(page.get_by_role("heading",name="Meine Anfragen")).to_be_visible()
+    expect(page.get_by_text("Fiktive Kundenanfrage",exact=True)).to_be_visible()
+    page.locator("button[data-action=customer_open]").click()
+    page.locator("form[data-form='customer:send'] textarea").fill("Fiktive Kundenrückfrage")
+    page.locator("form[data-form='customer:send'] button").click()
+    expect(page.get_by_text("Fiktive Kundenrückfrage",exact=True)).to_be_visible()
     assert not errors,errors
     browser.close()
     print("Chromium browser: demo workflow, disabled gate, four languages, mocked signup/signin and owner sync passed.")
