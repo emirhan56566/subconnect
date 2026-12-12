@@ -73,3 +73,6 @@ Aktuelle Produkt- und Geschäftsentscheidungen, Quellenrechte, Umsetzung und Abn
 
 ## Nachtrag Gewerkora 3.1
 Aktuelle tatsächliche Cloud-Quellen, Automatisierungen, 298 aktive Ausschreibungen (288 TED + 10 BKMS), 10 frei / 288 gesperrt, Frist-/Versionsprüfung, 30-Tage-Backfill und offene Aufgaben siehe docs/marketplace-v3-1-open-data.md. BKMS ist jetzt für den konservativen E3-Pilot aktiv; ältere gegenteilige Statusangaben sind historisch.
+
+## Nachtrag Gewerkora 3.2
+Aktueller Stand docs/marketplace-v3-2-status.md: 490 aktive Aufträge aus 4 Quellen, 10 frei / 480 gesperrt. UK/FR aktiv, Kanada geprüft/deaktiviert, Contracts Finder Lesetest. Kombinierte Filter, 23 Stadtzentren/11 geografisch zugeordnete Aufträge, Basic-Testverwaltung und In-App-Suchprofilmeldungen eingerichtet und Cloud-SQL-fixture geprüft. Keine echten Konten/Zahlungen. CI 49000102170 drei Jobs erfolgreich, BKMS-Timeout. Neue geplante Läufe, vollständige Cloud-Auth und Sicherheit noch offen.
