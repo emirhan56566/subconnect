@@ -1,0 +1,32 @@
+"""Read-only live cloud staging UI smoke test. No credentials or signup."""
+import subprocess, sys, time, urllib.request
+from playwright.sync_api import sync_playwright, expect
+proc=subprocess.Popen([sys.executable,"start-gewerkora-staging.py","--read-only","--no-browser"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+try:
+    for _ in range(30):
+        try:
+            urllib.request.urlopen("http://127.0.0.1:8765/",timeout=1).close()
+            break
+        except OSError:
+            time.sleep(.2)
+    with sync_playwright() as p:
+        browser=p.chromium.launch(headless=True)
+        page=browser.new_page(viewport={"width":390,"height":844})
+        errors=[]
+        page.on("pageerror",lambda e: errors.append(str(e)))
+        with page.expect_response(lambda r:"oyyvkppkqtermfzqbbeb.supabase.co/functions/v1/gw-v2" in r.url and r.request.method=="POST") as resp:
+            page.goto("http://127.0.0.1:8765/marketplace-staging.html")
+        assert resp.value.status==200,resp.value.status
+        assert isinstance(resp.value.json(),list)
+        expect(page.get_by_role("heading",name="Auftragsbörse")).to_be_visible()
+        expect(page.get_by_text("Isolierte Cloud-Testumgebung.",exact=False).first).to_be_visible()
+        assert page.locator("a[href*='index.html']").count()==0
+        assert page.locator("a[href*='admin.html']").count()==0
+        page.locator("#lang").select_option("en")
+        expect(page.get_by_role("heading",name="Marketplace")).to_be_visible()
+        assert not errors,errors
+        browser.close()
+        print("Actual cloud staging website: localhost launcher -> hosted Edge API HTTP 200; no credentials; mobile layout and language switch passed.")
+finally:
+    proc.terminate()
+    proc.wait(timeout=10)
