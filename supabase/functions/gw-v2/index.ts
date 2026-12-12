@@ -1,0 +1,44 @@
+// Staging-only Edge Function. Deploy only to reviewed staging project.
+// No production deployment or real data without release approval.
+import { normalizeBatch } from "./ted-adapter.js";
+const env=(k:string)=>Deno.env.get(k)||"";
+const actions=new Set(["me","register","market","submit","owner_companies","owner_jobs","approve_company","publish","reject","offer","my_jobs","notifications","read_notification","detail","select","approve_award","confirm","release","messages","send_message","owner_participants"]);
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function reply(status:number,body:unknown,origin=""){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...(origin?{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type","Vary":"Origin"}:{})}})}
+function serverKey(){try{const k=JSON.parse(env("SUPABASE_SECRET_KEYS")).default;if(typeof k==="string"&&k.startsWith("sb_secret_"))return k}catch{}return env("SUPABASE_SERVICE_ROLE_KEY")}
+function publicKey(){try{const k=JSON.parse(env("SUPABASE_PUBLISHABLE_KEYS")).default;if(typeof k==="string"&&k.startsWith("sb_publishable_"))return k}catch{}return env("GW_V2_PUBLISHABLE_KEY")||env("SUPABASE_ANON_KEY")}
+async function readJson(req:Request,max=30000){const r=req.body?.getReader();if(!r)throw Error("BODY");const parts:Uint8Array[]=[];let n=0;while(true){const {done,value}=await r.read();if(done)break;n+=value.length;if(n>max){await r.cancel();throw Error("SIZE")}parts.push(value)}const bytes=new Uint8Array(n);let p=0;for(const x of parts){bytes.set(x,p);p+=x.length}return JSON.parse(new TextDecoder().decode(bytes))}
+async function equalSecret(a:string,b:string){if(!b||a.length>512)return false;const hash=async(s:string)=>new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));const [x,y]=await Promise.all([hash(a),hash(b)]);let z=0;for(let i=0;i<x.length;i++)z|=x[i]^y[i];return z===0}
+async function rpc(name:string,body:unknown){const key=serverKey(),url=env("SUPABASE_URL");if(!key||!url)throw Error("CONFIG");const r=await fetch(url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:key,...(key.startsWith("sb_secret_")?{}:{Authorization:"Bearer "+key}),"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});if(!r.ok){console.error("GW V2 RPC",name,r.status);throw Error("RPC")}return await r.json()}
+async function verifiedUser(req:Request){const key=publicKey(),token=req.headers.get("authorization")||"";if(!key||!/^Bearer [A-Za-z0-9_.-]+$/.test(token)||token.length>12000)return null;const r=await fetch(env("SUPABASE_URL")+"/auth/v1/user",{headers:{apikey:key,Authorization:token},signal:AbortSignal.timeout(10000)});if(!r.ok)return null;const user=await r.json();if(!uuid.test(user.id||"")||!user.email_confirmed_at||user.is_anonymous||typeof user.email!=="string")return null;return user}
+async function importTed(){
+ const date=new Date().toISOString().slice(0,10).replaceAll("-","");
+ const r=await fetch("https://api.ted.europa.eu/v3/notices/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"deadline-receipt-tender-date-lot >= "+date,fields:["publication-number","notice-title","buyer-country","classification-cpv","deadline-receipt-tender-date-lot"],scope:"ACTIVE",page:1,limit:100}),signal:AbortSignal.timeout(25000),redirect:"error"});
+ if(!r.ok)throw Error("TED upstream "+r.status);
+ const data=await readJson(new Request("https://local.invalid",{method:"POST",body:r.body,duplex:"half"} as RequestInit),2000000);
+ return rpc("gw_v2_import_ted",{p_items:normalizeBatch(data)});
+}
+Deno.serve(async(req)=>{
+ const allowed=env("GW_V2_ORIGIN");const origin=req.headers.get("origin")||"";
+ if(env("GW_V2_STAGING_ENABLED")!=="true")return reply(503,{error:"STAGING_DISABLED"});
+ if(req.method==="OPTIONS")return origin&&origin===allowed?new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type","Vary":"Origin"}}):reply(403,{error:"ORIGIN"});
+ if(req.method!=="POST")return reply(405,{error:"METHOD"});
+ try{
+  // Worker route is authenticated with a distinct server-only secret.
+  if(new URL(req.url).pathname.endsWith("/import-ted")){
+    if(origin||!(await equalSecret(req.headers.get("x-gw-import-secret")||"",env("GW_V2_IMPORT_SECRET"))))return reply(403,{error:"IMPORT_FORBIDDEN"});
+    if(env("GW_V2_TED_ENABLED")!=="true")return reply(503,{error:"TED_DISABLED"});
+    return reply(200,await importTed());
+  }
+  if(!allowed||origin!==allowed)return reply(403,{error:"ORIGIN"});
+  const user=await verifiedUser(req);
+  if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
+  const input=await readJson(req);
+  if(!input||typeof input!=="object"||!actions.has(input.action)||!input.data||typeof input.data!=="object"||Array.isArray(input.data))return reply(400,{error:"INVALID_INPUT"},origin);
+  const data={...input.data};
+  if(input.action==="register")data.email=user.email; // verified email only
+  // Identity and authorization never come from the client. SQL verifies roles and relationships.
+  const result=await rpc("gw_v2_dispatch",{p_actor:user.id,p_action:input.action,p_data:data});
+  return reply(200,result,origin);
+ }catch(e){console.error("GW V2 request failed",e instanceof Error?e.message:"unknown");return reply(400,{error:"REQUEST_FAILED"},origin===allowed?origin:"")}
+});
