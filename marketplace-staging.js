@@ -57,7 +57,7 @@ basicNeeded:['Suchprofile und Auftragsmeldungen benötigen aktives Basic.','Save
 free:['Free','Free','Gratuit','Бесплатный'],basic:['Basic','Basic','Basic','Basic'],
 
 priceLabel:['Basic-Monatspreis netto in EUR','Basic monthly price excl. tax in EUR','Prix Basic mensuel HT en EUR','Цена Basic в месяц без НДС, EUR'],
-premiumRequest:['Premium-Vermittlung anfragen','Request Premium mediation','Demander une médiation Premium','Запросить премиум-посредничество'],
+premiumRequest:['Vermittlung anfragen','Request mediation','Demander une médiation','Запросить посредничество'],
 requestHint:['Nur fiktive Anfragen durch zugelassene Testkonten.','Only fictional requests from approved test accounts.','Demandes fictives des comptes de test autorisés uniquement.','Только вымышленные заявки допущенных аккаунтов.'],
 
 publicCatalog:['Öffentliche Aufträge','Public tenders','Marchés publics','Государственные закупки'],
