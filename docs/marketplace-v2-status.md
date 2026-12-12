@@ -79,3 +79,6 @@ Aktueller Stand docs/marketplace-v3-2-status.md: 490 aktive Aufträge aus 4 Quel
 
 ## Nachtrag Gewerkora 3.3
 Siehe docs/marketplace-v3-3-dach-benelux.md. TenderNed aktiv mit 6 nationalen Aufträgen, stündlicher Abruf; Österreich und Schweiz API/Detailtests erfolgreich, Quellen deaktiviert wegen offener Format-/Lizenzauflagen. Letzter Cloud-Katalog 595 aktive Aufträge, 10 frei / 585 gesperrt. Kein Produktivdeployment oder neue Lizenzkosten.
+
+## Nachtrag Gewerkora 3.4 – nur Phasen 2–6
+Aktuelle Übersicht docs/marketplace-v3-4-status.md: 695 aktive Aufträge, 589 CPV, 41 geocodiert, 75 Stadtmittelpunkte; neue Home, Merkliste, Mail-Vormerkung ohne Versand, Owner-Cockpit und separate Premium-Queue, Qualität und Quellenlogs. Serverrollen-Fixtures bestanden, CI 49002691315 vollständig grün; neuerer BKMS-Lesetest fehlgeschlagen. Cloud Auth Probe wieder validation_failed und deaktiviert, keine realen Konten. Phase 7/8 ausdrücklich gesperrt. Keine produktive Änderung oder Kosten.
