@@ -299,7 +299,7 @@ const oldSelect=(label,key,values,value='')=>'<label>'+esc(label)+'<select name=
 const oldArea=(label,key,value='')=>'<label>'+esc(label)+'<textarea name="'+esc(key)+'" maxlength="1600" required>'+esc(value)+'</textarea></label>';
 let projectDraft={},projectStep=0,requestReceipt=null;
 const oldTrades=()=>homeTradeInfo.map(x=>x[0]);
-const oldPrivacy=()=>'<p class="muted">Nur fiktive Angaben verwenden. Übermittlung nur mit freigegebenem Konto oder Gast-Testcode. Kontaktdaten werden nicht öffentlich angezeigt.</p><label><input type="checkbox" name="privacy" value="yes" required> Ich habe den Testhinweis zur Kenntnis genommen. Gewerkora vermittelt lediglich; diese Testanfrage ist keine Beauftragung oder Zahlungspflicht.</label>';
+const oldPrivacy=()=>'<p class="muted">Nur fiktive Angaben verwenden. Übermittlung nur mit freigegebenem Konto oder Gast-Testcode. Kontaktdaten werden nicht öffentlich angezeigt.</p><p><button type="button" class="link" data-page="privacy">Datenschutzhinweise (Entwurf)</button> · Die Kenntnisnahme ist keine Einwilligung in Werbung.</p><label><input type="checkbox" name="privacy" value="yes" required> Ich habe den Testhinweis zur Kenntnis genommen. Gewerkora vermittelt lediglich; diese Testanfrage ist keine Beauftragung oder Zahlungspflicht.</label>';
 function startProject(trade='',zip='',kind='request'){projectDraft={trade,zip};projectStep=0;requestReceipt=null;requestKind=kind;view='request';}
 const guestUi={
  code:['Einmaliger Gast-Testcode (optional)','One-time guest test code (optional)','Code de test invité à usage unique (facultatif)','Одноразовый гостевой тестовый код (необязательно)'],
@@ -355,7 +355,7 @@ const complianceDraftPages={
       "Im Testbetrieb sind ausschließlich fiktive Angaben zulässig. Keine echten Projekt-, Kontakt-, Zahlungs-, Gesundheits- oder Ausweisdaten eingeben.",
       "Vorgesehene Verarbeitung: Anfragebearbeitung, Kontoverwaltung, Vermittlung, Kommunikation, erforderliche Sicherheit und Abrechnung. Die endgültige Datenschutzerklärung muss die tatsächlich eingesetzten Dienste, Zwecke, Rechtsgrundlagen, Empfänger, Speicherfristen, Drittlandübermittlungen und Betroffenenrechte konkret erläutern.",
       "Eine Kenntnisnahme der Datenschutzhinweise ist keine pauschale Einwilligung. Freiwilliges Marketing ist getrennt von der Vermittlung zu behandeln.",
-      "Kontakt: datenschutz@gewerkora.com. Die endgültige Verantwortlichenangabe und zuständige Aufsichtsbehörde sind vor dem Marktstart zu ergänzen."
+      "Datenschutzanfragen: datenschutz@gewerkora.com. Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerspruch und Widerruf von Einwilligungen sind im gesetzlichen Umfang möglich. Die endgültige Verantwortlichenangabe wird vor dem Marktstart ergänzt. Eine Beschwerde ist insbesondere beim Landesbeauftragten für den Datenschutz und die Informationsfreiheit Rheinland-Pfalz möglich."
     ]
   },
   "withdrawal": {
