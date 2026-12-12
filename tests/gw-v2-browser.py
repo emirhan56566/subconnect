@@ -93,6 +93,10 @@ with sync_playwright() as p:
             if op=="identity": result={"owner":True,"staff_role":None}
             elif op=="matches": result=[]
             else: raise AssertionError(op)
+        elif data.get("action")=="research":
+            op=data["data"]["op"]
+            if op=="suggestions": result={"items":[],"total":0,"page":1,"reason":"trade_unknown"}
+            else: raise AssertionError(op)
         elif data.get("action")=="operations":
             op=data["data"]["op"]; payload=data["data"]["payload"]
             if op=="summary": result={"cases":1,"new":1,"sos":1,"due":0,"tasks":len(fixture_tasks),"overdue_tasks":0,"candidates":0,"companies":0}
@@ -119,7 +123,7 @@ with sync_playwright() as p:
     page.locator("input[name=email]").fill("fixture@example.invalid")
     page.locator("input[name=password]").fill("FixturePassword123!")
     page.locator("form[data-form=login] button").click()
-    expect(page.get_by_role("heading",name="Arbeitscockpit 3.7")).to_be_visible()
+    expect(page.get_by_role("heading",name="Arbeitscockpit 3.8")).to_be_visible()
     page.locator("button[data-action=ops_case]").click()
     page.locator("form[data-form='ops:case_save'] select[name=stage]").select_option("research")
     page.locator("form[data-form='ops:case_save'] input[name=next_action]").fill("Fiktive Recherche")
