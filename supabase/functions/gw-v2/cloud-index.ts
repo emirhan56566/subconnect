@@ -91,6 +91,14 @@ Deno.serve(async(req)=>{
     const filters=Object.fromEntries(["query","sector","cpv","country","city","radius","center_country","center_city"].map(k=>[k,String(d[k]??"").slice(0,100)]));
     return reply(200,await rpc("gw_v32_catalog",{p_actor:actor,p_page:page,p_filters:filters}),origin);
   }
+  if(["restored_test_request","track_test_request","owner_request_details"].includes(input?.action)){
+    const user=await verifiedUser(req);
+    if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
+    if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
+    if(input.action==="owner_request_details")return reply(200,await rpc("gw_v35_owner_request_details",{p_actor:user.id}),origin);
+    if(input.action==="track_test_request")return reply(200,await rpc("gw_v35_track_request",{p_actor:user.id,p_id:input.data?.id}),origin);
+    return reply(200,await rpc("gw_v35_test_request",{p_actor:user.id,p_email:user.email,p_data:input.data||{}}),origin);
+  }
   if(input?.action==="premium_request"){
     const user=await verifiedUser(req);
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
