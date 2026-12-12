@@ -11,21 +11,21 @@ async function readJson(req:Request|Response,max=30000){const r=req.body?.getRea
 async function equalSecret(a:string,b:string){if(!b||a.length>512)return false;const hash=async(s:string)=>new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));const [x,y]=await Promise.all([hash(a),hash(b)]);let z=0;for(let i=0;i<x.length;i++)z|=x[i]^y[i];return z===0}
 async function rpc(name:string,body:unknown){const key=serverKey(),url=env("SUPABASE_URL");if(!key||!url)throw Error("CONFIG");const r=await fetch(url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:key,...(key.startsWith("sb_secret_")?{}:{Authorization:"Bearer "+key}),"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});if(!r.ok){console.error("GW V2 RPC",name,r.status);throw Error("RPC")}return await r.json()}
 async function verifiedUser(req:Request){const key=publicKey(),token=req.headers.get("authorization")||"";if(!key||!/^Bearer [A-Za-z0-9_.-]+$/.test(token)||token.length>12000)return null;const r=await fetch(env("SUPABASE_URL")+"/auth/v1/user",{headers:{apikey:key,Authorization:token},signal:AbortSignal.timeout(10000)});if(!r.ok)return null;const user=await r.json();if(!uuid.test(user.id||"")||!user.email_confirmed_at||user.is_anonymous||typeof user.email!=="string")return null;return user}
-async function importTed(){
+async function importTed(startPage=1){
  const date=new Date().toISOString().slice(0,10).replaceAll("-","");
  let imported=0,skipped=0,pages=0;
  const maxPages=1;
- const pageSize=50;
+ const pageSize=100;
  // Bounded pilot; no promise of exhaustive TED coverage. Stop on empty/short page.
- for(let page=1;page<=maxPages;page++){
-  const r=await fetch("https://api.ted.europa.eu/v3/notices/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"deadline-receipt-tender-date-lot >= "+date,fields:["publication-number","notice-title","buyer-country","classification-cpv","deadline-receipt-tender-date-lot"],scope:"ACTIVE",page,limit:pageSize}),signal:AbortSignal.timeout(15000),redirect:"error"});
+ for(let page=startPage;page<startPage+maxPages;page++){
+  const r=await fetch("https://api.ted.europa.eu/v3/notices/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"deadline-receipt-tender-date-lot >= "+date,fields:["publication-number","notice-title","buyer-country","classification-cpv","deadline-receipt-tender-date-lot","notice-identifier","notice-version"],scope:"ACTIVE",page,limit:pageSize}),signal:AbortSignal.timeout(15000),redirect:"error"});
   if(!r.ok)throw Error("TED upstream "+r.status);
   const data=await readJson(r,2000000),items=normalizeBatch(data);
   const result=await rpc("gw_v2_import_ted",{p_items:items});
   imported+=Number(result.imported||0);skipped+=Number(result.skipped||0);pages++;
-  if(data.notices.length<pageSize)break;
+  if(data.notices.length<pageSize)return {imported,skipped,pages,next_page:1};
  }
- return {imported,skipped,pages};
+ return {imported,skipped,pages,next_page:startPage>=150?1:startPage+1};
 }
 Deno.serve(async(req)=>{
  const allowed="http://127.0.0.1:8765";const origin=req.headers.get("origin")||"";
@@ -37,7 +37,7 @@ Deno.serve(async(req)=>{
   if(new URL(req.url).pathname.endsWith("/import-ted")){
     const secret=req.headers.get("x-gw-import-secret")||"";
     if(origin||!/^[a-f0-9]{64}$/.test(secret)||!(await rpc("gw_v2_cloud_worker_ok",{p_secret:secret})))return reply(403,{error:"IMPORT_FORBIDDEN"});
-    return reply(200,await importTed());
+    const p=Number(new URL(req.url).searchParams.get('page')||1); return reply(200,await importTed(Number.isInteger(p)&&p>=1&&p<=150?p:1));
   }
   if(!allowed||origin!==allowed)return reply(403,{error:"ORIGIN"});
   const input=await readJson(req);
