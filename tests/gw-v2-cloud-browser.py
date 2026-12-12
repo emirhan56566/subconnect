@@ -32,7 +32,7 @@ try:
         expect(page.get_by_text("Subscription payments are disabled in staging.")).to_be_visible()
         page.get_by_role("button",name="Home",exact=True).first.click()
         expect(page.get_by_role("heading",name="Find tenders. Connect businesses.")).to_be_visible()
-        page.get_by_role("button",name="Login",exact=True).first.click()
+        page.get_by_role("button",name="Sign in",exact=True).first.click()
         page.get_by_role("button",name="Forgot password",exact=True).click()
         expect(page.get_by_role("heading",name="Forgot password")).to_be_visible()
         assert not errors,errors
