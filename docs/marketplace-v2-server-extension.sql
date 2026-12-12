@@ -183,12 +183,12 @@ revoke all on function gewerkora_v2.match_jobs(uuid) from public,anon,authentica
 grant execute on function gewerkora_v2.match_jobs(uuid) to service_role;
 -- Limited public staging projection, without private contacts or offers.
 create function public.gw_v2_public_jobs() returns jsonb
-language plpgsql security invoker set search_path=pg_catalog,gewerkora_v2 as $
+language plpgsql security invoker set search_path=pg_catalog,gewerkora_v2 as $$
 declare result jsonb;
 begin
  if not exists(select 1 from settings where singleton and staging_enabled) then raise exception 'Staging disabled';end if;
  select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select * from public_jobs() limit 200)x;return result;
-end $;
+end $$;
 revoke all on function public.gw_v2_public_jobs() from public,anon,authenticated;
 grant execute on function public.gw_v2_public_jobs() to service_role;
 -- Import one bounded batch, one transaction. Explicit source authorization, no automatic publication.
