@@ -42,6 +42,24 @@ Deno.serve(async(req)=>{
   if(!allowed||origin!==allowed)return reply(403,{error:"ORIGIN"});
   const input=await readJson(req);
   if(input?.action==="public_market")return reply(200,await rpc("gw_v2_public_jobs",{}),origin);
+  if(input?.action==="catalog"){
+    let actor=null;
+    if(req.headers.has("authorization")){
+      const user=await verifiedUser(req);
+      if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
+      if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
+      actor=user.id;
+    }
+    const d=input.data||{};
+    const page=Number.isSafeInteger(d.page)?Math.max(1,Math.min(10000,d.page)):1;
+    return reply(200,await rpc("gw_v3_catalog",{p_actor:actor,p_page:page,p_query:String(d.query??"").slice(0,100),p_sector:String(d.sector??"").slice(0,100)}),origin);
+  }
+  if(input?.action==="basic_price"){
+    const user=await verifiedUser(req);
+    if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
+    if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
+    return reply(200,await rpc("gw_v3_set_price",{p_actor:user.id,p_price:input.data?.price_cents}),origin);
+  }
   const user=await verifiedUser(req);
   if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
   if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
