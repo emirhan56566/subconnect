@@ -32,6 +32,12 @@ jobs:
         env:
           PGPASSWORD: local_test_only
         run: psql -h 127.0.0.1 -U postgres -d gewerkora_test -v ON_ERROR_STOP=1 -f tests/gw-v2-integration.sql
+      - name: V3 Basic entitlement database tests
+        env:
+          PGPASSWORD: local_test_only
+        run: psql -h 127.0.0.1 -U postgres -d gewerkora_test -v ON_ERROR_STOP=1 -f tests/gw-v3-catalog-integration.sql
+      - name: BKMS adapter fixtures
+        run: python tests/gw-v3-bkms-test.py
       - name: Install browser test runner
         if: always()
         run: |
@@ -62,3 +68,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Real isolated Supabase Auth and Edge integration
         run: bash tests/gw-v2-supabase-local.sh
+  bkms-readonly:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Read-only German eForms export probe
+        run: |
+          day=$(date -u -d yesterday +%F)
+          python tests/gw-v3-bkms-adapter.py --day "$day"
