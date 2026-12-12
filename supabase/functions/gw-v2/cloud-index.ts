@@ -30,7 +30,7 @@ async function importTed(startPage=1){
  return {imported,skipped,pages,next_page:startPage>=150?1:startPage+1};
 }
 Deno.serve(async(req)=>{
- const allowed="http://127.0.0.1:8765";const origin=req.headers.get("origin")||"";
+ const origin=req.headers.get("origin")||"";const allowed=["http://127.0.0.1:8765","https://gewerkora-staging.onrender.com"].includes(origin)?origin:"";
  if(env("SUPABASE_URL").replace(/\/$/,"")!=="https://oyyvkppkqtermfzqbbeb.supabase.co")return reply(503,{error:"WRONG_PROJECT"});
  if(req.method==="OPTIONS")return origin&&origin===allowed?new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type","Vary":"Origin"}}):reply(403,{error:"ORIGIN"});
  if(req.method!=="POST")return reply(405,{error:"METHOD"});
