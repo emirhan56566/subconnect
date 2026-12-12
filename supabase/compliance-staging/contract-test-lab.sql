@@ -11,8 +11,8 @@ create table gewerkora_contract_test.terms (
  created_at timestamptz not null default now(),
  unique(audience,version)
 );
-create function gewerkora_contract_test.hash_terms() returns trigger language plpgsql security invoker set search_path=pg_catalog as $
-begin new.content_hash:=encode(sha256(convert_to(new.body,'UTF8')),'hex');return new;end $;
+create function gewerkora_contract_test.hash_terms() returns trigger language plpgsql security invoker set search_path=pg_catalog as $hash$
+begin new.content_hash:=encode(sha256(convert_to(new.body,'UTF8')),'hex');return new;end $hash$;
 create trigger compute_terms_hash before insert on gewerkora_contract_test.terms for each row execute function gewerkora_contract_test.hash_terms();
 create table gewerkora_contract_test.proposals (
  id uuid primary key default gen_random_uuid(),
