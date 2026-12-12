@@ -13,10 +13,17 @@ async function rpc(name:string,body:unknown){const key=serverKey(),url=env("SUPA
 async function verifiedUser(req:Request){const key=publicKey(),token=req.headers.get("authorization")||"";if(!key||!/^Bearer [A-Za-z0-9_.-]+$/.test(token)||token.length>12000)return null;const r=await fetch(env("SUPABASE_URL")+"/auth/v1/user",{headers:{apikey:key,Authorization:token},signal:AbortSignal.timeout(10000)});if(!r.ok)return null;const user=await r.json();if(!uuid.test(user.id||"")||!user.email_confirmed_at||user.is_anonymous||typeof user.email!=="string")return null;return user}
 async function importTed(){
  const date=new Date().toISOString().slice(0,10).replaceAll("-","");
- const r=await fetch("https://api.ted.europa.eu/v3/notices/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"deadline-receipt-tender-date-lot >= "+date,fields:["publication-number","notice-title","buyer-country","classification-cpv","deadline-receipt-tender-date-lot"],scope:"ACTIVE",page:1,limit:100}),signal:AbortSignal.timeout(25000),redirect:"error"});
- if(!r.ok)throw Error("TED upstream "+r.status);
- const data=await readJson(r,2000000);
- return rpc("gw_v2_import_ted",{p_items:normalizeBatch(data)});
+ let imported=0,skipped=0,pages=0;
+ // Bounded pilot; no promise of exhaustive TED coverage. Stop on empty/short page.
+ for(let page=1;page<=3;page++){
+  const r=await fetch("https://api.ted.europa.eu/v3/notices/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"deadline-receipt-tender-date-lot >= "+date,fields:["publication-number","notice-title","buyer-country","classification-cpv","deadline-receipt-tender-date-lot"],scope:"ACTIVE",page,limit:100}),signal:AbortSignal.timeout(15000),redirect:"error"});
+  if(!r.ok)throw Error("TED upstream "+r.status);
+  const data=await readJson(r,2000000),items=normalizeBatch(data);
+  const result=await rpc("gw_v2_import_ted",{p_items:items});
+  imported+=Number(result.imported||0);skipped+=Number(result.skipped||0);pages++;
+  if(data.notices.length<100)break;
+ }
+ return {imported,skipped,pages};
 }
 Deno.serve(async(req)=>{
  const allowed=env("GW_V2_ORIGIN");const origin=req.headers.get("origin")||"";
@@ -31,9 +38,10 @@ Deno.serve(async(req)=>{
     return reply(200,await importTed());
   }
   if(!allowed||origin!==allowed)return reply(403,{error:"ORIGIN"});
+  const input=await readJson(req);
+  if(input?.action==="public_market")return reply(200,await rpc("gw_v2_public_jobs",{}),origin);
   const user=await verifiedUser(req);
   if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
-  const input=await readJson(req);
   if(!input||typeof input!=="object"||!actions.has(input.action)||!input.data||typeof input.data!=="object"||Array.isArray(input.data))return reply(400,{error:"INVALID_INPUT"},origin);
   const data={...input.data};
   if(input.action==="register")data.email=user.email; // verified email only
