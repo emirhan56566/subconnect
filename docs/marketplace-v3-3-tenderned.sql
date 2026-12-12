@@ -1,4 +1,4 @@
-insert into gewerkora_v2.sources(name,source_type,enabled,allow_display) values('TenderNed','information',true,true),('AT Kerndaten','information',false,false),('simap.ch','information',false,false) on conflict(name) do nothing;
+insert into gewerkora_v2.sources(name,source_type,enabled,allow_display) values('TenderNed','information',true,true),('AT Kerndaten','information',false,false),('simap.ch','information',false,false) ;
 create function gewerkora_v2.run_tenderned(p_page integer default 0) returns jsonb
 language plpgsql security invoker set search_path=pg_catalog,gewerkora_v2 as $$
 declare sid uuid; response extensions.http_response; items jsonb; n integer;
