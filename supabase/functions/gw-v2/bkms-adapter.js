@@ -2,7 +2,7 @@
 import { unzipSync } from "npm:fflate@0.8.2";
 import { SaxesParser } from "npm:saxes@6.0.0";
 const uuid=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-export function parseNotice(bytes,now=Date.now()){
+export function parseNotice(bytes,now=Date.now(),stats=null){
  if(bytes.length>1000000)return null;
  const xml=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
  if(/<!\s*(DOCTYPE|ENTITY)/i.test(xml))return null;
@@ -17,6 +17,7 @@ export function parseNotice(bytes,now=Date.now()){
  if(x.name==="ItemClassificationCode"&&/^\d{8}(?:-\d)?$/.test(v))codes.push(v.slice(0,8));
  });
  p.write(xml).close();
+ if(stats){const key=root+":"+types.join(",")+":version="+(/^\d{2}$/.test(version)?"ok":"missing")+":title="+(names[0]?"ok":"missing");stats[key]=(stats[key]||0)+1;}
  if(root!=="ContractNotice"||changed||!types.includes("E3")||!uuid.test(id)||!/^\d{2}$/.test(version)||!names[0])return null;
  const ds=dates.map(v=>{const m=v.match(/^(\d{4}-\d{2}-\d{2})(Z|[+-]\d{2}:\d{2})?$/);return m?Date.parse(m[1]+"T00:00:00"+(m[2]||"+02:00")):NaN}).filter(Number.isFinite);
  if(!ds.length||Math.min(...ds)<=now)return null;
@@ -33,7 +34,7 @@ export async function fetchBkms(day){
  const data=new Uint8Array(n);let i=0;for(const part of parts){data.set(part,i);i+=part.length}
  let expanded=0,files=0;
  const entries=unzipSync(data,{filter:f=>{if(!f.name.toLowerCase().endsWith(".xml")||f.originalSize>1000000)return false;expanded+=f.originalSize;files++;if(expanded>48*1024*1024||files>3000)throw Error("ZIP expanded limit");return true}});
- const items=new Map();let malformed=0;
- for(const bytes of Object.values(entries)){try{const x=parseNotice(bytes);if(x)items.set(x.notice_id+":"+x.notice_version,x)}catch{malformed++}}
- return {items:[...items.values()],files,malformed};
+ const items=new Map();let malformed=0;const stats={};
+ for(const bytes of Object.values(entries)){try{const x=parseNotice(bytes,Date.now(),stats);if(x)items.set(x.notice_id+":"+x.notice_version,x)}catch{malformed++}}
+ return {items:[...items.values()],files,malformed,stats};
 }
