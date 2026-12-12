@@ -106,6 +106,35 @@ async function rpc(name: string, args: Record<string,unknown>) {
  if(!r.ok)throw Error("RPC_FAILED");
  return await r.json();
 }
+
+// Resolve only verified account addresses; never send them to Resend in staging.
+const teamRoutes: Record<string,string> = {team_sos:"sos@gewerkora.com",team_intake:"vermittlung@gewerkora.com",team_support:"support@gewerkora.com"};
+async function verifiedAddress(id: unknown): Promise<string|null> {
+ if(typeof id!=="string"||! /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return null;
+ const secret=configuredKey("SUPABASE_SECRET_KEYS","sb_secret_"),legacy=env("SUPABASE_SERVICE_ROLE_KEY"),key=secret||legacy;
+ if(!key)throw Error("SERVER_CONFIG");
+ const r=await fetch(PROJECT+"/auth/v1/admin/users/"+id,{headers:{apikey:key,...(secret?{}:{Authorization:"Bearer "+legacy})},signal:AbortSignal.timeout(8000),redirect:"error",cache:"no-store"});
+ if(!r.ok)return null;
+ const u=await r.json();
+ if(u.id!==id||!u.email_confirmed_at||u.is_anonymous||u.deleted_at||(u.banned_until&&Date.parse(u.banned_until)>Date.now())||typeof u.email!=="string"||u.email.length>254||! /^[^\s@<>(),;:\\"\[\]]+@[^\s@<>(),;:\\"\[\]]+\.[^\s@<>(),;:\\"\[\]]+$/.test(u.email))return null;
+ return u.email.trim().toLowerCase();
+}
+async function resolveRoute(id: string) {
+ const route=await rpc("gw_mail_route",{p_id:id});
+ if(route?.status==="fixture")return {status:"fixture",roles:[]};
+ if(route?.status!=="resolved"||!Array.isArray(route.targets)||route.targets.length<1||route.targets.length>2)return {status:"blocked",roles:[]};
+ const roles:string[]=[],addresses=new Set<string>();
+ for(const t of route.targets){
+  if(typeof t?.role!=="string")return {status:"blocked",roles:[]};
+  const internal=Object.hasOwn(teamRoutes,t.role);
+  if(!internal&&!["buyer","supplier","tender_subscriber"].includes(t.role))return {status:"blocked",roles:[]};
+  const address=internal?teamRoutes[t.role]:await verifiedAddress(t.user_id);
+  if(!address||addresses.has(address)||roles.includes(t.role))return {status:"blocked",roles:[]};
+  addresses.add(address);roles.push(t.role);
+ }
+ return {status:"resolved",roles};
+}
+
 Deno.serve(async(req:Request)=>{
  if(env("SUPABASE_URL").replace(/\/$/,"")!==PROJECT)return response(503,{error:"WRONG_PROJECT"});
  if(req.method!=="POST")return response(405,{error:"METHOD"});
@@ -119,6 +148,10 @@ Deno.serve(async(req:Request)=>{
   if(item===null)return response(200,{ok:true,mode:"simulator",state:"empty"});
   if(!/^[a-f0-9-]{36}$/i.test(item.id)||!Object.hasOwn(templates,item.event_kind))return response(500,{error:"INVALID_QUEUE_ITEM"});
   const id=item.id as string;
+  const route=await resolveRoute(id);
+  if(await rpc("gw_mail_record_route",{p_id:id,p_status:route.status,p_roles:route.roles})!==true)return response(502,{error:"ROUTE_NOT_RECORDED"});
+  if(route.status==="blocked")return response(200,{ok:true,mode:"simulator",state:"blocked",event_kind:item.event_kind});
+
   let providerId:string|null=null,providerStatus:number|null=null,errorCode:string|null=null;
   try{
    const r=await fetch("https://api.resend.com/emails",{
