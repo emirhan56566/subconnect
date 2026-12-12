@@ -88,6 +88,11 @@ with sync_playwright() as p:
         data=req.post_data_json
         if "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
         elif data.get("action")=="me": result={"owner":True,"company":None,"terms_version":"STAGING-v1"}
+        elif data.get("action")=="team":
+            op=data["data"]["op"]
+            if op=="identity": result={"owner":True,"staff_role":None}
+            elif op=="matches": result=[]
+            else: raise AssertionError(op)
         elif data.get("action")=="operations":
             op=data["data"]["op"]; payload=data["data"]["payload"]
             if op=="summary": result={"cases":1,"new":1,"sos":1,"due":0,"tasks":len(fixture_tasks),"overdue_tasks":0,"candidates":0,"companies":0}
@@ -114,7 +119,7 @@ with sync_playwright() as p:
     page.locator("input[name=email]").fill("fixture@example.invalid")
     page.locator("input[name=password]").fill("FixturePassword123!")
     page.locator("form[data-form=login] button").click()
-    expect(page.get_by_role("heading",name="Arbeitscockpit 3.6")).to_be_visible()
+    expect(page.get_by_role("heading",name="Arbeitscockpit 3.7")).to_be_visible()
     page.locator("button[data-action=ops_case]").click()
     page.locator("form[data-form='ops:case_save'] select[name=stage]").select_option("research")
     page.locator("form[data-form='ops:case_save'] input[name=next_action]").fill("Fiktive Recherche")
@@ -126,6 +131,37 @@ with sync_playwright() as p:
     page.locator("form[data-form='ops:task_add'] input[name=title]").fill("Fiktive Aufgabe")
     page.locator("form[data-form='ops:task_add'] button").click()
     expect(page.get_by_text("Fiktive Aufgabe",exact=True)).to_be_visible()
+    # Staff account fixture: only assigned tasks, never owner navigation or contact data.
+    staff_task={"task_id":"00000000-0000-4000-8000-000000000003","brief":"Fiktive Recherche","state":"assigned","result":"","feedback":"","due_on":"2026-12-20","candidate_name":"","candidate_website":""}
+    def mock_staff(route):
+        req=route.request
+        if req.method=="OPTIONS":
+            route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
+            return
+        data=req.post_data_json
+        if "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
+        elif data.get("action")=="team":
+            op=data["data"]["op"]
+            if op=="identity": result={"owner":False,"staff_role":"researcher"}
+            elif op=="my_tasks": result=[staff_task]
+            elif op=="submit":
+                staff_task.update(state="submitted",result=data["data"]["payload"]["result"])
+                result={"ok":True}
+            else: raise AssertionError(op)
+        else: raise AssertionError(data)
+        route.fulfill(status=200,content_type="application/json",body=json.dumps(result),headers={"access-control-allow-origin":"*"})
+    page.unroute("https://fixture.supabase.co/**")
+    page.route("https://fixture.supabase.co/**",mock_staff)
+    page.goto(BASE+"/marketplace-staging.html")
+    page.locator(".nav-direct button[data-id=login]").click()
+    page.locator("input[name=email]").fill("staff@example.invalid")
+    page.locator("input[name=password]").fill("FixturePassword123!")
+    page.locator("form[data-form=login] button").click()
+    expect(page.get_by_role("heading",name="Meine Aufgaben")).to_be_visible()
+    assert page.locator("#nav button[data-id=operations]").count()==0
+    page.locator("form[data-form='team:submit'] textarea").fill("Fiktiver Ergebnisbericht")
+    page.locator("form[data-form='team:submit'] button").click()
+    expect(page.get_by_text("Fiktiver Ergebnisbericht",exact=True)).to_be_visible()
     assert not errors,errors
     browser.close()
     print("Chromium browser: demo workflow, disabled gate, four languages, mocked signup/signin and owner sync passed.")
