@@ -82,6 +82,15 @@ begin
    jid:=submit_direct(p_actor,p_data->>'title',p_data->>'sector',p_data->>'region',p_data->>'description',(p_data->>'budget_cents')::bigint);
    return jsonb_build_object('id',jid);
  end if;
+ if p_action='owner_intake' then
+   perform require_owner(p_actor);
+   if p_data->>'legacy_reference' is null or length(btrim(p_data->>'legacy_reference')) not between 1 and 150 then raise exception 'Legacy reference required'; end if;
+   perform pg_advisory_xact_lock(hashtextextended('legacy:'||(p_data->>'legacy_reference'),0));
+   if exists(select 1 from audit_log where action='legacy:'||(p_data->>'legacy_reference')) then raise exception 'Already transferred'; end if;
+   jid:=submit_guest(p_data->>'kind',p_data->>'title',p_data->>'sector',p_data->>'region',p_data->>'description',(p_data->>'budget_cents')::bigint,p_data->>'name',p_data->>'email');
+   insert into audit_log(actor,action,entity_id) values(p_actor,'legacy:'||(p_data->>'legacy_reference'),jid);
+   return jsonb_build_object('id',jid);
+ end if;
  if p_action='owner_companies' then perform require_owner(p_actor); select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select id,name,sector,region,review_status,created_at from companies order by created_at desc limit 200)x; return result; end if;
  if p_action='owner_jobs' then perform require_owner(p_actor); select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select id,kind,title,sector,region,public_description,budget_cents,fee_bps,status,deadline from jobs order by created_at desc limit 200)x; return result; end if;
  if p_action='approve_company' then perform approve_company(p_actor,(p_data->>'id')::uuid); perform match_jobs(); return '{"ok":true}'; end if;
@@ -113,10 +122,13 @@ begin
  if p_action='detail' then
    if not is_party and not exists(select 1 from public_jobs() x where x.id=jid) then raise exception 'Not available'; end if;
    return jsonb_build_object('job',jsonb_build_object('id',j.id,'kind',j.kind,'title',j.title,'sector',j.sector,'region',j.region,'description',j.public_description,'budget_cents',j.budget_cents,'fee_bps',j.fee_bps,'status',j.status,'source_url',case when j.kind='information' then j.source_url else null end),
-   'is_buyer',coalesce(j.company_id=c.id,false),
+   'is_buyer',coalesce(j.company_id=c.id,false),'is_guest_request',j.company_id is null and j.kind in ('request','sos'),
    'is_selected_supplier',exists(select 1 from offers o where o.id=a.offer_id and o.company_id=c.id),
    'offers',(select coalesce(jsonb_agg(jsonb_build_object('id',o.id,'amount_cents',o.amount_cents,'description',o.description,'fee_cents',o.fee_cents,'own',o.company_id=c.id,'selected',o.id=a.offer_id)),'[]') from offers o where o.job_id=jid and (own or j.company_id=c.id or o.company_id=c.id)),
    'buyer_confirmed',a.buyer_confirmed_at is not null,'supplier_confirmed',a.supplier_confirmed_at is not null,
+   'buyer_name',case when j.status in ('approved','contracted','paid','released') and (own or (c.id is not null and (j.company_id=c.id or exists(select 1 from offers o where o.id=a.offer_id and o.company_id=c.id)))) then coalesce((select name from companies where id=j.company_id),(select contact_name from request_contacts where job_id=jid)) end,
+   'supplier_name',case when j.status in ('approved','contracted','paid','released') and (own or (c.id is not null and (j.company_id=c.id or exists(select 1 from offers o where o.id=a.offer_id and o.company_id=c.id)))) then (select z.name from companies z join offers o on o.company_id=z.id where o.id=a.offer_id) end,
+   'contact',case when j.status='released' and exists(select 1 from commissions f where f.job_id=jid and f.status='paid') then case when c.id is not null and j.company_id=c.id then (select cc.email from company_contacts cc join offers o on o.company_id=cc.company_id where o.id=a.offer_id) when c.id is not null and exists(select 1 from offers o where o.id=a.offer_id and o.company_id=c.id) then coalesce((select email from company_contacts where company_id=j.company_id),(select contact_email from request_contacts where job_id=jid)) end end,
    'commission',(select jsonb_build_object('id',f.id,'amount_cents',f.amount_cents,'status',f.status) from commissions f where f.job_id=jid and (own or f.debtor_company_id=c.id)));
  end if;
  if p_action='select' then perform select_offer(p_actor,jid,(p_data->>'offer_id')::uuid,p_data->>'evidence');return '{"ok":true}';end if;
