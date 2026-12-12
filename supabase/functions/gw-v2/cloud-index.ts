@@ -42,7 +42,7 @@ Deno.serve(async(req)=>{
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||Date.parse(day)<Date.now()-91*86400000||Date.parse(day)>Date.now())return reply(400,{error:"DAY"});
     const result=await fetchBkms(day);let imported=0,skipped=0;
     for(let i=0;i<result.items.length;i+=100){const b=await rpc("gw_v3_import_bkms",{p_items:result.items.slice(i,i+100)});imported+=Number(b.imported);skipped+=Number(b.skipped)}
-    return reply(200,{imported,skipped,files:result.files,malformed:result.malformed,day});
+    return reply(200,{imported,skipped,files:result.files,malformed:result.malformed,stats:result.stats,day});
   }
   if(new URL(req.url).pathname.endsWith("/import-ted")){
     const secret=req.headers.get("x-gw-import-secret")||"";
