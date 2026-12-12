@@ -67,13 +67,15 @@ Deno.serve(async(req)=>{
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     return reply(200,await rpc("gw_v32_account",{p_actor:user.id,p_action:input.action,p_data:input.data||{}}),origin);
   }
-  if(["favorites","add_favorite","remove_favorite","alert_count","cockpit_summary","owner_premium","source_runs"].includes(input?.action)){
+  if(["favorites","add_favorite","remove_favorite","alert_count","cockpit_summary","owner_premium","source_runs","quality","alert_preferences","set_alert_preferences"].includes(input?.action)){
     const user=await verifiedUser(req);
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     if(input.action==="cockpit_summary")return reply(200,await rpc("gw_v34_cockpit",{p_actor:user.id}),origin);
     if(input.action==="owner_premium")return reply(200,await rpc("gw_v34_owner_premium",{p_actor:user.id}),origin);
     if(input.action==="source_runs")return reply(200,await rpc("gw_v34_source_runs",{p_actor:user.id}),origin);
+    if(input.action==="quality")return reply(200,await rpc("gw_v34_quality",{p_actor:user.id}),origin);
+    if(["alert_preferences","set_alert_preferences"].includes(input.action))return reply(200,await rpc("gw_v34_alert_preferences",{p_actor:user.id,p_action:input.action,p_data:input.data||{}}),origin);
     return reply(200,await rpc("gw_v34_customer",{p_actor:user.id,p_action:input.action,p_data:input.data||{}}),origin);
   }
   if(input?.action==="catalog"){
