@@ -1,0 +1,2 @@
+select cron.schedule('gw-v38-research-hourly','50 * * * *',$job$select gewerkora_v2.run_gleif(null);$job$);
+select cron.schedule('gw-v38-prepare-cases','*/5 * * * *',$job$select gewerkora_v2.prepare_cases();$job$);
