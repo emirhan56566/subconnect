@@ -5,6 +5,18 @@ function sectorFor(v){
  const sectors=new Set(codes.map(c=>({45:'construction',71:'construction',60:'transport',63:'transport',72:'it',48:'it',90:'cleaning',77:'garden',79:'services',50:'industry'})[c]||'other'));
  return sectors.size===1?[...sectors][0]:'other';
 }
+function parseDeadline(value){
+ const s=String(value).trim();
+ const m=s.match(/^(\d{4})-?(\d{2})-?(\d{2})(Z|[+-]\d{2}:\d{2})?$/);
+ if(m){
+  const day=m[1]+'-'+m[2]+'-'+m[3];
+  const check=new Date(day+'T00:00:00Z');
+  if(!Number.isFinite(check.getTime())||check.toISOString().slice(0,10)!==day)return NaN;
+  return Date.parse(day+'T00:00:00'+(m[4]||'Z'));
+ }
+ if(!/^\d{4}-\d{2}-\d{2}T/.test(s)||!/(Z|[+-]\d{2}:\d{2})$/.test(s))return NaN;
+ return Date.parse(s);
+}
 function normalizeTed(raw,now=Date.now()){
  const f=raw?.fields&&typeof raw.fields==='object'?raw.fields:raw;
  if(!f||typeof f!=='object')return null;
@@ -13,7 +25,7 @@ function normalizeTed(raw,now=Date.now()){
  const titleField=f['notice-title'];const title=(flatten(titleField?.deu??titleField?.eng??titleField?.fra??titleField)[0]||'').trim();
  if(!title)return null;
  // Multi-lot notices: earliest valid deadline, conservative. Date-only expires at start of UTC day.
- const dates=flatten(f['deadline-receipt-tender-date-lot']).filter(s=>/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(s)).map(s=>Date.parse(s)).filter(Number.isFinite);
+ const dates=flatten(f['deadline-receipt-tender-date-lot']).map(parseDeadline).filter(Number.isFinite);
  if(!dates.length)return null;
  const deadline=Math.min(...dates);
  if(deadline<=now)return null;
