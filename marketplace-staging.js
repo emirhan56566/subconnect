@@ -299,7 +299,7 @@ const oldSelect=(label,key,values,value='')=>'<label>'+esc(label)+'<select name=
 const oldArea=(label,key,value='')=>'<label>'+esc(label)+'<textarea name="'+esc(key)+'" maxlength="1600" required>'+esc(value)+'</textarea></label>';
 let projectDraft={},projectStep=0,requestReceipt=null;
 const oldTrades=()=>homeTradeInfo.map(x=>x[0]);
-const oldPrivacy=()=>'<p class="muted">Nur fiktive Angaben verwenden. Übermittlung nur mit freigegebenem Konto oder Gast-Testcode. Kontaktdaten werden nicht öffentlich angezeigt.</p><label><input type="checkbox" name="privacy" value="yes" required> Ich habe den Testhinweis zur Kenntnis genommen. Keine Beauftragung oder Zahlungspflicht.</label>';
+const oldPrivacy=()=>'<p class="muted">Nur fiktive Angaben verwenden. Übermittlung nur mit freigegebenem Konto oder Gast-Testcode. Kontaktdaten werden nicht öffentlich angezeigt.</p><label><input type="checkbox" name="privacy" value="yes" required> Ich habe den Testhinweis zur Kenntnis genommen. Gewerkora vermittelt lediglich; diese Testanfrage ist keine Beauftragung oder Zahlungspflicht.</label>';
 function startProject(trade='',zip='',kind='request'){projectDraft={trade,zip};projectStep=0;requestReceipt=null;requestKind=kind;view='request';}
 const guestUi={
  code:['Einmaliger Gast-Testcode (optional)','One-time guest test code (optional)','Code de test invité à usage unique (facultatif)','Одноразовый гостевой тестовый код (необязательно)'],
@@ -330,7 +330,50 @@ function restoredRequest(){
 function showReceipt(){const a=$('#app'),r=requestReceipt;a.innerHTML=oldIntro('Anfrage','Ihre Anfrage ist '+(r.id?'im Testcockpit eingegangen':'vorbereitet'),r.id?(r.contact?'Test-Kontaktnachricht gespeichert. Kein E-Mail-Versand.':'Testanfrage gespeichert. Keine Veröffentlichung ohne Eigentümerfreigabe.'):'Keine Daten wurden übertragen oder Betriebe kontaktiert.',false)+'<article class="wizard-panel">'+(r.id?'<p>Test-Referenz: <code>'+esc(r.id)+'</code></p>'+(!r.contact?(r.guest?'<p>Mit dem bereits erhaltenen Gastcode können Sie 30 Tage lang den Status prüfen.</p>'+oldBtn('Anfragestatus prüfen','track'):opButton('Meine Anfrage ansehen','customer_open',r.id)):''):'<label>Vorbereiteter Auftragstext<textarea id="prepared-text" readonly>'+esc(r.text)+'</textarea></label><button type="button" class="alt" data-action="copy_request">Text kopieren</button><p>Der Versandkanal ist im Testbetrieb deaktiviert.</p>')+oldBtn('Zur Startseite','home')+'</article>';}
 function privateRequestSummary(d){if(!d)return '';return '<div class="request-meta"><strong>'+esc(d.trade)+' · PLZ '+esc(d.postal_code)+'</strong>'+[['Auftraggeber',d.customer_type],['Beginn',d.requested_start],['Dringlichkeit',d.urgency],['Spätester Einsatzbeginn (Ortszeit)',d.latest_start_local],['Rückrufnummer (intern)',d.contact_phone]].filter(x=>x[1]).map(([k,v])=>'<p>'+esc(k)+': '+esc(v)+'</p>').join('')+'</div>'}
 function restoredTrack(){const a=$('#app');a.innerHTML=oldIntro('Service',gt('track'),gt('trackHint'),false)+(token?'<article><form data-form="track_restored">'+oldField('Test-Referenz','id','','text',true,'maxlength="36"')+'<button>Prüfen</button></form></article>':'')+'<article><form data-form="guest_track"><label>'+esc(gt('key'))+'<input name="code" type="password" pattern="[0-9a-fA-F]{64}" maxlength="64" autocomplete="off" required></label><button>'+esc(gt('track'))+'</button></form></article>'+(guestStatusResult?'<p role="status">'+esc(guestStatusResult)+'</p>':'')+(requestReceipt?.status?'<p role="status">'+esc(requestReceipt.status)+'</p>':'');}
-function restoredLegal(){const a=$('#app');a.innerHTML=oldIntro('Entwurf',oldLabels[view]||'Hinweise','Noch nicht zur rechtlichen oder geschäftlichen Freigabe abgeschlossen.',false)+'<article><p>Testbetrieb. Keine echten Kundendaten eingeben. Keine entgeltlichen Verträge, keine Zahlungen. Externe Fotos und Versand sind deaktiviert. Die endgültigen Rechtstexte werden vor dem Geschäftsstart vervollständigt.</p>'+oldBtn('Zur Startseite','home')+'</article>';}
+const complianceDraftPages={
+  "legal": {
+    "heading": "Impressum – Arbeitsentwurf",
+    "paragraphs": [
+      "Gewerkora ist eine persönliche Fachbetriebsvermittlung und kein ausführender Bau- oder Handwerksbetrieb.",
+      "Die vollständigen Anbieterangaben nach § 5 DDG werden nach interner Prüfung freigegeben. Dieser Entwicklungsstand ist keine veröffentlichungsfertige Anbieterkennzeichnung."
+    ]
+  },
+  "terms": {
+    "heading": "Vermittlungsbedingungen – Arbeitsentwurf",
+    "paragraphs": [
+      "Gewerkora recherchiert mögliche selbstständige Fachbetriebe und unterstützt die Kontaktanbahnung im vereinbarten Umfang. Ein bestimmter Vermittlungserfolg, eine Verfügbarkeit oder ein bestimmter Preis wird nicht zugesichert.",
+      "Eine Anfrage ist keine Beauftragung des Fachbetriebs. Der Werk- oder Dienstvertrag wird unmittelbar zwischen Auftraggeber und Fachbetrieb geschlossen. Gewerkora übernimmt keine Bauausführung, Bauleitung, Abnahme, Gewährleistung für fremde Leistungen oder Vertretung ohne ausdrückliche Vollmacht.",
+      "Der Fachbetrieb ist für seine Zulassungen, Qualifikationen, Versicherungen, Kalkulation, Arbeitssicherheit, Vertragserfüllung und Mängelrechte verantwortlich. Prüfungen durch Gewerkora beziehen sich auf den tatsächlich dokumentierten Umfang; sie ersetzen keine eigenständige Prüfung durch die Vertragsparteien.",
+      "Die eigene gesetzliche Haftung von Gewerkora bleibt unberührt. Unabdingbare Verbraucherrechte bleiben bestehen.",
+      "Eine mögliche Vermittlungsvergütung wird vor einer verbindlichen Vereinbarung transparent einschließlich Umsatzsteuer angegeben. Entstehung, Berechnungsgrundlage und Fälligkeit bedürfen der rechtlichen Freigabe. Gewerkora nimmt keine Zahlungen für Handwerksleistungen entgegen.",
+      "Der SOS-Service ist eine Anfrage zur dringenden Vermittlung, kein Notruf- oder Notdienst. Reaktions- und Einsatzzeiten werden nicht garantiert. Bei akuter Gefahr: 112."
+    ]
+  },
+  "privacy": {
+    "heading": "Datenschutz – Arbeitsentwurf",
+    "paragraphs": [
+      "Im Testbetrieb sind ausschließlich fiktive Angaben zulässig. Keine echten Projekt-, Kontakt-, Zahlungs-, Gesundheits- oder Ausweisdaten eingeben.",
+      "Vorgesehene Verarbeitung: Anfragebearbeitung, Kontoverwaltung, Vermittlung, Kommunikation, erforderliche Sicherheit und Abrechnung. Die endgültige Datenschutzerklärung muss die tatsächlich eingesetzten Dienste, Zwecke, Rechtsgrundlagen, Empfänger, Speicherfristen, Drittlandübermittlungen und Betroffenenrechte konkret erläutern.",
+      "Eine Kenntnisnahme der Datenschutzhinweise ist keine pauschale Einwilligung. Freiwilliges Marketing ist getrennt von der Vermittlung zu behandeln.",
+      "Kontakt: datenschutz@gewerkora.com. Die endgültige Verantwortlichenangabe und zuständige Aufsichtsbehörde sind vor dem Marktstart zu ergänzen."
+    ]
+  },
+  "withdrawal": {
+    "heading": "Widerruf – Arbeitsentwurf",
+    "paragraphs": [
+      "Verbraucherrechte werden nicht ausgeschlossen. Ob, gegenüber wem und ab wann ein Widerrufsrecht besteht, hängt vom jeweiligen Vertrag und dessen Abschluss ab. Gewerkora-Vertrag und Handwerksvertrag sind getrennt zu betrachten.",
+      "Vor einer Freigabe für Verbraucher müssen die Belehrung, das Musterformular und gegebenenfalls die elektronische Widerrufsfunktion tatsächlich verfügbar sein. Im Testbetrieb werden keine entgeltlichen Verträge abgeschlossen."
+    ]
+  },
+  "settings": {
+    "heading": "Datenschutzeinstellungen – Testbetrieb",
+    "paragraphs": [
+      "Die Website speichert die gewählte Sprache lokal im Browser (gw_v2_lang). Optionale Analyse- und Marketingdienste werden durch diese Einstellungen nicht aktiviert.",
+      "Der vollständige Speicher- und Netzwerkaudit steht noch aus. Sollte künftig einwilligungspflichtiges Tracking verwendet werden, ist es vor Zustimmung technisch zu sperren; Ablehnung und Widerruf müssen genauso einfach möglich sein wie Zustimmung."
+    ]
+  }
+};
+function restoredLegal(){const a=$('#app'),p=complianceDraftPages[view];if(!p)return;a.innerHTML=oldIntro('Entwurf',p.heading,'Nur interne Testfassung – keine rechtliche oder geschäftliche Freigabe.',false)+'<article><p><strong>Testbetrieb: Keine echten Kundendaten, Verträge oder Zahlungen.</strong></p>'+p.paragraphs.map(x=>'<p>'+esc(x)+'</p>').join('')+oldBtn('Zur Startseite','home')+'</article>';}
 function restoredHome(){
  $('#app').innerHTML=`<section class="home-hero"><div><span class="eyebrow">Persönliche Vermittlung · Bau & Gewerbe</span><h1>Ihr Projekt.<br><em>Die passenden Fachbetriebe.</em></h1><p>Fehlende Kapazitäten oder ein neues Bauvorhaben? Gewerkora unterstützt Bauunternehmen, Generalunternehmer und gewerbliche Auftraggeber bei der gezielten Suche nach Subunternehmen.</p><div class="benefitline"><span>Unverbindliche Erstanfrage</span><span>Anfrage ohne Registrierung vorbereiten</span><span>Persönliche Projektvermittlung</span></div></div><form class="quickstart" id="quickstart" data-form="quickstart"><span class="eyebrow" style="color:var(--blue)">Projekt anfragen</span><h2>Welchen Fachbetrieb benötigen Sie?</h2><p>Wählen Sie Ihr Gewerk und den Einsatzort. Wir führen Sie Schritt für Schritt durch Ihre Anfrage.</p><label for="quicktrade">Gewerk</label><select id="quicktrade" name="trade" required><option value="" selected disabled>Bitte auswählen</option>${homeTradeInfo.map(x=>x[0]).map(t=>'<option>'+esc(t)+'</option>').join('')}</select><label for="quickzip">Einsatz-PLZ</label><input id="quickzip" name="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" placeholder="z. B. 53111" required><button>Projektanfrage starten →</button><p class="muted" style="margin-bottom:0">Testbetrieb: keine Beauftragung oder Zahlungspflicht.</p></form></section>
  <section class="home-section"><span class="eyebrow">Warum Gewerkora?</span><h2>Weniger Suchaufwand.<br>Mehr Fokus auf Ihr Projekt.</h2><div class="benefitgrid"><article><span class="miniicon" aria-hidden="true">⌕</span><h3>Gezielte Recherche</h3><p>Wir suchen auftragsbezogen nach Fachbetrieben und klären mögliche Kapazitäten.</p></article><article><span class="miniicon" aria-hidden="true">↗</span><h3>Persönliche Vermittlung</h3><p>Ihre Anfrage wird individuell geprüft. Öffentliche Ausschreibungen finden Sie getrennt in unserer Auftragsbörse.</p></article><article><span class="miniicon" aria-hidden="true">✓</span><h3>Transparente Konditionen</h3><p>Eine mögliche Vermittlungsvergütung wird vor einer kostenpflichtigen Vermittlung vereinbart.</p></article></div></section>
