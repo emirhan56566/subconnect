@@ -130,7 +130,7 @@ with sync_playwright() as p:
     page.locator("input[name=email]").fill("fixture@example.invalid")
     page.locator("input[name=password]").fill("FixturePassword123!")
     page.locator("form[data-form=login] button").click()
-    expect(page.get_by_role("heading",name="Arbeitscockpit 3.10")).to_be_visible()
+    expect(page.get_by_role("heading",name="Arbeitscockpit 3.11")).to_be_visible()
     page.locator("button[data-action=ops_case]").click()
     page.locator("form[data-form='ops:case_save'] select[name=stage]").select_option("research")
     page.locator("form[data-form='ops:case_save'] input[name=next_action]").fill("Fiktive Recherche")
@@ -209,6 +209,40 @@ with sync_playwright() as p:
     page.locator("form[data-form='customer:send'] textarea").fill("Fiktive Kundenrückfrage")
     page.locator("form[data-form='customer:send'] button").click()
     expect(page.get_by_text("Fiktive Kundenrückfrage",exact=True)).to_be_visible()
+    # Guest test code and status flow (mocked network, no real data).
+    guest_calls=[]
+    def mock_guest(route):
+        req=route.request
+        if req.method=="OPTIONS":
+            route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
+            return
+        data=req.post_data_json
+        assert data.get("action")=="guest_intake",data
+        op=data["data"]["op"]; guest_calls.append(op)
+        if op=="submit_guest": result={"id":jobid,"guest":True}
+        elif op=="guest_status": result={"id":jobid,"status":"pending"}
+        else: raise AssertionError(op)
+        route.fulfill(status=200,content_type="application/json",body=json.dumps(result),headers={"access-control-allow-origin":"*"})
+    page.unroute("https://fixture.supabase.co/**")
+    page.route("https://fixture.supabase.co/**",mock_guest)
+    page.goto(BASE+"/marketplace-staging.html")
+    page.locator(".nav-direct button[data-action=sos_request]").click()
+    page.locator("select[name=trade]").select_option("Elektro")
+    page.locator("input[name=zip]").fill("56068")
+    page.locator("select[name=urgency]").select_option("Heute")
+    page.locator("input[name=name]").fill("Fiktiv")
+    page.locator("input[name=phone]").fill("0000000")
+    page.locator("input[name=email]").fill("guest@example.invalid")
+    page.locator("textarea[name=description]").fill("Fiktiver SOS-Auftrag")
+    page.locator("input[name=guest_code]").fill("a"*64)
+    page.locator("input[name=privacy]").check()
+    page.locator("form[data-form=restored_sos] button").click()
+    expect(page.get_by_text("Testanfrage gespeichert.",exact=False)).to_be_visible()
+    page.locator("#app button[data-page=track]").click()
+    page.locator("form[data-form=guest_track] input").fill("a"*64)
+    page.locator("form[data-form=guest_track] button").click()
+    expect(page.locator("#app [role=status]")).to_be_visible()
+    assert guest_calls==["submit_guest","guest_status"],guest_calls
     assert not errors,errors
     browser.close()
     print("Chromium browser: demo workflow, disabled gate, four languages, mocked signup/signin and owner sync passed.")
