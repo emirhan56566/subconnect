@@ -75,6 +75,57 @@ with sync_playwright() as p:
     page.locator(".nav-group summary").filter(has_text="Mein Konto").click()
     page.get_by_role("button",name="Abmelden",exact=True).click()
     expect(page.get_by_role("button",name="Anmelden",exact=True)).to_be_visible()
+    # Owner cockpit contract fixture. This is not a real account or data write.
+    jobid="00000000-0000-4000-8000-000000000001"
+    fixture_work={"stage":"new","priority":"urgent","next_action":"","followup_on":None}
+    fixture_notes=[]
+    fixture_tasks=[]
+    def mock_ops(route):
+        req=route.request
+        if req.method=="OPTIONS":
+            route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
+            return
+        data=req.post_data_json
+        if "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
+        elif data.get("action")=="me": result={"owner":True,"company":None,"terms_version":"STAGING-v1"}
+        elif data.get("action")=="operations":
+            op=data["data"]["op"]; payload=data["data"]["payload"]
+            if op=="summary": result={"cases":1,"new":1,"sos":1,"due":0,"tasks":len(fixture_tasks),"overdue_tasks":0,"candidates":0,"companies":0}
+            elif op=="cases": result={"total":1,"page":1,"items":[{"id":jobid,"title":"Fiktiver SOS-Auftrag","kind":"sos","region":"PLZ 56068","status":"pending","stage":fixture_work["stage"],"priority":"urgent","open_tasks":len(fixture_tasks)}]}
+            elif op=="case": result={"job":{"id":jobid,"title":"Fiktiver SOS-Auftrag","kind":"sos","region":"PLZ 56068","sector":"construction","status":"pending","description":"Test","budget_cents":None},"work":fixture_work,"contact":{"name":"Testfirma","email":"test@example.invalid"},"notes":fixture_notes,"tasks":fixture_tasks,"candidates":[],"history":[]}
+            elif op=="case_save":
+                fixture_work.update({k:payload[k] for k in ("stage","priority","next_action","followup_on")})
+                result={"ok":True}
+            elif op=="note_add":
+                fixture_notes.append({"body":payload["body"],"created_at":"2026-12-12T12:00:00Z"})
+                result={"ok":True}
+            elif op=="task_add":
+                fixture_tasks.append({"id":"00000000-0000-4000-8000-000000000002","title":payload["title"],"due_on":payload["due_on"],"done_at":None})
+                result={"ok":True}
+            else: raise AssertionError(op)
+        else: raise AssertionError(data)
+        route.fulfill(status=200,content_type="application/json",body=json.dumps(result),headers={"access-control-allow-origin":"*"})
+    page.unroute("https://fixture.supabase.co/**")
+    page.route("https://fixture.supabase.co/**",mock_ops)
+    page.unroute("**/marketplace-staging-config.js")
+    page.route("**/marketplace-staging-config.js",lambda r:r.fulfill(content_type="application/javascript",body='window.GW_V2_CONFIG={enabled:true,url:"https://fixture.supabase.co",publishableKey:"sb_publishable_fixture",cloud:true,hosted:true};'))
+    page.goto(BASE+"/marketplace-staging.html")
+    page.locator(".nav-direct button[data-id=login]").click()
+    page.locator("input[name=email]").fill("fixture@example.invalid")
+    page.locator("input[name=password]").fill("FixturePassword123!")
+    page.locator("form[data-form=login] button").click()
+    expect(page.get_by_role("heading",name="Arbeitscockpit 3.6")).to_be_visible()
+    page.locator("button[data-action=ops_case]").click()
+    page.locator("form[data-form='ops:case_save'] select[name=stage]").select_option("research")
+    page.locator("form[data-form='ops:case_save'] input[name=next_action]").fill("Fiktive Recherche")
+    page.locator("form[data-form='ops:case_save'] button").click()
+    expect(page.locator("form[data-form='ops:case_save'] select[name=stage]")).to_have_value("research")
+    page.locator("form[data-form='ops:note_add'] textarea").fill("Fiktive interne Notiz")
+    page.locator("form[data-form='ops:note_add'] button").click()
+    expect(page.get_by_text("Fiktive interne Notiz",exact=False).first).to_be_visible()
+    page.locator("form[data-form='ops:task_add'] input[name=title]").fill("Fiktive Aufgabe")
+    page.locator("form[data-form='ops:task_add'] button").click()
+    expect(page.get_by_text("Fiktive Aufgabe",exact=True)).to_be_visible()
     assert not errors,errors
     browser.close()
     print("Chromium browser: demo workflow, disabled gate, four languages, mocked signup/signin and owner sync passed.")
