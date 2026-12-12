@@ -65,13 +65,15 @@ create table gewerkora_v2.jobs (
   check((kind='information' and fee_bps=0) or (kind<>'information' and fee_bps>0)),
   check((kind in ('information','partner') and source_id is not null and external_id is not null) or (kind in ('request','sos','direct') and source_id is null and external_id is null)),
   check(kind<>'direct' or company_id is not null),
-  check(kind in ('information','partner') or budget_cents is not null)
+  check(kind<>'direct' or budget_cents is not null)
 );
 create table gewerkora_v2.request_contacts (
   job_id uuid primary key references gewerkora_v2.jobs(id),
   contact_name text not null check(length(btrim(contact_name)) between 1 and 150),
-  contact_email text not null check(length(contact_email) between 3 and 254),
-  identity_reference text
+  contact_email text check(length(contact_email) between 3 and 254),
+  contact_phone text check(length(contact_phone) between 5 and 40),
+  identity_reference text,
+  check(contact_email is not null or contact_phone is not null)
 );
 create table gewerkora_v2.offers (
   id uuid primary key default gen_random_uuid(),
