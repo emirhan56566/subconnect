@@ -37,9 +37,12 @@ cp "$root/supabase/functions/gw-v2/"* supabase/functions/gw-v2/
 cat >"$tmp/edge.env" <<'ENV'
 GW_V2_STAGING_ENABLED=true
 GW_V2_ORIGIN=http://127.0.0.1:8765
-GW_V2_TED_ENABLED=false
+GW_V2_TED_ENABLED=true
+GW_V2_TED_MAX_PAGES=1
+GW_V2_TED_PAGE_SIZE=10
+GW_V2_IMPORT_SECRET=local-fixture-import-secret-not-for-production
 ENV
-psql "$DB_URL" -v ON_ERROR_STOP=1 -c 'update gewerkora_v2.settings set staging_enabled=true' >/dev/null
+psql "$DB_URL" -v ON_ERROR_STOP=1 -c "update gewerkora_v2.settings set staging_enabled=true; update gewerkora_v2.sources set enabled=true,allow_display=true where name='TED'; notify pgrst,'reload schema';" >/dev/null
 sb functions serve --help >/dev/null
 sb functions serve gw-v2 --no-verify-jwt --env-file "$tmp/edge.env" >"$tmp/edge.log" 2>&1 &
 edge=$!
