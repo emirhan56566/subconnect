@@ -76,6 +76,12 @@ const templates = {
  customer_message: {"subject":"Gewerkora – neue Nachricht zu Ihrer Anfrage","heading":"Sie haben eine neue Nachricht.","body":"Bitte melden Sie sich bei Gewerkora an, um die Nachricht in Ihrem Kundenbereich zu lesen."},
  internal_message: {"subject":"Gewerkora – interne Nachrichtenmeldung","heading":"Neue Nachricht zur Bearbeitung","body":"Bitte prüfen Sie die Nachricht im geschützten Arbeitscockpit. Der Nachrichteninhalt wird aus Datenschutzgründen nicht per E-Mail übertragen."},
  company_message: {"subject":"Gewerkora – neue Nachricht im Fachbetriebsbereich","heading":"Eine neue Nachricht ist verfügbar.","body":"Bitte melden Sie sich an, um Ihre Nachrichten einzusehen. Inhalte werden aus Datenschutzgründen nicht per E-Mail übertragen."}
+,
+ mediation_confirmed: {"subject":"Gewerkora – Vermittlung bestätigt","heading":"Die Vermittlung wurde bestätigt.","body":"Die Beauftragung wurde von beiden Seiten bestätigt. Den aktuellen Stand und die weiteren Schritte finden Sie in Ihrem Gewerkora-Konto. Die Ausführung der Arbeiten ist damit noch nicht bestätigt."},
+ offer_received: {"subject":"Gewerkora – neues Angebot eingegangen","heading":"Ein neues Angebot liegt vor.","body":"Bitte melden Sie sich bei Gewerkora an, um das Angebot zu prüfen. Der Eingang eines Angebots stellt noch keine Annahme oder Beauftragung dar."},
+ case_completed: {"subject":"Gewerkora – Vermittlungsvorgang abgeschlossen","heading":"Ihr Vermittlungsvorgang wurde abgeschlossen.","body":"Der Vermittlungsvorgang wurde in Gewerkora als abgeschlossen markiert. Dies ist keine Bestätigung der Ausführung oder Abnahme von Handwerksleistungen."},
+ invoice_issued: {"subject":"Gewerkora – Ihre Rechnung liegt vor","heading":"Eine Rechnung steht bereit.","body":"Bitte melden Sie sich in Ihrem Gewerkora-Konto an, um Ihre Rechnung und die zugehörigen Angaben einzusehen. Diese Nachricht ersetzt keine Rechnung."},
+ payment_confirmed: {"subject":"Gewerkora – Zahlungseingang bestätigt","heading":"Ihre Zahlung wurde bestätigt.","body":"Der Zahlungseingang für die Gewerkora-Vermittlungsgebühr wurde bestätigt. Die zugehörigen Informationen finden Sie in Ihrem Konto. Dies ist keine Bestätigung einer Zahlung an den ausführenden Fachbetrieb."}
 } as const;
 function render(kind: EventKind) {
  const t=templates[kind];
