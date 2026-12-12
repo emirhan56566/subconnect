@@ -103,7 +103,7 @@ begin
    return jsonb_build_object('id',jid);
  end if;
  if p_action='owner_companies' then perform require_owner(p_actor); select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select id,name,sector,region,review_status,created_at from companies order by created_at desc limit 200)x; return result; end if;
- if p_action='owner_jobs' then perform require_owner(p_actor); select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select j.id,j.kind,j.title,j.sector,j.region,j.public_description,j.budget_cents,j.fee_bps,j.status,j.deadline,l.legacy_id,(l.legacy_id is not null and l.reviewed_at is null) as legacy_review_required from jobs j left join legacy_links l on l.job_id=j.id order by j.created_at desc limit 200)x; return result; end if;
+ if p_action='owner_jobs' then perform require_owner(p_actor); select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select jobrow.id,jobrow.kind,jobrow.title,jobrow.sector,jobrow.region,jobrow.public_description,jobrow.budget_cents,jobrow.fee_bps,jobrow.status,jobrow.deadline,l.legacy_id,(l.legacy_id is not null and l.reviewed_at is null) as legacy_review_required from jobs jobrow left join legacy_links l on l.job_id=jobrow.id order by jobrow.created_at desc limit 200)x; return result; end if;
  if p_action='approve_company' then perform approve_company(p_actor,(p_data->>'id')::uuid); perform match_jobs(); return '{"ok":true}'; end if;
  if p_action='publish' then jid:=(p_data->>'id')::uuid; perform publish_job(p_actor,jid,(p_data->>'fee_bps')::int); perform match_jobs(jid); return '{"ok":true}'; end if;
  if p_action='reject' then
@@ -120,16 +120,16 @@ begin
  end if;
  if p_action='my_jobs' then
    select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from
-   (select j.id,j.kind,j.title,j.sector,j.region,j.public_description,j.budget_cents,j.fee_bps,j.status,j.deadline from jobs j where j.company_id=c.id or exists(select 1 from offers o where o.job_id=j.id and o.company_id=c.id) order by j.created_at desc limit 200)x;
+   (select jobrow.id,jobrow.kind,jobrow.title,jobrow.sector,jobrow.region,jobrow.public_description,jobrow.budget_cents,jobrow.fee_bps,jobrow.status,jobrow.deadline from jobs jobrow where jobrow.company_id=c.id or exists(select 1 from offers o where o.job_id=jobrow.id and o.company_id=c.id) order by jobrow.created_at desc limit 200)x;
    return result;
  end if;
  if p_action='notifications' and own then
-   select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select n.id,n.job_id,n.kind,n.created_at,n.read_at,j.title from owner_notifications n join jobs j on j.id=n.job_id order by n.created_at desc limit 100)x; return result;
+   select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select n.id,n.job_id,n.kind,n.created_at,n.read_at,jobrow.title from owner_notifications n join jobs jobrow on jobrow.id=n.job_id order by n.created_at desc limit 100)x; return result;
  end if;
  if p_action='read_notification' and own then
    update owner_notifications set read_at=now() where id=(p_data->>'id')::uuid; if not found then raise exception 'Not found';end if;return '{"ok":true}';
  end if;
- if p_action='notifications' then select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select n.id,n.job_id,n.kind,n.created_at,n.read_at,j.title from notifications n join jobs j on j.id=n.job_id where n.company_id=c.id order by n.created_at desc limit 100)x; return result; end if;
+ if p_action='notifications' then select coalesce(jsonb_agg(to_jsonb(x)),'[]') into result from (select n.id,n.job_id,n.kind,n.created_at,n.read_at,jobrow.title from notifications n join jobs jobrow on jobrow.id=n.job_id where n.company_id=c.id order by n.created_at desc limit 100)x; return result; end if;
  if p_action='read_notification' then update notifications set read_at=now() where id=(p_data->>'id')::uuid and company_id=c.id; if not found then raise exception 'Not found';end if;return '{"ok":true}'; end if;
  jid:=(p_data->>'id')::uuid;
  select * into j from jobs where id=jid;
