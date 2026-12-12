@@ -70,3 +70,6 @@ Die folgenden Ergebnisse ersetzen widersprechende ältere Statusangaben:
 
 ## Verbindlicher Modellwechsel auf Gewerkora 3.0
 Aktuelle Produkt- und Geschäftsentscheidungen, Quellenrechte, Umsetzung und Abnahme siehe docs/marketplace-v3-business-model.md. Free: erste 10 öffentliche Aufträge; Basic: vorgeschlagen 19,90 EUR netto/Monat, restliche Aufträge nur mit aktivem Entitlement; Premium: persönliche provisionspflichtige Vermittlung separat, ohne Basic-Pflicht. TED-Autopublikation nur Staging, 50 echte Ausschreibungen mit CPV, 10 frei / 40 gesperrt. BKMS-Lesetest 306, kein Cloud-Import. Stripe/Owner/Launch weiter offen. Dieses Dokument enthält ältere historische Entscheidungen, die durch das V3-Dokument ersetzt werden.
+
+## Nachtrag Gewerkora 3.1
+Aktuelle tatsächliche Cloud-Quellen, Automatisierungen, 298 aktive Ausschreibungen (288 TED + 10 BKMS), 10 frei / 288 gesperrt, Frist-/Versionsprüfung, 30-Tage-Backfill und offene Aufgaben siehe docs/marketplace-v3-1-open-data.md. BKMS ist jetzt für den konservativen E3-Pilot aktiv; ältere gegenteilige Statusangaben sind historisch.
