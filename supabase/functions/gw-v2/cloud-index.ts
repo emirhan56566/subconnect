@@ -19,7 +19,7 @@ async function importTed(startPage=1){
  const pageSize=100;
  // Bounded pilot; no promise of exhaustive TED coverage. Stop on empty/short page.
  for(let page=startPage;page<startPage+maxPages;page++){
-  const r=await fetch("https://api.ted.europa.eu/v3/notices/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"deadline-receipt-tender-date-lot >= "+date,fields:["publication-number","notice-title","buyer-country","classification-cpv","deadline-receipt-tender-date-lot","notice-identifier","notice-version"],scope:"ACTIVE",page,limit:pageSize}),signal:AbortSignal.timeout(15000),redirect:"error"});
+  const r=await fetch("https://api.ted.europa.eu/v3/notices/search",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({query:"deadline-receipt-tender-date-lot >= "+date,fields:["publication-number","notice-title","buyer-country","classification-cpv","deadline-receipt-tender-date-lot","notice-identifier","notice-version","place-of-performance-city-lot","place-of-performance-country-lot","place-of-performance-city-proc","place-of-performance-country-proc"],scope:"ACTIVE",page,limit:pageSize}),signal:AbortSignal.timeout(15000),redirect:"error"});
   if(!r.ok)throw Error("TED upstream "+r.status);
   const data=await readJson(r,2000000),items=normalizeBatch(data);
   const result=await rpc("gw_v2_import_ted",{p_items:items});
