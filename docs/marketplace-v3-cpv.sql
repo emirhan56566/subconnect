@@ -10,7 +10,7 @@ begin
  for item in select value from jsonb_array_elements(p_items) loop
    if item->>'external_id' is null or item->>'external_id' !~ '^[0-9]{1,9}-[0-9]{4}$' or item->>'deadline' is null or (item->>'deadline')::timestamptz<=now() then s:=s+1;continue;end if;
    jid:=null;
-   select coalesce(array_agg(distinct v),'{}'::text[]) into codes from jsonb_array_elements_text(case when jsonb_typeof(item->'cpv_codes')='array' then item->'cpv_codes' else '[]'::jsonb end) v where v ~ '^[0-9]{8}
+   select coalesce(array_agg(distinct v),'{}'::text[]) into codes from jsonb_array_elements_text(case when jsonb_typeof(item->'cpv_codes')='array' then item->'cpv_codes' else '[]'::jsonb end) v where v ~ '^[0-9]{8}$';
    insert into jobs(kind,source_id,external_id,source_url,title,sector,region,public_description,fee_bps,deadline,cpv_codes)
    values('information',sid,item->>'external_id','https://ted.europa.eu/en/notice/-/detail/'||(item->>'external_id'),left(item->>'title',120),left(item->>'sector',100),left(item->>'region',150),'TED: Original notice / verify submission deadline and conditions at source.',0,(item->>'deadline')::timestamptz,codes)
    on conflict(source_id,external_id) do nothing returning id into jid;
@@ -21,18 +21,6 @@ begin
 end $$;
 revoke all on function public.gw_v2_import_ted(jsonb) from public,anon,authenticated;
 grant execute on function public.gw_v2_import_ted(jsonb) to service_role;
-;
-   insert into jobs(kind,source_id,external_id,source_url,title,sector,region,public_description,fee_bps,deadline)
-   values('information',sid,item->>'external_id','https://ted.europa.eu/en/notice/-/detail/'||(item->>'external_id'),left(item->>'title',120),left(item->>'sector',100),left(item->>'region',150),'TED: Original notice / verify submission deadline and conditions at source.',0,(item->>'deadline')::timestamptz)
-   on conflict(source_id,external_id) do nothing returning id into jid;
-   if jid is null then s:=s+1;else n:=n+1;insert into audit_log(action,entity_id) values('ted.imported',jid);end if;
- end loop;
- insert into import_runs(source_id,imported,skipped) values(sid,n,s);
- return jsonb_build_object('imported',n,'skipped',s);
-end $$;
-revoke all on function public.gw_v2_import_ted(jsonb) from public,anon,authenticated;
-grant execute on function public.gw_v2_import_ted(jsonb) to service_role;
-
 create or replace function public.gw_v3_catalog(p_actor uuid default null,p_page integer default 1,p_query text default '',p_sector text default '') returns jsonb
 language plpgsql stable security invoker set search_path=pg_catalog,gewerkora_v2 as $$
 declare paid boolean; total integer; free_n integer; price integer; rows jsonb; page_no integer;
