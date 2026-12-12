@@ -67,3 +67,23 @@ api("confirm",{"id":jid,"side":"supplier","evidence":"fixture"},supplier)
 assert api("detail",{"id":jid},supplier)["commission"]["amount_cents"]==25000
 api("release",{"id":jid},owner,expected=400)
 print("Actual local Supabase signup, password login, verified user identity, Edge RPC, DB persistence, matching, award and unpaid-contact guard passed. No hosted account, SMTP delivery or real payment tested.")
+
+# End-to-end real TED -> verified secret-protected worker -> actual Postgres.
+def worker(secret,expected=200):
+    r=urllib.request.Request(base+"/functions/v1/gw-v2/import-ted",data=b"{}",headers={"apikey":key,"Content-Type":"application/json","x-gw-import-secret":secret})
+    try:
+        with urllib.request.urlopen(r,timeout=60) as response:
+            status=response.status
+            text=response.read().decode()
+    except urllib.error.HTTPError as e:
+        status=e.code
+        text=e.read().decode()
+    assert status==expected,(status,expected,text[:180])
+    return json.loads(text)
+worker("wrong-test-secret",403)
+imported=worker("local-fixture-import-secret-not-for-production")
+assert imported["imported"]>0,imported
+count=int(subprocess.check_output(["psql",db,"-At","-c","select count(*) from gewerkora_v2.jobs where kind='information' and fee_bps=0 and status='pending'"],text=True).strip())
+assert count==imported["imported"]
+assert all(j["kind"]!="information" for j in api("public_market"))
+print("Actual TED worker: "+str(count)+" public notices stored privately with zero commission and pending owner approval. Wrong worker secret rejected. No notice published.")
