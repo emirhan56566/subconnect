@@ -52,6 +52,13 @@ Deno.serve(async(req)=>{
   if(!allowed||origin!==allowed)return reply(403,{error:"ORIGIN"});
   const input=await readJson(req);
   if(input?.action==="public_market")return reply(200,await rpc("gw_v2_public_jobs",{}),origin);
+  if(input?.action==="centers")return reply(200,await rpc("gw_v32_centers",{}),origin);
+  if(["account","subscribers","grant_test_basic","revoke_test_basic","searches","save_search","delete_search","tender_alerts","read_tender_alert"].includes(input?.action)){
+    const user=await verifiedUser(req);
+    if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
+    if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
+    return reply(200,await rpc("gw_v32_account",{p_actor:user.id,p_action:input.action,p_data:input.data||{}}),origin);
+  }
   if(input?.action==="catalog"){
     let actor=null;
     if(req.headers.has("authorization")){
@@ -62,7 +69,8 @@ Deno.serve(async(req)=>{
     }
     const d=input.data||{};
     const page=Number.isSafeInteger(d.page)?Math.max(1,Math.min(10000,d.page)):1;
-    return reply(200,await rpc("gw_v3_catalog",{p_actor:actor,p_page:page,p_query:String(d.query??"").slice(0,100),p_sector:String(d.sector??"").slice(0,100)}),origin);
+    const filters=Object.fromEntries(["query","sector","cpv","country","city","radius","center_country","center_city"].map(k=>[k,String(d[k]??"").slice(0,100)]));
+    return reply(200,await rpc("gw_v32_catalog",{p_actor:actor,p_page:page,p_filters:filters}),origin);
   }
   if(input?.action==="premium_request"){
     const user=await verifiedUser(req);
