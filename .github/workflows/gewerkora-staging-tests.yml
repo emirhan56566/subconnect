@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   isolated-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     services:
       postgres:
@@ -33,12 +33,21 @@ jobs:
           PGPASSWORD: local_test_only
         run: psql -h 127.0.0.1 -U postgres -d gewerkora_test -v ON_ERROR_STOP=1 -f tests/gw-v2-integration.sql
       - name: Install browser test runner
+        if: always()
         run: |
           python -m pip install playwright==1.51.0
           python -m playwright install --with-deps chromium
       - name: Browser fixtures
+        if: always()
         run: |
           python -m http.server 8765 --bind 127.0.0.1 > /tmp/gw-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           python tests/gw-v2-browser.py
+  ted-readonly:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Read-only public TED endpoint check
+        run: node tests/gw-v2-ted-live.cjs
