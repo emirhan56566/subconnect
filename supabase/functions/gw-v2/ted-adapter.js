@@ -32,7 +32,10 @@ function normalizeTed(raw,now=Date.now()){
  const cpv_codes=[...new Set(flatten(f['classification-cpv']).map(s=>s.match(/^(\d{8})(?:-\d)?$/)?.[1]).filter(Boolean))].slice(0,100);
  const notice_id=flatten(f['notice-identifier']).find(s=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(s))||null;
  const notice_version=flatten(f['notice-version']).find(s=>/^\d{1,3}$/.test(s))||null;
- return {notice_id,notice_version,cpv_codes,external_id:id,title:title.slice(0,120),sector:sectorFor(f['classification-cpv']),region:(flatten(f['buyer-country']).join(', ')||'EU').slice(0,150),deadline:new Date(deadline).toISOString()};
+ const cities=[...new Set(flatten(f['place-of-performance-city-lot']).concat(flatten(f['place-of-performance-city-proc'])))].filter(Boolean).slice(0,5);
+ const countries=[...new Set(flatten(f['place-of-performance-country-lot']).concat(flatten(f['place-of-performance-country-proc'])))].filter(Boolean).slice(0,5);
+ const performance_region=[cities.join(', '),countries.join(', ')].filter(Boolean).join(' · ');
+ return {performance_region,notice_id,notice_version,cpv_codes,external_id:id,title:title.slice(0,120),sector:sectorFor(f['classification-cpv']),region:(performance_region||(flatten(f['buyer-country']).join(', ')?'Buyer: '+flatten(f['buyer-country']).join(', '):'EU')).slice(0,150),deadline:new Date(deadline).toISOString()};
 }
 function normalizeBatch(data,now=Date.now()){
  if(!data||!Array.isArray(data.notices))throw Error('Unexpected TED response');
