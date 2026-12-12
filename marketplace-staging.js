@@ -1,6 +1,7 @@
 'use strict';
 // Four-language staging UI; original job and message text stays in source language.
 const L={
+keyRequired:['Für die Anmeldung den lokalen Testserver mit Publishable Key neu starten.','Restart the local test server with a publishable key to sign in.','Redémarrez le serveur local avec la clé publique pour vous connecter.','Для входа перезапустите локальный сервер с публичным ключом.'],
 cloudOnly:['Isolierte Cloud-Testumgebung. Alte Live-Formulare sind hier absichtlich nicht verlinkt. Nur Testdaten verwenden.','Isolated cloud staging. Legacy live forms are intentionally not linked. Use test data only.','Cloud de test isolé. Les anciens formulaires ne sont pas liés. Données de test uniquement.','Изолированное облако для тестов. Старые формы не подключены. Только тестовые данные.'],testerOnly:['Dieses Konto muss erst für den Testbetrieb freigeschaltet werden.','This account must first be approved for staging.','Ce compte doit être autorisé pour le test.','Этот аккаунт сначала должен быть допущен к тестированию.'],
 legacySync:['Testanfragen automatisch übernehmen','Sync test requests','Synchroniser les demandes de test','Синхронизировать тестовые заявки'],legacyReview:['Altanfrage prüfen','Review legacy request','Vérifier la demande historique','Проверить прежнюю заявку'],unknownBudget:['Budget unbekannt (optional)','Budget unknown (optional)','Budget inconnu (facultatif)','Бюджет неизвестен (необязательно)'],
 banner:['Testbetrieb – keine echten Aufträge, Zahlungen oder Kundendaten.','Staging – no real jobs, payments or customer data.','Test – aucune commande, aucun paiement ni donnée réelle.','Тестовый режим — без реальных заказов, платежей и данных.'],
@@ -14,7 +15,7 @@ const sectors=['construction','transport','it','cleaning','industry','garden','c
 const languages=['de','en','fr','ru'];let lang='de';try{const saved=localStorage.getItem('gw_v2_lang');if(languages.includes(saved))lang=saved}catch{}
 const t=k=>L[k]?.[languages.indexOf(lang)]??k, esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=q=>document.querySelector(q), cfg=window.GW_V2_CONFIG||{};
-const ready=cfg.enabled===true&&/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(cfg.url||'')&&/^sb_publishable_/.test(cfg.publishableKey||'');
+const ready=cfg.enabled===true&&/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(cfg.url||'')&&(/^sb_publishable_/.test(cfg.publishableKey||'')||(cfg.cloud===true&&cfg.url==='https://oyyvkppkqtermfzqbbeb.supabase.co'&&!cfg.publishableKey));
 const base=ready?cfg.url.replace(/\/$/,''):'';
 let token='',profile=null,view='market',detailId='',jobs=[],busy=false;
 const money=x=>x==null?'—':(Number(x)/100).toLocaleString(lang,{style:'currency',currency:'EUR'}), pct=x=>(Number(x)/100).toLocaleString(lang)+' %';
@@ -28,7 +29,7 @@ const sector=()=>'<label>'+esc(t('sector'))+'<select name="sector">'+opts()+'</s
 const budget=(label='budget',name='budget_cents')=>input(label,name,'number','min="0.01" max="100000000" step="0.01"');
 const form=(action,body,id='')=>'<form data-form="'+action+'" data-id="'+esc(id)+'">'+body+'<button>'+esc(t('save'))+'</button></form>';
 const kind=k=>t(({request:'normal',sos:'sos',direct:'direct',information:'info',partner:'partner'})[k]||k);
-async function http(path,body,auth=true){if(!ready)throw Error('disabled');const r=await fetch(base+path,{method:'POST',headers:{apikey:cfg.publishableKey,'Content-Type':'application/json',...(auth&&token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store'});if(!r.ok){const err=await r.json().catch(()=>({}));if(r.status===401&&auth){token='';profile=null;}if(err.error==='TESTER_NOT_APPROVED'){token='';profile=null;throw Error('testerOnly')}throw Error('error')}return r.json()}
+async function http(path,body,auth=true){if(!ready)throw Error('disabled');if(path.startsWith('/auth/')&&!cfg.publishableKey)throw Error('keyRequired');const r=await fetch(base+path,{method:'POST',headers:{...(cfg.publishableKey?{apikey:cfg.publishableKey}:{}),'Content-Type':'application/json',...(auth&&token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store'});if(!r.ok){const err=await r.json().catch(()=>({}));if(r.status===401&&auth){token='';profile=null;}if(err.error==='TESTER_NOT_APPROVED'){token='';profile=null;throw Error('testerOnly')}throw Error('error')}return r.json()}
 const rpc=(action,data={})=>http('/functions/v1/gw-v2',{action,data});
 async function me(){profile=await rpc('me')}
 function nav(){document.documentElement.lang=lang;$('#banner').textContent=t(cfg.cloud?'cloudOnly':'banner');$('#nav').innerHTML='<span class="logo">Gewerkora.</span>'+btn('market','nav','market',true)+(cfg.cloud?'':'<a class="btn alt" href="index.html?gw_request=normal">'+esc(t('request'))+'</a><a class="btn red" href="index.html?gw_request=sos">'+esc(t('sos'))+'</a>')+(token?(btn('work','nav','work',true)+btn('inbox','nav','inbox',true)+(profile?.owner?btn('owner','nav','owner'): '')+btn('logout','logout','',true)):(btn('register','nav','register',true)+btn('login','nav','login')))+'<select id="lang" aria-label="Language">'+languages.map((x,i)=>'<option value="'+x+'" '+(x===lang?'selected':'')+'>'+['Deutsch','English','Français','Русский'][i]+'</option>').join('')+'</select>';$('#footer').innerHTML=cfg.cloud?esc(t('cloudOnly')):'<a href="index.html">'+esc(t('old'))+'</a> · <a href="admin.html">'+esc(t('cockpit'))+'</a> · <a href="marketplace-preview.html">'+esc(t('demo'))+'</a>'}
@@ -61,7 +62,7 @@ async function render(){
  a.innerHTML=out;
  }
 }
-async function run(fn){if(busy)return;busy=true;msg('loading');try{const result=await fn();await render();msg(result||'success')}catch(e){if(!token){profile=null;view='login';try{await render()}catch{}}msg(e.message==='disabled'?'disabled':e.message==='testerOnly'?'testerOnly':'error',true)}finally{busy=false}}
+async function run(fn){if(busy)return;busy=true;msg('loading');try{const result=await fn();await render();msg(result||'success')}catch(e){if(!token){profile=null;view='login';try{await render()}catch{}}msg(e.message==='disabled'?'disabled':e.message==='testerOnly'?'testerOnly':e.message==='keyRequired'?'keyRequired':'error',true)}finally{busy=false}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const {action,id}=b.dataset;run(async()=>{if(action==='nav'){view=id;return ''}if(action==='detail'){detailId=id;view='detail';return ''}if(action==='logout'){try{await http('/auth/v1/logout',{})}catch{}token='';profile=null;view='market';return ''}await rpc(action,{id})})});
 document.addEventListener('change',e=>{if(e.target.id==='lang'){lang=e.target.value;try{localStorage.setItem('gw_v2_lang',lang)}catch{}run(async()=>{})}if(e.target.id==='sectorFilter')renderJobs()});
 document.addEventListener('input',e=>{if(e.target.id==='query')renderJobs()});
