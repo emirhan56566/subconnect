@@ -77,12 +77,30 @@ begin
  'runs',(select coalesce(jsonb_agg(to_jsonb(x) order by x.id desc),'[]'::jsonb) from (select id,run_kind,created_count,created_at from gewerkora_erp.automation_runs order by id desc limit 30)x),
  'actions',(select coalesce(jsonb_agg(to_jsonb(x) order by x.id desc),'[]'::jsonb) from (select a.id,a.rule_key,a.job_id,t.title,t.done_at,a.created_at from gewerkora_erp.automation_actions a join gewerkora_v2.case_tasks t on t.id=a.task_id order by a.id desc limit 50)x));
 end $gw$;
-create function gewerkora_erp.automation_write(p_action text,p_data jsonb) returns jsonb language plpgsql security definer set search_path=pg_catalog as $gw$
+CREATE OR REPLACE FUNCTION gewerkora_erp.automation_write(p_action text, p_data jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
 declare sid uuid:=gewerkora_admin_security.require_fresh(); v gewerkora_erp.automation_rules%rowtype;
 begin
  perform gewerkora_admin_security.require_lease();
  if p_data->'explicit_test' is distinct from 'true'::jsonb or jsonb_typeof(p_data) is distinct from 'object' or length(p_data::text)>2000 then raise exception 'Explicit test approval required';end if;
  if p_action='run' then return gewerkora_erp.automation_tick('manual');end if;
+ if p_action='configure_all' then
+  if jsonb_typeof(p_data->'enabled') is distinct from 'boolean' or jsonb_typeof(p_data->'expected') is distinct from 'object' then raise exception 'Invalid batch';end if;
+  perform pg_advisory_xact_lock(hashtextextended('gw-automation-tick',0));
+  if (select count(*) from jsonb_object_keys(p_data->'expected')) <> (select count(*) from gewerkora_erp.automation_rules) then raise exception 'Rules changed' using errcode='40001';end if;
+  for v in select * from gewerkora_erp.automation_rules order by rule_key for update loop
+   if p_data->'expected'->>v.rule_key is distinct from v.revision::text then raise exception 'Rule changed' using errcode='40001';end if;
+   if v.enabled is distinct from (p_data->>'enabled')::boolean then
+    update gewerkora_erp.automation_rules set enabled=(p_data->>'enabled')::boolean,revision=revision+1,changed_at=now(),changed_by=auth.uid() where rule_key=v.rule_key;
+    insert into gewerkora_erp.automation_config_events(rule_key,actor_id,enabled,revision) values(v.rule_key,auth.uid(),(p_data->>'enabled')::boolean,v.revision+1);
+   end if;
+  end loop;
+  return jsonb_build_object('recorded',true,'test_only',true,'external_action',false);
+ end if;
  if p_action<>'configure' or jsonb_typeof(p_data->'enabled') is distinct from 'boolean' then raise exception 'Invalid action';end if;
  perform pg_advisory_xact_lock(hashtextextended('gw-automation-tick',0));
  select * into strict v from gewerkora_erp.automation_rules where rule_key=p_data->>'rule_key' for update;
@@ -90,7 +108,8 @@ begin
  update gewerkora_erp.automation_rules set enabled=(p_data->>'enabled')::boolean,revision=revision+1,changed_at=now(),changed_by=auth.uid() where rule_key=v.rule_key;
  insert into gewerkora_erp.automation_config_events(rule_key,actor_id,enabled,revision) values(v.rule_key,auth.uid(),(p_data->>'enabled')::boolean,v.revision+1);
  return jsonb_build_object('recorded',true,'test_only',true,'external_action',false);
-end $gw$;
+end $function$;
+
 revoke all on function gewerkora_erp.automation_signals(),gewerkora_erp.automation_tick(text),gewerkora_erp.automation_read(),gewerkora_erp.automation_write(text,jsonb) from public,anon,authenticated,service_role;
 grant execute on function gewerkora_erp.automation_read(),gewerkora_erp.automation_write(text,jsonb) to authenticated;
 create function public.gw_erp_automation_read() returns jsonb language sql security invoker set search_path=pg_catalog as $gw$ select gewerkora_erp.automation_read() $gw$;
