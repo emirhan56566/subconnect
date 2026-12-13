@@ -1,0 +1,8 @@
+create or replace function gewerkora_admin_security.invoice_mail_payload(p_doc uuid) returns jsonb language plpgsql security invoker set search_path=pg_catalog as $gw$
+declare d record;
+begin
+ if not exists(select 1 from gewerkora_billing.issuer_profile where singleton and not issuance_enabled) then raise exception 'Test-only gate closed' using errcode='42501';end if;
+ select t.document_number,t.gross_cents,a.sha256_hex,a.content into strict d from gewerkora_billing.test_documents t join gewerkora_billing.test_artifacts a on a.document_id=t.id and a.format='pdf_preview' where t.id=p_doc;
+ if d.document_number !~ '^GW-TEST-[0-9]{4}-[0-9]{6}$' or d.sha256_hex<>encode(sha256(d.content),'hex') or octet_length(d.content) not between 5 and 2000000 or substring(d.content from 1 for 5)<>decode('255044462d','hex') then raise exception 'Invalid test archive';end if;
+ return jsonb_build_object('test_only',true,'document_number',d.document_number,'gross_cents',d.gross_cents::text,'from','Gewerkora | Rechnungswesen <noreply@mail.gewerkora.com>','reply_to','rechnung@gewerkora.com','to','delivered@resend.dev','subject','[TEST] Gewerkora – '||d.document_number,'text','Guten Tag,'||chr(10)||chr(10)||'anbei erhalten Sie einen fiktiven Testbeleg zur technischen Prüfung des Gewerkora-Rechnungsversands. Kein Zahlungsanspruch. Keine echte Kundenrechnung.'||chr(10)||chr(10)||'Mit freundlichen Grüßen'||chr(10)||'Ihr Gewerkora-Team'||chr(10)||chr(10)||'GEWERKORA'||chr(10)||'Persönliche Fachbetriebsvermittlung'||chr(10)||'Bau · Handwerk · Gewerbe'||chr(10)||'rechnung@gewerkora.com · https://gewerkora.com','filename',d.document_number||'.pdf','pdf_sha256',d.sha256_hex);
+end $gw$;
