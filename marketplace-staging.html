@@ -50,4 +50,22 @@ body{background:var(--bg)}.home-hero{position:relative;display:grid;grid-templat
 
 /* Owner-only operations workspace */
 .ops-head{background:#102e38;color:white;border-radius:20px;padding:clamp(22px,4vw,40px);margin-bottom:20px}.ops-head h1{font-size:clamp(30px,5vw,46px);margin:8px 0}.ops-head .eyebrow{color:var(--gold)}.ops-head p{color:#dcece7;margin-bottom:0}.ops-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.ops-metrics article{margin:0;padding:16px}.ops-metrics h3{font-size:13px;font-weight:600;line-height:1.35;color:#52686e;margin:0 0 6px}.ops-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0}.ops-casehead{background:white;border:1px solid var(--line);border-radius:16px;padding:24px;margin:16px 0}.ops-casehead button{margin:4px}.ops-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}.ops-task{display:flex;justify-content:space-between;align-items:center;gap:14px;border-top:1px solid var(--line);padding:16px 0}.ops-task h3,.ops-task p{margin:5px 0}.ops-task p{color:#52686e;overflow-wrap:anywhere}.ops-task>div{min-width:0}.ops-task button{flex-shrink:0}.ops-candidate{padding:14px;border:1px solid var(--line);border-radius:12px;margin:12px 0}.ops-candidate p{overflow-wrap:anywhere}.ops-columns article{min-width:0;overflow-wrap:anywhere}@media(max-width:720px){.ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-columns{grid-template-columns:1fr}.ops-task{align-items:flex-start;flex-wrap:wrap}.ops-tabs button{flex:1 0 auto}}
+
+/* ERP foundation: scoped owner-workspace styles, no changes to public forms. */
+.erp-nav{background:#fff;border:1px solid var(--line);border-radius:16px;margin:12px 0 24px;overflow:hidden}
+.erp-brand{background:#142332;color:white;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.erp-brand strong{letter-spacing:.1em;font-size:1.02rem}.erp-brand small{color:#d8e3e9}
+.erp-modules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:18px}
+.erp-modules h3{font-size:.82rem;text-transform:uppercase;letter-spacing:.055em;margin:0 0 9px;color:#52686e}
+.erp-links{display:grid;gap:5px}.erp-links button{text-align:left;white-space:normal;overflow-wrap:anywhere;width:100%;margin:0;font-size:.87rem;padding:10px 12px}
+.erp-legacy{border-top:1px solid var(--line);padding:12px 18px}.erp-legacy summary{cursor:pointer;font-size:.87rem;font-weight:600;color:#52686e}
+.erp-intro{padding:10px 0 18px}.erp-intro h1{margin:8px 0}.erp-intro p{color:#52686e}
+.erp-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 20px}
+.erp-kpi{background:white;border:1px solid var(--line);border-top:3px solid #718795;padding:15px;border-radius:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.erp-kpi span{font-size:.86rem;font-weight:600;color:#52686e}.erp-kpi strong{font-size:clamp(1.1rem,2.1vw,1.8rem);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#142332}
+.erp-kpi small{color:#52686e;flex:1;line-height:1.35}.erp-kpi button{margin:0}
+.erp-red{border-top-color:#9b2226}.erp-yellow{border-top-color:#b18a21}.erp-green{border-top-color:#14664d}.erp-grey{border-top-color:#77838c}
+.erp-case-nav{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0;align-items:center}.erp-case-nav button{margin:0;font-size:.88rem}.erp-case-section[hidden]{display:none!important}.erp-case-section{min-width:0}
+@media(max-width:1050px){.erp-modules{grid-template-columns:repeat(2,minmax(0,1fr))}.erp-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.erp-brand{padding:12px}.erp-modules{gap:10px;padding:10px}.erp-modules h3{font-size:.72rem}.erp-links button{font-size:.8rem;padding:10px 7px}.erp-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.erp-kpi{padding:11px}.erp-kpi button{width:100%;padding:8px}.erp-case-nav button{flex:1 0 auto}.erp-legacy{padding:12px}}
 </style></head><body><div class="notice" id="banner"></div><header><nav id="nav"></nav></header><main><p id="notice" role="status" aria-live="polite"></p><section id="app"></section></main><footer id="footer"></footer><script src="marketplace-staging-config.js"></script><script src="marketplace-staging.js"></script></body></html>
