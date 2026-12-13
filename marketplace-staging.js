@@ -272,7 +272,7 @@ async function erpCaseCore(j){
  let factors={};try{factors=await erpFactorOptions();}catch{}
  const p=d.plan,i=d.invoice,c=d.collection;
  const hidden=(k,v)=>'<input type="hidden" name="'+esc(k)+'" value="'+esc(v)+'">';
- const formFor=(action,body,label)=>Object.keys(factors).length?'<form data-form="erp_case_write" data-id="'+esc(j.id)+'">'+hidden('operation',action)+body+ownerCodeForm(factors)+'<button>'+esc(label)+'</button></form>':'<p>Authenticator derzeit nicht verfügbar.</p>';
+ const formFor=(action,body,label)=>Object.keys(factors).length?'<form data-form="erp_case_write" data-id="'+esc(j.id)+'">'+hidden('operation',action)+body+ownerCodeForm(factors)+'<button>'+esc(label)+'</button></form>':'<p>Bitte erneut anmelden, um die Arbeitssitzung zu bestätigen.</p>';
  const intro='<p class="muted">Nur interne Simulation. Änderungen erfolgen in deiner bestätigten Anmeldung. Keine echte Forderung, kein Versand.</p>';
  const plan=card('Vergütungsplanung · Test',intro+(p?'<p>Gespeichert: '+esc(cockpitMoney(p.gross_cents))+' · '+esc(p.payer_side==='buyer'?'Auftraggeber':'Fachbetrieb')+'</p><p>'+esc(p.scope)+'</p><p>'+esc(p.success_condition)+' · '+esc(p.due_condition)+'</p>':'<p>Kein Entwurf gespeichert.</p>')+
  (!i?formFor('fee_plan',hidden('expected',p?.revision||'0')+opSelect('Einziger Gebührenschuldner','payer_side',{buyer:'Auftraggeber',supplier:'Fachbetrieb'},p?.payer_side||'supplier')+opField('Bruttobetrag EUR','gross_eur',p?String(Number(p.gross_cents)/100):'','number','min="0.01" max="1000000" step="0.01" required')+opArea('Vermittlungsleistung','scope',p?.scope||'',1000)+opArea('Erfolgsbedingung','success_condition',p?.success_condition||'',1000)+opArea('Fälligkeitsbedingung','due_condition',p?.due_condition||'',1000),'Testentwurf speichern'):'<p>Der Testentwurf ist an die erzeugte Rechnung gebunden.</p>'));
@@ -311,7 +311,7 @@ async function erpModuleGet(name,job=null){
 }
 async function erpFactorOptions(){return ownerSessionReady&&token&&profile?.owner?{session:'Bestätigte Sitzung'}:{};}
 function erpModuleForm(action,body,label,factors,id=''){
- return Object.keys(factors).length?'<form data-form="erp_module_write" data-id="'+esc(id)+'"><input type="hidden" name="operation" value="'+esc(action)+'">'+body+ownerCodeForm(factors)+'<button>'+esc(label)+'</button></form>':'<p>Authenticator derzeit nicht verfügbar.</p>';
+ return Object.keys(factors).length?'<form data-form="erp_module_write" data-id="'+esc(id)+'"><input type="hidden" name="operation" value="'+esc(action)+'">'+body+ownerCodeForm(factors)+'<button>'+esc(label)+'</button></form>':'<p>Bitte erneut anmelden, um die Arbeitssitzung zu bestätigen.</p>';
 }
 const erpModuleNotice='<p class="muted">Nur Testdaten verwenden. Änderungen erfolgen in deiner bestätigten Anmeldung. Keine externe Aktion.</p>';
 async function erpDocumentsPanel(j){
@@ -1017,7 +1017,7 @@ function ownerMailPanel(options){
  if(Date.parse(x.expires_at)<=Date.now()){ownerMailDraft=null;return card('E-Mail-Vorschau','<p>Vorschau abgelaufen. Bitte erneut erstellen.</p>');}
  return card('E-Mail-Vorschau · ausschließlich Resend-Testversand',
  '<p><strong>Absender:</strong> '+esc(p.from)+'</p><p><strong>Antwortadresse:</strong> '+esc(p.reply_to)+'</p><p><strong>Testempfänger:</strong> '+esc(p.to)+'</p><p><strong>Betreff:</strong> '+esc(p.subject)+'</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(p.text)+'</pre><p><strong>Original-PDF-Anhang:</strong> '+esc(p.filename)+' · '+esc(cockpitMoney(p.gross_cents))+'</p><p class="muted">Nur ein Versandversuch pro Testbeleg. Kein Versand an Kunden. Bei unklarer Rückmeldung nicht erneut senden.</p>'+
- (Object.keys(options).length?'<form data-form="owner_mail_send">'+ownerCodeForm(options)+'<button>Test-E-Mail verbindlich versenden</button></form>':'<p>Authenticator derzeit nicht verfügbar.</p>')+opButton('Abbrechen','owner_mail_cancel','',true));
+ (Object.keys(options).length?'<form data-form="owner_mail_send">'+ownerCodeForm(options)+'<button>Test-E-Mail verbindlich versenden</button></form>':'<p>Bitte erneut anmelden, um die Arbeitssitzung zu bestätigen.</p>')+opButton('Abbrechen','owner_mail_cancel','',true));
 }
 function invoiceMailRow(x,attempt){
  if(!attempt)return opButton('E-Mail-Vorschau','owner_mail_preview',x.id);
@@ -1030,7 +1030,7 @@ function invoiceManualRow(x,r,options){
  if(!r)return '<p class="muted">Manueller Rechnungsstatus nicht verfügbar.</p>';
  const history=(r.history||[]).map(h=>'<p>'+esc(manualInvoiceLabels[h.previous_status]||h.previous_status)+' → '+esc(manualInvoiceLabels[h.status]||h.status)+' · '+esc(h.effective_date)+'<br>'+esc(h.note)+'</p>').join('');
  return '<div><strong>Interner Rechnungsstatus: '+esc(manualInvoiceLabels[r.status]||r.status)+'</strong>'+(r.effective_date?'<p>'+esc(r.effective_date)+' · '+esc(r.note)+'</p>':'')+'<details><summary>Status eintragen / Verlauf</summary>'+
- (Object.keys(options).length?'<form data-form="owner_invoice_status" data-id="'+esc(x.id)+'"><input type="hidden" name="revision" value="'+esc(r.revision)+'">'+opSelect('Rechnungsstatus','status',manualInvoiceLabels,r.status)+opField('Stand am','date',berlinDate(),'date','required')+opArea('Interne Notiz / Nachweis','note','',1000)+ownerCodeForm(options)+'<button>Rechnungsstatus speichern</button></form>':'<p>Authenticator derzeit nicht verfügbar.</p>')+'<p class="muted">Nur interne Testdokumentation. Keine Zahlung, Mahnung, E-Mail oder Inkassoaktion wird ausgelöst.</p>'+history+'</details></div>';
+ (Object.keys(options).length?'<form data-form="owner_invoice_status" data-id="'+esc(x.id)+'"><input type="hidden" name="revision" value="'+esc(r.revision)+'">'+opSelect('Rechnungsstatus','status',manualInvoiceLabels,r.status)+opField('Stand am','date',berlinDate(),'date','required')+opArea('Interne Notiz / Nachweis','note','',1000)+ownerCodeForm(options)+'<button>Rechnungsstatus speichern</button></form>':'<p>Bitte erneut anmelden, um die Arbeitssitzung zu bestätigen.</p>')+'<p class="muted">Nur interne Testdokumentation. Keine Zahlung, Mahnung, E-Mail oder Inkassoaktion wird ausgelöst.</p>'+history+'</details></div>';
 }
 async function ownerSendMail(d){
  const x=ownerMailDraft;
@@ -1113,7 +1113,7 @@ async function ownerIdleLogout(){
  busy=true;
  const previous=token;
  mgJournalRows=[];erpAIResult=null;erpWorkspaceCase=null;erpViews=[];erpReportRows=[];erpSearchQuery='';erpMasterId='';erpAutoSave=false;erpDocClear();ownerMailDraft=null;ownerPdfClear();ownerApprovalDraft=null;ownerMfaDraft=null;ownerLastActivity=0;ownerClearSession();token='';profile=null;view='login';opsCase='';opsTab='overview';
- try{await render();$('#app').insertAdjacentHTML('afterbegin','<p role="status">Sitzung wegen Inaktivität beendet. Bitte erneut anmelden.</p>');
+ try{await render();$('#app').insertAdjacentHTML('afterbegin','<p role="status">Arbeitssitzung abgelaufen. Bitte erneut anmelden.</p>');
  if(previous)await mgLockBeforeLogout(previous);
  if(previous)await fetch(base+'/auth/v1/logout',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+previous,'Content-Type':'application/json'},body:'{}',cache:'no-store',signal:AbortSignal.timeout(5000)}).catch(()=>{});
  }finally{busy=false;}
@@ -1137,10 +1137,10 @@ async function caseDossierPanel(j,p){
  const line=(k,v)=>'<p><strong>'+esc(k)+':</strong> '+esc(v??'Nicht erfasst')+'</p>';
  const dt=v=>v?new Date(v).toLocaleString('de-DE',{timeZone:'Europe/Berlin'}):'Offen';
  const company=c?line('Zugeordnetes Unternehmen',c.name)+line('Branche',c.sector)+line('Region',c.region)+line('Prüfstatus',c.review_status):'<p>Kein Unternehmen am Vorgang hinterlegt.</p>';
- let options={};try{options=Object.fromEntries((await ownerVerifiedFactors()).map((z,i)=>[z.id,'Authenticator '+String(i+1)]));}catch{}
+ const options=await erpFactorOptions();
  const contact=card('Kundenakte · interne Ergänzungen',line('Kundentyp',request.customer_type)+line('PLZ',request.postal_code)+line('Gewünschter Beginn',request.requested_start)+line('Spätester Beginn',request.latest_start_local)+company+
  '<details><summary>Kunden-/Firmendaten ergänzen</summary><p class="muted">Interne Angaben ändern weder verifizierte Kontodaten noch den Rechnungsempfänger. Speichern mit der bestätigten Anmeldung.</p>'+
- (Object.keys(options).length?'<form data-form="owner_case_contact" data-id="'+esc(j.id)+'"><input type="hidden" name="revision" value="'+esc(a.revision||'0')+'">'+opField('Name','name',a.name??p.name??'','text','maxlength="160"')+opField('Firma','company',a.company??c?.name??'','text','maxlength="160"')+opArea('Anschrift','address',a.address||'',500,false)+opField('Telefon','phone',a.phone??p.phone??'','tel','maxlength="80"')+opField('E-Mail (intern)','email',a.email??p.email??'','email','maxlength="254"')+opArea('Grund / interne Notiz','note','',1000)+ownerCodeForm(options)+'<button>Kundenakte ergänzen</button></form>':'<p>Authenticator derzeit nicht verfügbar.</p>')+'</details>'+
+ (Object.keys(options).length?'<form data-form="owner_case_contact" data-id="'+esc(j.id)+'"><input type="hidden" name="revision" value="'+esc(a.revision||'0')+'">'+opField('Name','name',a.name??p.name??'','text','maxlength="160"')+opField('Firma','company',a.company??c?.name??'','text','maxlength="160"')+opArea('Anschrift','address',a.address||'',500,false)+opField('Telefon','phone',a.phone??p.phone??'','tel','maxlength="80"')+opField('E-Mail (intern)','email',a.email??p.email??'','email','maxlength="254"')+opArea('Grund / interne Notiz','note','',1000)+ownerCodeForm(options)+'<button>Kundenakte ergänzen</button></form>':'<p>Bitte erneut anmelden, um die Arbeitssitzung zu bestätigen.</p>')+'</details>'+
  (a.revision?line('Interner Name',a.name)+line('Interne Firma',a.company)+line('Interne Anschrift',a.address)+line('Interne Telefonnummer',a.phone)+line('Interne E-Mail',a.email)+line('Letzte Ergänzung',dt(a.recorded_at))+line('Notiz',a.note):''));
  const offers=card('Unternehmen & Angebote',(d.offers||[]).map(o=>'<article><h4>'+esc(o.name)+(o.selected?' · ausgewählt':'')+'</h4>'+line('Branche / Region',[o.sector,o.region].filter(Boolean).join(' · '))+line('Prüfstatus',o.review_status)+line('Kontakt',o.email)+line('Telefon',o.phone)+line('Angebotssumme',cockpitMoney(o.amount_cents))+line('Beschreibung',o.description)+line('Bedingungen',o.terms_version)+line('Annahme der Bedingungen',dt(o.terms_accepted_at))+'</article>').join('')||'<p>Noch kein Angebot zugeordnet.</p>');
  const contract=card('Vermittlung & Vertragsstand',w?line('Ausgewählter Fachbetrieb',w.supplier)+line('Inhaberfreigabe',dt(w.approved_at))+line('Auftraggeber bestätigt',dt(w.buyer_confirmed_at))+line('Fachbetrieb bestätigt',dt(w.supplier_confirmed_at))+line('Kontaktfreigabe',dt(w.released_at))+'<p class="muted">Bestehende Testbestätigungen, kein Nachweis eines rechtlich abgeschlossenen Vertrags.</p>':'<p>Keine Auswahl oder Vertragsbestätigung hinterlegt.</p>');
