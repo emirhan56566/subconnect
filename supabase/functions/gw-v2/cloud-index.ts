@@ -30,7 +30,7 @@ async function importTed(startPage=1){
  return {imported,skipped,pages,next_page:startPage>=150?1:startPage+1};
 }
 Deno.serve(async(req)=>{
- const origin=req.headers.get("origin")||"";const allowed=["http://127.0.0.1:8765","https://gewerkora-staging.onrender.com"].includes(origin)?origin:"";
+ const origin=req.headers.get("origin")||"";const allowed=["http://127.0.0.1:8765","https://gewerkora-staging.onrender.com","https://gewerkora.com","https://www.gewerkora.com"].includes(origin)?origin:"";
  if(env("SUPABASE_URL").replace(/\/$/,"")!=="https://oyyvkppkqtermfzqbbeb.supabase.co")return reply(503,{error:"WRONG_PROJECT"});
  if(req.method==="OPTIONS")return origin&&origin===allowed?new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type","Vary":"Origin"}}):reply(403,{error:"ORIGIN"});
  if(req.method!=="POST")return reply(405,{error:"METHOD"});
@@ -61,14 +61,26 @@ Deno.serve(async(req)=>{
   const input=await readJson(req);
   if(input?.action==="public_market")return reply(200,await rpc("gw_v2_public_jobs",{}),origin);
   if(input?.action==="centers")return reply(200,await rpc("gw_v32_centers",{}),origin);
+  // Owner operations require the same live AAL2 session lease as ERP RPCs.
+  // Identity and me are bootstrap-only: the login UI must discover the owner before MFA.
+  const caller=req.headers.has("authorization")?await verifiedUser(req):null;
+  const bootstrap=input?.action==="me"||(input?.action==="team"&&input.data?.op==="identity");
+  if(caller&&!bootstrap){
+    const identity=await rpc("gw_v37_team",{p_actor:caller.id,p_action:"identity",p_data:{}});
+    if(identity?.owner===true){
+      const lease=await fetch(env("SUPABASE_URL")+"/rest/v1/rpc/gw_owner_session_touch",{method:"POST",headers:{apikey:publicKey(),Authorization:req.headers.get("authorization")||"","Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(10000)});
+      if(!lease.ok||(await lease.json())?.unlocked!==true)return reply(403,{error:"OWNER_SESSION_REQUIRED"},origin);
+    }
+  }
+
   if(["account","subscribers","grant_test_basic","revoke_test_basic","searches","save_search","delete_search","tender_alerts","read_tender_alert"].includes(input?.action)){
-    const user=await verifiedUser(req);
+    const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     return reply(200,await rpc("gw_v32_account",{p_actor:user.id,p_action:input.action,p_data:input.data||{}}),origin);
   }
   if(["favorites","add_favorite","remove_favorite","alert_count","cockpit_summary","owner_premium","source_runs","quality","alert_preferences","set_alert_preferences"].includes(input?.action)){
-    const user=await verifiedUser(req);
+    const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     if(input.action==="cockpit_summary")return reply(200,await rpc("gw_v34_cockpit",{p_actor:user.id}),origin);
@@ -81,7 +93,7 @@ Deno.serve(async(req)=>{
   if(input?.action==="catalog"){
     let actor=null;
     if(req.headers.has("authorization")){
-      const user=await verifiedUser(req);
+      const user=caller;
       if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
       if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
       actor=user.id;
@@ -96,7 +108,7 @@ Deno.serve(async(req)=>{
     if(!["submit_guest","guest_status","contact","create_code","codes","revoke_code","contacts","close_contact","link_legacy"].includes(d.op))return reply(400,{error:"INVALID_INPUT"},origin);
     let actor=null;
     if(req.headers.has("authorization")){
-      const user=await verifiedUser(req);
+      const user=caller;
       if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
       if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
       actor=user.id;
@@ -105,21 +117,21 @@ Deno.serve(async(req)=>{
     return reply(200,await rpc("gw_v311_intake",{p_actor:actor,p_action:d.op,p_data:d.payload||{}}),origin);
   }
   if(input?.action==="customer_portal"){
-    const user=await verifiedUser(req);
+    const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     const d=input.data||{};
     return reply(200,await rpc("gw_v310_customer",{p_actor:user.id,p_action:d.op,p_data:d.payload||{}}),origin);
   }
   if(input?.action==="checks"){
-    const user=await verifiedUser(req);
+    const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     const d=input.data||{};
     return reply(200,await rpc("gw_v39_checks",{p_actor:user.id,p_action:d.op,p_data:d.payload||{}}),origin);
   }
   if(input?.action==="research"){
-    const user=await verifiedUser(req);
+    const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     const identity=await rpc("gw_v37_team",{p_actor:user.id,p_action:"identity",p_data:{}});
     if(!identity?.owner)return reply(403,{error:"OWNER_REQUIRED"},origin);
@@ -127,7 +139,7 @@ Deno.serve(async(req)=>{
     return reply(200,await rpc("gw_v38_research",{p_actor:user.id,p_action:d.op,p_data:d.payload||{}}),origin);
   }
   if(input?.action==="team"){
-    const user=await verifiedUser(req);
+    const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     const d=input.data||{};
     const identity=await rpc("gw_v37_team",{p_actor:user.id,p_action:"identity",p_data:{}});
@@ -137,7 +149,7 @@ Deno.serve(async(req)=>{
     return reply(200,await rpc("gw_v37_team",{p_actor:user.id,p_action:d.op,p_data:d.payload||{}}),origin);
   }
   if(input?.action==="operations"){
-    const user=await verifiedUser(req);
+    const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     const me=await rpc("gw_v2_dispatch",{p_actor:user.id,p_action:"me",p_data:{}});
@@ -146,7 +158,7 @@ Deno.serve(async(req)=>{
     return reply(200,await rpc("gw_v36_operations",{p_actor:user.id,p_action:d.op,p_data:d.payload||{}}),origin);
   }
   if(["restored_test_request","track_test_request","owner_request_details"].includes(input?.action)){
-    const user=await verifiedUser(req);
+    const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     if(input.action==="owner_request_details")return reply(200,await rpc("gw_v35_owner_request_details",{p_actor:user.id}),origin);
@@ -154,19 +166,19 @@ Deno.serve(async(req)=>{
     return reply(200,await rpc("gw_v35_test_request",{p_actor:user.id,p_email:user.email,p_data:input.data||{}}),origin);
   }
   if(input?.action==="premium_request"){
-    const user=await verifiedUser(req);
+    const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     const d=input.data||{};
     return reply(200,await rpc("gw_v3_premium_request",{p_actor:user.id,p_kind:d.kind,p_title:d.title,p_sector:d.sector,p_region:d.region,p_description:d.description,p_budget:d.budget_cents,p_name:d.name,p_email:user.email}),origin);
   }
   if(input?.action==="basic_price"){
-    const user=await verifiedUser(req);
+    const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     return reply(200,await rpc("gw_v3_set_price",{p_actor:user.id,p_price:input.data?.price_cents}),origin);
   }
-  const user=await verifiedUser(req);
+  const user=caller;
   if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
   if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
   if(!input||typeof input!=="object"||!actions.has(input.action)||!input.data||typeof input.data!=="object"||Array.isArray(input.data))return reply(400,{error:"INVALID_INPUT"},origin);
