@@ -561,18 +561,26 @@ async function erpAutomationPanel(){
  if(d?.locked)return erpLocked();if(d?.test_only!==true)throw Error('error');
  const options=await erpFactorOptions(),hidden=(k,v)=>'<input type="hidden" name="'+esc(k)+'" value="'+esc(v)+'">';
  const form=(action,body,label)=>erpModuleForm('automation_'+action,body+erpTestCheck,label,options);
+ const activeCount=d.rules.filter(x=>x.enabled).length, expectedAll=JSON.stringify(Object.fromEntries(d.rules.map(x=>[x.rule_key,x.revision])));
+ const batch=form('configure_all',hidden('expected_all',expectedAll)+hidden('enabled','yes')+'<p>Alle internen Regeln gemeinsam freigeben. Der Zeitplan bleibt stündlich, es entstehen ausschließlich interne Testaufgaben.</p>','Alle Regeln aktivieren')+form('configure_all',hidden('expected_all',expectedAll)+hidden('enabled','no')+'<p>Alle Regeln gemeinsam stoppen. Bereits erstellte Aufgaben bleiben erhalten.</p>','Alle Regeln deaktivieren');
+ const control=card('Automatisierungszentrale · Testbetrieb',cockpitGrid([['Aktive Regeln',activeCount+' / '+d.rules.length],['Regelstatus',activeCount===0?'Ausgeschaltet':activeCount===d.rules.length?'Alle aktiv':'Teilweise aktiv']])+batch);
  const signals=card('Risiko- & Arbeitsvorschläge','<p>Regelbasierte Hinweise aus vorhandenen internen Testdaten, keine KI-Prognose. Auch ausgeschaltete Regeln zeigen Hinweise an.</p>'+d.signals.map(x=>'<article class="ops-candidate"><strong>'+esc(erpAutoRuleLabels[x.rule_key])+'</strong><p>'+esc(x.title)+'</p><p>'+esc(x.task_title)+'</p>'+opButton('Auftragsakte','ops_case',x.job_id,true)+'</article>').join('')+(d.signals.length?'':'<p>Keine Hinweise nach den fünf Regeln.</p>'));
  const rules=card('Automatisierungsregeln','<p>Der Server prüft freigeschaltete Regeln stündlich, jeweils zur Minute 15. Höchstens 20 neue interne Aufgaben pro Berliner Kalendertag, keine Wiederholung derselben Regel und desselben Bezugs am selben Tag, keine zweite automatisch erzeugte Aufgabe solange die erste offen ist. Keine Kundennachrichten, keine Rechnung, keine Zahlung oder Inkassobeauftragung.</p>'+d.rules.map(x=>'<article class="ops-candidate"><h3>'+esc(erpAutoRuleLabels[x.rule_key])+'</h3><p>'+esc(erpAutoRuleDescriptions[x.rule_key])+'</p><p><strong>'+esc(x.enabled?'Aktiv':'Ausgeschaltet')+'</strong> · '+esc(x.matches)+' Hinweise</p>'+form('configure',hidden('rule_key',x.rule_key)+hidden('expected',x.revision)+hidden('enabled',x.enabled?'no':'yes'),x.enabled?'Regel ausschalten':'Regel einschalten')+'</article>').join('')+form('run','<p>Nur ausdrücklich aktivierte Regeln einmal sofort ausführen.</p>','Aktive Regeln jetzt prüfen'));
- return signals+rules+card('Ausführungsprotokoll',d.runs.map(x=>'<p>'+esc(new Date(x.created_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'}))+' · '+esc(x.run_kind==='manual'?'Manuell':'Zeitplan')+' · '+esc(x.created_count)+' Aufgaben</p>').join('')||'<p>Keine Ausführungen mit aktivierten Regeln protokolliert.</p>')+card('Automatisch vorbereitete Aufgaben',d.actions.map(x=>'<article><p>'+esc(x.title)+' · '+esc(x.done_at?'Erledigt':'Offen')+'</p>'+opButton('Vorgang öffnen','ops_case',x.job_id,true)+'</article>').join('')||'<p>Noch keine Aufgaben erzeugt.</p>');
+ return control+signals+rules+card('Ausführungsprotokoll',d.runs.map(x=>'<p>'+esc(new Date(x.created_at).toLocaleString('de-DE',{timeZone:'Europe/Berlin'}))+' · '+esc(x.run_kind==='manual'?'Manuell':'Zeitplan')+' · '+esc(x.created_count)+' Aufgaben</p>').join('')||'<p>Keine Ausführungen mit aktivierten Regeln protokolliert.</p>')+card('Automatisch vorbereitete Aufgaben',d.actions.map(x=>'<article><p>'+esc(x.title)+' · '+esc(x.done_at?'Erledigt':'Offen')+'</p>'+opButton('Vorgang öffnen','ops_case',x.job_id,true)+'</article>').join('')||'<p>Noch keine Aufgaben erzeugt.</p>');
 }
 async function erpAutomationWrite(d){
  if(d.explicit_test!=='on')throw Error('error');
  const action=d.operation.slice('automation_'.length);let p={explicit_test:true};
  if(action==='configure'){if(!Object.hasOwn(erpAutoRuleLabels,d.rule_key))throw Error('error');Object.assign(p,{rule_key:d.rule_key,expected:d.expected,enabled:d.enabled==='yes'});}
+ else if(action==='configure_all'){
+  const expected=JSON.parse(d.expected_all);
+  if(!expected||typeof expected!=='object'||Array.isArray(expected)||Object.keys(expected).length!==Object.keys(erpAutoRuleLabels).length||!Object.keys(erpAutoRuleLabels).every(k=>Object.hasOwn(expected,k)&&typeof expected[k]==='string'&&/^\d+$/.test(expected[k]))||!['yes','no'].includes(d.enabled))throw Error('error');
+  Object.assign(p,{expected,enabled:d.enabled==='yes'});
+ }
  else if(action!=='run')throw Error('error');
  await ownerMfaVerify(d);
  const r=await ownerActionRpc('gw_erp_automation_write',{p_action:action,p_data:p});
- if(action==='configure'){if(r?.recorded!==true||r.test_only!==true||r.external_action!==false)throw Error('error');}
+ if(action==='configure'||action==='configure_all'){if(r?.recorded!==true||r.test_only!==true||r.external_action!==false)throw Error('error');}
  else if(r?.blocked!==false||!(r.no_rules===true||r.external_action===false)||!Number.isInteger(r.created))throw Error('error');
 }
 const erpBusinessTable=(headers,rows)=>'<div class="erp-table-scroll"><table class="erp-data-table"><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x??'–')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
