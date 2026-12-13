@@ -61,6 +61,12 @@ Deno.serve(async(req)=>{
   const input=await readJson(req);
   if(input?.action==="public_market")return reply(200,await rpc("gw_v2_public_jobs",{}),origin);
   if(input?.action==="centers")return reply(200,await rpc("gw_v32_centers",{}),origin);
+  // Only the isolated, explicitly released non-binding intake is public.
+  if(input?.action==="pilot_intake_status")return reply(200,await rpc("gw_pilot_intake_public",{p_action:"status",p_data:{}}),origin);
+  if(input?.action==="pilot_intake_submit"){
+    if(!input.data||typeof input.data!=="object"||Array.isArray(input.data))return reply(400,{error:"INVALID_INPUT"},origin);
+    return reply(200,await rpc("gw_pilot_intake_public",{p_action:"submit",p_data:input.data}),origin);
+  }
   // Owner operations require the same live AAL2 session lease as ERP RPCs.
   // Identity and me are bootstrap-only: the login UI must discover the owner before MFA.
   const caller=req.headers.has("authorization")?await verifiedUser(req):null;
