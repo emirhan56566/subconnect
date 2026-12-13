@@ -46,7 +46,7 @@ begin
  perform pg_advisory_xact_lock(hashtextextended('gw-management:'||p_kind,0));
  select * into old from gewerkora_erp.management_records where record_id=target order by id desc limit 1;
  if coalesce(old.id,0) is distinct from p_expected or (p_id is not null and old.id is null) or (old.id is not null and old.kind<>p_kind) then raise exception 'Record changed' using errcode='40001';end if;
- if old.id is null and (select count(*) from gewerkora_erp.management_latest(p_kind))>=case when p_kind='studio_field' then 30 else 100 end then raise exception 'Module record limit';end if;
+ if old.id is null and (select count(*) from gewerkora_erp.management_latest(p_kind))>=(case when p_kind='studio_field' then 30 else 100 end) then raise exception 'Module record limit';end if;
  if p_kind='campaign' then
  st:=p_data->>'state';dt:=(p_data->>'start_on')::date;enddt:=(p_data->>'end_on')::date;
  if st is null or st not in ('draft','planned','completed','cancelled') or p_data->>'channel' is null or p_data->>'channel' not in ('newsletter','website','social','reactivation') or dt is null or enddt is null or enddt<dt or (p_data->>'budget_cents') is null or (p_data->>'budget_cents')::bigint not between 0 and 100000000 or nullif(btrim(p_data->>'goal'),'') is null or length(p_data->>'goal')>2000 then raise exception 'Invalid campaign';end if;
