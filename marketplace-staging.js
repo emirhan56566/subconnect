@@ -654,7 +654,7 @@ const mgDefs={
  mail_template:['E-Mail-Vorlagen','Interne Entwürfe ohne Versand oder Postfachanbindung.',[['category','Kategorie',{intake:'Anfrage',followup:'Wiedervorlage',support:'Support',newsletter:'Newsletter',reactivation:'Rückgewinnung'}],['subject','Betreff','text'],['body','Nachrichtentext','area']]],
  incident:['Sicherheit · Störungsregister','Testmeldungen. Keine Zugangsdaten, personenbezogenen Daten oder Schlüssel eintragen.',[['state','Stand',{open:'Offen',review:'In Prüfung',resolved:'Behoben'}],['severity','Dringlichkeit',{low:'Niedrig',medium:'Mittel',high:'Hoch',critical:'Kritisch'}],['note','Sachverhalt / Maßnahmen','area']]],
  workflow:['Arbeitsablauf-Vorlagen','Drei interne Aufgaben mit verbindlicher Reihenfolge. Manuell in der Akte oder nach ausdrücklicher Freigabe automatisch beim passenden Geschäftsereignis starten. Der nächste Schritt wird erst nach Abschluss des vorherigen zur automatischen Zuweisung freigegeben.',[['trigger','Anlass',{new_case:'Neue Anfrage',urgent:'Dringlichkeit',followup:'Wiedervorlage',support:'Support'}],['step1','Aufgabe 1','text'],['step2','Aufgabe 2','text'],['step3','Aufgabe 3','text']]],
- studio_field:['Gewerkora Studio','Zusätzliche interne Vorgangsfelder mit Abschnitt, Reihenfolge und Hilfetext. Datentyp nach Anlage unveränderlich.',[['type','Datentyp',{text:'Text',number:'Zahl',date:'Datum',boolean:'Ja / Nein'}],['active','Aktiv','bool'],['section','Abschnitt',{overview:'Übersicht',project:'Projekt',finance:'Finanzen',internal:'Intern'}],['position','Sortierposition (0–100)','position'],['help','Hilfetext (optional)','help']]]
+ studio_field:['Gewerkora Studio','Zusätzliche interne Vorgangsfelder mit Abschnitt, Reihenfolge und Hilfetext. Datentyp nach Anlage unveränderlich.',[['type','Datentyp',{text:'Text',number:'Zahl',date:'Datum',boolean:'Ja / Nein',choice:'Auswahlliste',company:'Verknüpfung zu registriertem Fachbetrieb'}],['active','Aktiv','bool'],['section','Abschnitt',{overview:'Übersicht',project:'Projekt',finance:'Finanzen',internal:'Intern'}],['position','Sortierposition (0–100)','position'],['help','Hilfetext (optional)','help'],['choices','Auswahlwerte (nur Auswahlliste, einer pro Zeile)','choices']]]
 };
 const mgTabs={erp_marketing:['campaign','marketing_consent','campaign_metric'],erp_memberships:['membership_tariff','membership','membership_charge'],erp_organisations:['organisation'],erp_templates:['mail_template'],erp_incidents:['incident'],erp_workflows:['workflow'],erp_studio:['studio_field']};
 const mgHidden=(k,v)=>'<input type="hidden" name="'+esc(k)+'" value="'+esc(v??'')+'">';
@@ -666,6 +666,7 @@ function mgField(k,label,type,v,tariffs,existing,refs={}){
  const name='mg_'+k;
  if(type==='campaign_ref'||type==='membership_ref'){const opts=Object.fromEntries((refs[type]||[]).map(x=>[x.record_id,x.label]));if(existing&&v&&!Object.hasOwn(opts,v))opts[v]='Gespeicherter Bezug';return Object.keys(opts).length?opSelect(label,name,opts,v||Object.keys(opts)[0]):'<p>Zuerst einen passenden Testdatensatz anlegen.</p>';}
  if(['count','period','position'].includes(type))return opField(label,name,String(v??(type==='position'?50:0)),'number','min="0" max="'+(type==='count'?1000000:type==='period'?120:100)+'" step="1" required');
+ if(type==='choices')return opArea(label,name,Array.isArray(v)?v.join('\n'):'',1600);
  if(type==='help')return opField(label,name,v||'','text','maxlength="160"');
  if(type==='tariff'){const opts=Object.fromEntries(tariffs.filter(x=>x.data.active||x.record_id===v).map(x=>[x.record_id,x.label]));if(existing&&v&&!Object.hasOwn(opts,v))opts[v]='Gespeicherter Tarif';return Object.keys(opts).length?opSelect(label,name,opts,v||Object.keys(opts)[0]):'<p>Erst einen Testtarif anlegen.</p>';}
  if(typeof type==='object')return opSelect(label,name,type,v??Object.keys(type)[0]);
@@ -676,7 +677,7 @@ function mgField(k,label,type,v,tariffs,existing,refs={}){
  return opField(label,name,v||'','text','maxlength="'+(k==='subject'?180:160)+'" required');
 }
 function mgDisplay(k,type,v){
- if(v==null||v==='')return '–';if(type==='money')return cockpitMoney(v);if(type==='bool')return v?'Ja':'Nein';if(typeof type==='object')return type[v]||v;return String(v);
+ if(v==null||v==='')return '–';if(type==='choices')return Array.isArray(v)?v.join(' · '):'–';if(type==='money')return cockpitMoney(v);if(type==='bool')return v?'Ja':'Nein';if(typeof type==='object')return type[v]||v;return String(v);
 }
 async function erpTenantPanel(){
  try{
@@ -721,9 +722,13 @@ async function mgCasePanel(j){
  try{
  const [rows,flows,options]=await Promise.all([mgRead('studio_case',j.id),mgRead('workflow'),erpFactorOptions()]);if(rows===null||flows===null)return '';
  const sections={overview:'Übersicht',project:'Projekt',finance:'Finanzen',internal:'Intern'};
+ const companies=rows.some(x=>x.data.type==='company')?await mgRead('studio_company_choices',j.id):[];
+ const companyOptions=Object.fromEntries((companies||[]).map(x=>[x.id,x.label]));
  const fields=[...rows].sort((a,b)=>Object.keys(sections).indexOf(a.data.section||'overview')-Object.keys(sections).indexOf(b.data.section||'overview')||Number(a.data.position??50)-Number(b.data.position??50)||a.label.localeCompare(b.label)).map(x=>{
- const type=x.data.type;const input=type==='boolean'?opSelect('Wert','value',{'':'Nicht gesetzt',true:'Ja',false:'Nein'},x.value||''):opField('Wert','value',x.value||'',type==='date'?'date':type==='number'?'number':'text',type==='number'?'step="any"':'maxlength="500"');
- return '<details><summary>'+esc(sections[x.data.section||'overview'])+' · '+esc(x.label)+' · '+esc(x.value??'–')+'</summary>'+(x.data.help?'<p>'+esc(x.data.help)+'</p>':'')+erpModuleForm('management_studio',mgHidden('field',x.record_id)+mgHidden('field_revision',x.revision)+mgHidden('expected',x.value_revision)+input+erpTestCheck,'Testwert speichern',options,j.id)+'</details>';
+ const type=x.data.type;let input;
+ if(type==='choice'||type==='company'){const opts={'':'Nicht gesetzt',...(type==='choice'?Object.fromEntries((x.data.choices||[]).map(v=>[v,v])):companyOptions)};if(x.value&&!Object.hasOwn(opts,x.value))opts[x.value]='Bisheriger Wert (nicht in der aktuellen Auswahl)';input=opSelect('Wert','value',opts,x.value||'');}
+ else input=type==='boolean'?opSelect('Wert','value',{'':'Nicht gesetzt',true:'Ja',false:'Nein'},x.value||''):opField('Wert','value',x.value||'',type==='date'?'date':type==='number'?'number':'text',type==='number'?'step="any"':'maxlength="500"');
+ return '<details><summary>'+esc(sections[x.data.section||'overview'])+' · '+esc(x.label)+' · '+esc(type==='company'?(companyOptions[x.value]|| (x.value?'Bisherige Verknüpfung':'–')):(x.value??'–'))+'</summary>'+(x.data.help?'<p>'+esc(x.data.help)+'</p>':'')+erpModuleForm('management_studio',mgHidden('field',x.record_id)+mgHidden('field_revision',x.revision)+mgHidden('expected',x.value_revision)+input+erpTestCheck,'Testwert speichern',options,j.id)+'</details>';
  }).join('');
  const flow=flows.map(x=>'<details><summary>'+esc(x.label)+'</summary><p>'+[x.data.step1,x.data.step2,x.data.step3].map(esc).join(' → ')+'</p>'+erpModuleForm('management_workflow',mgHidden('template',x.record_id)+mgHidden('revision',x.revision)+erpTestCheck,'Verbindliche Drei-Schritt-Kette starten',options,j.id)+'</details>').join('');
  return erpSection('overview',card('Studio · Zusatzfelder',fields||'<p>Keine aktiven Zusatzfelder.</p>')+opButton('Studio öffnen','erp_app','erp_studio',true))+erpSection('tasks',card('Arbeitsablauf starten','<p>Nur interne Aufgaben, einmal pro Vorlagenversion und Vorgang.</p>'+flow+(flows.length?'':'<p>Keine Arbeitsablaufvorlagen vorhanden.</p>')+opButton('Vorlagen öffnen','erp_app','erp_workflows',true)));
