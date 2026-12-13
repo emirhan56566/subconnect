@@ -629,6 +629,9 @@ async function erpFeedbackWrite(id,d){
 
 
 const mgDefs={
+ marketing_consent:['Newsletter-Einwilligungen · Test','Fiktive Teilnehmer, dokumentierte Erteilung und Widerruf; keine E-Mail-Adressen oder echter Versand.',[['state','Einwilligung',{granted:'Erteilt',withdrawn:'Widerrufen'}],['evidence','Fiktiver Nachweis','area']]],
+ campaign_metric:['Kampagnenauswertung · Test','Manuell erfasste synthetische Kennzahlen, keine Provider- oder Trackingdaten.',[['campaign_id','Kampagne','campaign_ref'],['accepted','Angenommen','count'],['opened','Geöffnet','count'],['clicked','Geklickt','count'],['withdrawn','Abgemeldet','count']]],
+ membership_charge:['Mitgliedschaftsabrechnung · Testvorschau','Fälligkeit und Betrag werden aus dem gespeicherten Tarif berechnet. Keine Rechnung oder Abbuchung.',[['membership_id','Aktive Testmitgliedschaft','membership_ref'],['period_index','Abrechnungsperiode (0 = erste)','period']]],
  campaign:['Marketing & Kampagnen','Interne Planung ohne Empfänger, Tracking oder Versand.',[['channel','Kanal',{newsletter:'Newsletter',website:'Website',social:'Social Media',reactivation:'Kundenrückgewinnung'}],['state','Stand',{draft:'Entwurf',planned:'Geplant',completed:'Intern abgeschlossen',cancelled:'Abgebrochen'}],['start_on','Beginn','date'],['end_on','Ende','date'],['budget_cents','Planbudget EUR','money'],['goal','Ziel / Inhalt','area']]],
  membership_tariff:['Mitgliedschaftstarife · Test','Tarifentwürfe ohne Veröffentlichung oder Abbuchung.',[['audience','Zielgruppe',{customer:'Kunden',supplier:'Fachbetriebe',both:'Beide'}],['interval','Intervall',{month:'Monat',year:'Jahr'}],['gross_cents','Bruttobetrag EUR','money'],['scope','Leistungsumfang','area'],['active','Für neue Testentwürfe verfügbar','bool']]],
  membership:['Testmitgliedschaften','Nur fiktive Mitgliedsschlüssel TEST-…; keine echten Verträge, Zahlungen oder Rechte.',[['tariff_id','Tarif','tariff'],['state','Stand',{draft:'Entwurf',test_active:'Testaktiv',cancelled:'Testkündigung',ended:'Beendet'}],['start_on','Beginn','date'],['end_on','Ende (optional)','optional']]],
@@ -636,16 +639,19 @@ const mgDefs={
  mail_template:['E-Mail-Vorlagen','Interne Entwürfe ohne Versand oder Postfachanbindung.',[['category','Kategorie',{intake:'Anfrage',followup:'Wiedervorlage',support:'Support',newsletter:'Newsletter',reactivation:'Rückgewinnung'}],['subject','Betreff','text'],['body','Nachrichtentext','area']]],
  incident:['Sicherheit · Störungsregister','Testmeldungen. Keine Zugangsdaten, personenbezogenen Daten oder Schlüssel eintragen.',[['state','Stand',{open:'Offen',review:'In Prüfung',resolved:'Behoben'}],['severity','Dringlichkeit',{low:'Niedrig',medium:'Mittel',high:'Hoch',critical:'Kritisch'}],['note','Sachverhalt / Maßnahmen','area']]],
  workflow:['Arbeitsablauf-Vorlagen','Drei interne Aufgaben mit verbindlicher Reihenfolge; manuell in der Akte starten. Der nächste Schritt wird erst nach Abschluss des vorherigen zur automatischen Zuweisung freigegeben. Anlass ist nur eine Kategorie.',[['trigger','Anlass',{new_case:'Neue Anfrage',urgent:'Dringlichkeit',followup:'Wiedervorlage',support:'Support'}],['step1','Aufgabe 1','text'],['step2','Aufgabe 2','text'],['step3','Aufgabe 3','text']]],
- studio_field:['Gewerkora Studio','Zusätzliche interne Vorgangsfelder ohne Code. Datentyp nach Anlage unveränderlich.',[['type','Datentyp',{text:'Text',number:'Zahl',date:'Datum',boolean:'Ja / Nein'}],['active','Aktiv','bool']]]
+ studio_field:['Gewerkora Studio','Zusätzliche interne Vorgangsfelder mit Abschnitt, Reihenfolge und Hilfetext. Datentyp nach Anlage unveränderlich.',[['type','Datentyp',{text:'Text',number:'Zahl',date:'Datum',boolean:'Ja / Nein'}],['active','Aktiv','bool'],['section','Abschnitt',{overview:'Übersicht',project:'Projekt',finance:'Finanzen',internal:'Intern'}],['position','Sortierposition (0–100)','position'],['help','Hilfetext (optional)','help']]]
 };
-const mgTabs={erp_marketing:['campaign'],erp_memberships:['membership_tariff','membership'],erp_organisations:['organisation'],erp_templates:['mail_template'],erp_incidents:['incident'],erp_workflows:['workflow'],erp_studio:['studio_field']};
+const mgTabs={erp_marketing:['campaign','marketing_consent','campaign_metric'],erp_memberships:['membership_tariff','membership','membership_charge'],erp_organisations:['organisation'],erp_templates:['mail_template'],erp_incidents:['incident'],erp_workflows:['workflow'],erp_studio:['studio_field']};
 const mgHidden=(k,v)=>'<input type="hidden" name="'+esc(k)+'" value="'+esc(v??'')+'">';
 async function mgRead(kind,job=null){
  const r=await ownerActionRpc('gw_erp_management_read',{p_kind:kind,p_job:job});
  if(r?.locked)return null;if(r?.test_only!==true||!Array.isArray(r.data))throw Error('error');return r.data;
 }
-function mgField(k,label,type,v,tariffs,existing){
+function mgField(k,label,type,v,tariffs,existing,refs={}){
  const name='mg_'+k;
+ if(type==='campaign_ref'||type==='membership_ref'){const opts=Object.fromEntries((refs[type]||[]).map(x=>[x.record_id,x.label]));if(existing&&v&&!Object.hasOwn(opts,v))opts[v]='Gespeicherter Bezug';return Object.keys(opts).length?opSelect(label,name,opts,v||Object.keys(opts)[0]):'<p>Zuerst einen passenden Testdatensatz anlegen.</p>';}
+ if(['count','period','position'].includes(type))return opField(label,name,String(v??(type==='position'?50:0)),'number','min="0" max="'+(type==='count'?1000000:type==='period'?120:100)+'" step="1" required');
+ if(type==='help')return opField(label,name,v||'','text','maxlength="160"');
  if(type==='tariff'){const opts=Object.fromEntries(tariffs.filter(x=>x.data.active||x.record_id===v).map(x=>[x.record_id,x.label]));if(existing&&v&&!Object.hasOwn(opts,v))opts[v]='Gespeicherter Tarif';return Object.keys(opts).length?opSelect(label,name,opts,v||Object.keys(opts)[0]):'<p>Erst einen Testtarif anlegen.</p>';}
  if(typeof type==='object')return opSelect(label,name,type,v??Object.keys(type)[0]);
  if(type==='bool')return opSelect(label,name,{yes:'Ja',no:'Nein'},v===false?'no':'yes');
@@ -660,15 +666,19 @@ function mgDisplay(k,type,v){
 async function mgPanel(tab){
  const kinds=mgTabs[tab],options=await erpFactorOptions();
  let tariffs=[];if(kinds.includes('membership')){tariffs=await mgRead('membership_tariff');if(tariffs===null)return erpLocked();}
- let out='';
+ let out='',refs={};
  for(const kind of kinds){
  const [title,note,fields]=mgDefs[kind],rows=kind==='membership_tariff'&&kinds.includes('membership')?tariffs:await mgRead(kind);if(rows===null)return erpLocked();
+ if(kind==='campaign')refs.campaign_ref=rows;if(kind==='membership')refs.membership_ref=rows.filter(x=>x.data.state==='test_active');
  const form=(x={})=>{
+ if(kind==='membership_charge'&&x.record_id)return '';
+ if(kind==='campaign_metric'&&!x.record_id&&!refs.campaign_ref?.length)return '<p>Zuerst eine Kampagne anlegen.</p>';
+ if(kind==='membership_charge'&&!refs.membership_ref?.length)return '<p>Zuerst eine aktive Testmitgliedschaft anlegen.</p>';
  if(kind==='membership'&&!x.record_id&&!tariffs.some(y=>y.data.active))return '<p>Aktiven Testtarif anlegen.</p>';
- const inputs=fields.map(([k,label,type])=>mgField(k,label,type,x.data?.[k],tariffs,!!x.record_id)).join('');
- return erpModuleForm('management_record',mgHidden('kind',kind)+mgHidden('record_id',x.record_id)+mgHidden('expected',x.revision||'0')+opField(['membership','organisation'].includes(kind)?'Fiktive Bezeichnung TEST-…':'Bezeichnung','label',x.label||'','text','maxlength="160" required')+inputs+erpTestCheck,x.record_id?'Neue Version speichern':'Testdatensatz anlegen',options);
+ const inputs=fields.map(([k,label,type])=>mgField(k,label,type,x.data?.[k],tariffs,!!x.record_id,refs)).join('');
+ return erpModuleForm('management_record',mgHidden('kind',kind)+mgHidden('record_id',x.record_id)+mgHidden('expected',x.revision||'0')+opField(['membership','organisation','marketing_consent'].includes(kind)?'Fiktive Bezeichnung TEST-…':'Bezeichnung','label',x.label||'','text','maxlength="160" required')+inputs+erpTestCheck,x.record_id?'Neue Version speichern':'Testdatensatz anlegen',options);
  };
- out+=card(title,'<p>'+esc(note)+'</p>'+erpModuleNotice+'<details><summary>Neu anlegen</summary>'+form()+'</details>'+rows.map(x=>'<article class="ops-candidate"><h3>'+esc(x.label)+'</h3>'+fields.map(([k,label,type])=>'<p><strong>'+esc(label)+':</strong> '+esc(k==='tariff_id'?x.data.tariff_label||'Gespeicherter Tarif':mgDisplay(k,type,x.data[k]))+'</p>').join('')+'<details><summary>Bearbeiten / neue Version</summary>'+form(x)+'</details></article>').join('')+(rows.length?'':'<p>Keine Testdatensätze vorhanden.</p>'));
+ out+=card(title,'<p>'+esc(note)+'</p>'+erpModuleNotice+'<details><summary>Neu anlegen</summary>'+form()+'</details>'+rows.map(x=>'<article class="ops-candidate"><h3>'+esc(x.label)+'</h3>'+fields.map(([k,label,type])=>'<p><strong>'+esc(label)+':</strong> '+esc(k==='tariff_id'?x.data.tariff_label||'Gespeicherter Tarif':k==='campaign_id'?x.data.campaign_label:k==='membership_id'?x.data.membership_label:mgDisplay(k,type,x.data[k]))+'</p>').join('')+(kind==='membership_charge'?'<p>Testfälligkeit: '+esc(x.data.due_on)+' · '+esc(cockpitMoney(x.data.gross_cents))+'</p>':kind==='campaign_metric'?'<p>Öffnungsquote: '+esc(x.data.accepted?(100*x.data.opened/x.data.accepted).toFixed(1)+' %':'–')+' · Klickquote: '+esc(x.data.accepted?(100*x.data.clicked/x.data.accepted).toFixed(1)+' %':'–')+'</p><details><summary>Bearbeiten / neue Version</summary>'+form(x)+'</details>':'<details><summary>Bearbeiten / neue Version</summary>'+form(x)+'</details>')+'</article>').join('')+(rows.length?'':'<p>Keine Testdatensätze vorhanden.</p>'));
  }
  return out;
 }
@@ -681,9 +691,10 @@ async function mgWrite(d){
 async function mgCasePanel(j){
  try{
  const [rows,flows,options]=await Promise.all([mgRead('studio_case',j.id),mgRead('workflow'),erpFactorOptions()]);if(rows===null||flows===null)return '';
- const fields=rows.map(x=>{
+ const sections={overview:'Übersicht',project:'Projekt',finance:'Finanzen',internal:'Intern'};
+ const fields=[...rows].sort((a,b)=>Object.keys(sections).indexOf(a.data.section||'overview')-Object.keys(sections).indexOf(b.data.section||'overview')||Number(a.data.position??50)-Number(b.data.position??50)||a.label.localeCompare(b.label)).map(x=>{
  const type=x.data.type;const input=type==='boolean'?opSelect('Wert','value',{'':'Nicht gesetzt',true:'Ja',false:'Nein'},x.value||''):opField('Wert','value',x.value||'',type==='date'?'date':type==='number'?'number':'text',type==='number'?'step="any"':'maxlength="500"');
- return '<details><summary>'+esc(x.label)+' · '+esc(x.value??'–')+'</summary>'+erpModuleForm('management_studio',mgHidden('field',x.record_id)+mgHidden('field_revision',x.revision)+mgHidden('expected',x.value_revision)+input+erpTestCheck,'Testwert speichern',options,j.id)+'</details>';
+ return '<details><summary>'+esc(sections[x.data.section||'overview'])+' · '+esc(x.label)+' · '+esc(x.value??'–')+'</summary>'+(x.data.help?'<p>'+esc(x.data.help)+'</p>':'')+erpModuleForm('management_studio',mgHidden('field',x.record_id)+mgHidden('field_revision',x.revision)+mgHidden('expected',x.value_revision)+input+erpTestCheck,'Testwert speichern',options,j.id)+'</details>';
  }).join('');
  const flow=flows.map(x=>'<details><summary>'+esc(x.label)+'</summary><p>'+[x.data.step1,x.data.step2,x.data.step3].map(esc).join(' → ')+'</p>'+erpModuleForm('management_workflow',mgHidden('template',x.record_id)+mgHidden('revision',x.revision)+erpTestCheck,'Verbindliche Drei-Schritt-Kette starten',options,j.id)+'</details>').join('');
  return erpSection('overview',card('Studio · Zusatzfelder',fields||'<p>Keine aktiven Zusatzfelder.</p>')+opButton('Studio öffnen','erp_app','erp_studio',true))+erpSection('tasks',card('Arbeitsablauf starten','<p>Nur interne Aufgaben, einmal pro Vorlagenversion und Vorgang.</p>'+flow+(flows.length?'':'<p>Keine Arbeitsablaufvorlagen vorhanden.</p>')+opButton('Vorlagen öffnen','erp_app','erp_workflows',true)));
