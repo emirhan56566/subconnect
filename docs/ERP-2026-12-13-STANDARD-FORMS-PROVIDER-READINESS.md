@@ -1,0 +1,14 @@
+# Gewerkora – Standardformulare und Anbieterprüfung, 13.12.2026
+## Implemented and verified
+- Four existing standard case forms (fee plan, payments, collection, internal case register) support configurable field order in Studio. Required fields, labels, types, permissions and existing write logic unchanged. Layouts are versioned, owner session/optimistic revision protected. Default order when no layout or invalid read.
+- Migration erp_studio_standard_case_form_layouts installed; DB validator tested valid reorder and missing, duplicate, unknown fields. UI simulated reorder, fallback, owner session and write dispatch; no actual owner browser test or stored custom layout. 129 private tables RLS protected, no direct anon/authenticated SELECT. Existing two platform warnings remain.
+- New gw-provider-readiness Edge Function v1 uses existing Resend secret server-side, calls GET /domains only, returns limited status for mail.gewerkora.com and capabilities; no sends or provider modifications. Owner live lease and exact allowed origins; no unrelated domain details or key returned. Simulated tests passed for permitted/denied requests, verified response, insufficient provider permission and wrong origin; actual authenticated provider call not performed. Integrated explicit check in Marketing; status is session-local.
+- Current issuer domain and billing email domain gewerkora.com; mail worker uses noreply@mail.gewerkora.com. Actual verification status unknown (public DNS lookup unavailable). No new provider account or domain purchased.
+## Open
+- Actual browser acceptance for custom/standard Studio; other standard forms not customizable.
+- Real DOI enrollment/confirmation/unsubscribe, actual delivery and provider webhook reporting not implemented; verified domain and consent/legal approval required.
+- Existing issuer and trade profile populated, trade registration flag true; legal, consumer, subscription and issuance release false. Zero test terms, test contract acceptances and test tariffs. Approved tariff and contract contents must be supplied/approved; no real contracts or payments activated.
+- Actual business mailbox/provider connection and Realtime service acceptance; previous Realtime rollback retained.
+- Zero registered test tenants at prior check, no real data owner mapping confirmed; no customer/case/finance migration.
+- Organization has two existing active projects (gewerkora-staging and subconnect), no dedicated restore target. Free tier backup limitations; no database credentials or encrypted offsite backup available through current connector, no paid resources created, no data overwritten. Actual restore still open.
+- No production release or provider API key disclosure. Supabase changelog inaccessible; consulted current MCP documentation and Resend API reference.
