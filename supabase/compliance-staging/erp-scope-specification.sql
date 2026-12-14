@@ -15,7 +15,7 @@ BEGIN
  IF p_actor IS NULL OR p_expected IS NULL OR jsonb_typeof(p_data) IS DISTINCT FROM 'object' OR length(p_data::text)>12000 OR EXISTS(SELECT 1 FROM jsonb_object_keys(p_data) a WHERE NOT(a=ANY(allowed))) OR jsonb_typeof(p_data->'positions') IS DISTINCT FROM 'array' OR jsonb_array_length(p_data->'positions')>50 THEN RAISE EXCEPTION 'Invalid scope specification';END IF;
  FOREACH k IN ARRAY allowed LOOP
   IF k='positions' THEN CONTINUE;END IF;
-  IF jsonb_typeof(p_data->k) IS DISTINCT FROM 'string' OR length(p_data->>k)>CASE WHEN k='description' THEN 3000 ELSE 1200 END THEN RAISE EXCEPTION 'Invalid scope field';END IF;
+  IF jsonb_typeof(p_data->k) IS DISTINCT FROM 'string' OR length(p_data->>k)>(CASE WHEN k='description' THEN 3000 ELSE 1200 END) THEN RAISE EXCEPTION 'Invalid scope field';END IF;
  END LOOP;
  IF length(btrim(p_data->>'description'))=0 THEN RAISE EXCEPTION 'Scope description required';END IF;
  IF (p_data->>'start')<>'' THEN PERFORM (p_data->>'start')::date;END IF;
@@ -24,7 +24,7 @@ BEGIN
  FOR x IN SELECT value FROM jsonb_array_elements(p_data->'positions') LOOP
   IF jsonb_typeof(x) IS DISTINCT FROM 'object' OR EXISTS(SELECT 1 FROM jsonb_object_keys(x) a WHERE a NOT IN ('trade','title','description','quantity','unit')) THEN RAISE EXCEPTION 'Invalid scope position';END IF;
   FOREACH k IN ARRAY ARRAY['trade','title','description','quantity','unit'] LOOP
-   IF jsonb_typeof(x->k) IS DISTINCT FROM 'string' OR length(x->>k)>CASE WHEN k='description' THEN 700 WHEN k='title' THEN 200 ELSE 80 END THEN RAISE EXCEPTION 'Invalid scope position field';END IF;
+   IF jsonb_typeof(x->k) IS DISTINCT FROM 'string' OR length(x->>k)>(CASE WHEN k='description' THEN 700 WHEN k='title' THEN 200 ELSE 80 END) THEN RAISE EXCEPTION 'Invalid scope position field';END IF;
   END LOOP;
   IF length(btrim(x->>'title'))=0 OR ((x->>'quantity')<>'' AND (x->>'quantity' !~ '^[0-9]{1,9}([.][0-9]{1,3})?$' OR (x->>'quantity')::numeric<=0 OR length(btrim(x->>'unit'))=0)) THEN RAISE EXCEPTION 'Invalid scope quantity or title';END IF;
  END LOOP;
