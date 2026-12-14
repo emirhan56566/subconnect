@@ -305,4 +305,25 @@ body.gw-erp-shell>#banner{font-size:11px;padding:4px 12px;line-height:1.4}
 #app.erp-dark .gw-list-page{--list-line:#455461;--list-text:#e3edf6}#app.erp-dark .gw-list-toolbar,#app.erp-dark .gw-list-card,#app.erp-dark .gw-list-menu-panel{background:#223644;color:#e3edf6}#app.erp-dark .gw-list-meta>div,#app.erp-dark .gw-list-next{background:#294457;border-color:#455461}#app.erp-dark .gw-list-title p,#app.erp-dark .gw-list-internal,#app.erp-dark .gw-list-meta small,#app.erp-dark .gw-list-menu-group>small:first-child,#app.erp-dark .gw-list-next small{color:#c4d6e5}#app.erp-dark .gw-list-btn.alt,#app.erp-dark .gw-list-menu>summary{background:#263e50;color:#e3edf6}#app.erp-dark .gw-list-menu-panel .gw-list-btn.danger{color:#fca5a5}
 @media(max-width:1050px){.gw-list-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.gw-list-search{grid-template-columns:minmax(0,1fr) minmax(130px,.7fr) auto}.gw-list-card{gap:9px}}
 @media(max-width:650px){.gw-list-top h1{font-size:20px}.gw-list-search{grid-template-columns:1fr auto}.gw-list-search label:first-child{grid-column:1/-1}.gw-list-card-head{gap:7px;flex-wrap:wrap}.gw-list-title h3{font-size:14px}.gw-list-card-head .gw-list-status{margin-left:auto}.gw-list-actions .gw-list-btn{font-size:11px!important;padding:7px!important}.gw-list-menu-panel{width:min(280px,80vw)}.gw-list-next .gw-list-btn{width:100%}.gw-list-card,.gw-list-toolbar{padding:10px}}
+
+/* Shared colorful action menu and order quick-action dialogs */
+.gw-case-window .gw-order-title-actions{flex:1 1 100%;justify-content:flex-start;align-items:center;gap:8px;min-width:0}
+.gw-case-window .gw-quick-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:0;--list-line:var(--order-line,#d8e2eb)}
+.gw-case-window .gw-quick-bar>.gw-list-btn{padding:9px 10px!important;white-space:normal;font-size:12px!important}
+.gw-case-window .gw-quick-bar>.gw-list-btn:not(.alt){background:#087d68;color:#fff}
+.gw-case-window .gw-quick-bar .gw-case-icon,.gw-list-page .gw-list-menu-panel .gw-case-icon{color:var(--gw-case-color,#2563eb);width:20px;height:20px}
+.gw-case-window .gw-quick-bar>.gw-list-btn:not(.alt) .gw-case-icon{color:white}
+.gw-case-window .gw-list-menu-panel{--list-line:#d8e2eb;right:0;z-index:90}
+.gw-list-menu-panel .gw-list-btn .gw-case-icon{color:var(--gw-case-color,#2563eb)!important}
+.gw-list-menu-panel .gw-list-btn:disabled{opacity:.52}
+.gw-case-window .gw-list-menu>summary{width:37px;height:37px}
+.gw-quick-dialog{width:min(550px,calc(100vw - 28px));max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #d6e0ea;border-radius:13px;padding:18px;background:#fff;color:#14243b;box-shadow:0 20px 70px #112c5350;position:fixed;inset:0;margin:auto;z-index:100}
+.gw-quick-dialog::backdrop{background:rgba(15,35,55,.38)}
+.gw-quick-dialog-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}.gw-quick-dialog-head h3{flex:1;font-size:19px;font-weight:800}.gw-quick-dialog-head button{font-size:20px!important;padding:5px 10px!important}
+.gw-quick-dialog form{display:grid;gap:9px;margin-top:12px}.gw-quick-dialog form label{display:block;font-weight:650;font-size:12px}.gw-quick-dialog input:not([type=checkbox]),.gw-quick-dialog select,.gw-quick-dialog textarea{display:block;width:100%;margin-top:5px;box-sizing:border-box}.gw-quick-dialog textarea{min-height:110px}
+.gw-quick-dialog form .gw-doc-checks{max-height:38vh;overflow:auto;display:grid;gap:6px}.gw-quick-dialog form h4{margin:4px 0}
+.gw-quick-dialog-actions{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #d8e2eb;padding-top:12px;margin-top:5px}
+.gw-quick-preview{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #d8e2eb;border-radius:8px;background:#f4f8fc}
+#app.erp-dark .gw-quick-dialog{background:#223644;color:#e3edf6}#app.erp-dark .gw-quick-preview{background:#294457;color:#e3edf6}
+@media(max-width:850px){.gw-case-window .gw-quick-bar{flex-basis:100%}.gw-case-window .gw-quick-bar>.gw-list-btn{padding:7px!important;font-size:11px!important}.gw-case-window .gw-quick-bar .gw-list-menu{margin-left:auto}}
 </style></head><body><div class="notice" id="banner"></div><header><nav id="nav"></nav></header><main><p id="notice" role="status" aria-live="polite"></p><section id="app"></section></main><footer id="footer"></footer><script src="marketplace-staging-config.js"></script><script src="marketplace-staging.js"></script></body></html>
