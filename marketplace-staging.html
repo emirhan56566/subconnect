@@ -245,4 +245,24 @@ body.gw-erp-shell>#banner{font-size:11px;padding:4px 12px;line-height:1.4}
 @media(max-width:1150px){.gw-order-layout{grid-template-columns:minmax(0,1fr)}.gw-order-side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}.gw-process-quick{grid-template-columns:90px minmax(0,1fr)}.gw-process-ring{width:90px;height:90px}.gw-process-ring>div{width:70px;height:70px}.gw-next-step button{width:auto}}
 @media(max-width:800px){.gw-order-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.gw-order-top,.gw-process-panel-grid,.gw-phase-bottom{grid-template-columns:1fr}.gw-order-side{grid-template-columns:1fr}.gw-order-title-actions{width:100%}.gw-order-title-main>div{min-width:0}.gw-case-tabs button{font-size:10px!important}.gw-process-quick{grid-template-columns:70px minmax(0,1fr)}.gw-process-ring{width:70px;height:70px}.gw-process-ring>div{width:55px;height:55px}.gw-process-ring strong{font-size:17px}.gw-case-window button.gw-phase-dot{width:19px;height:19px}.gw-process-panel-grid{padding:7px}.gw-phase-detail-head{flex-wrap:wrap}.gw-phase-status{margin-left:auto}.gw-order-dl{gap:7px}.gw-next-step button{width:100%}}
 .gw-process-direct{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 2px 30px}.gw-process-direct button{margin:0;padding:7px 10px;font-size:11px!important}.gw-process-direct button[type=submit]{background:#15803d;color:white}.gw-process-direct details{flex-basis:100%;font-size:11px}.gw-process-direct summary{cursor:pointer;color:#1746ac}.gw-process-direct textarea{min-height:60px}
+
+/* Scope specification workspace within the approved order layout. */
+#gw-lv-panel{display:grid;gap:12px;min-width:0}
+.gw-lv-status,.gw-lv-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.gw-lv-status>span:last-child,.gw-lv-heading small{font-size:11px;color:#53657b}
+.gw-lv-heading{margin-top:16px;justify-content:space-between}.gw-lv-heading h4{margin:0;font-size:14px}.gw-lv-heading button{margin-left:auto;background:#087d68}
+.gw-lv-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+#gw-lv-source{padding:10px;border:1px solid #d8e6f3;background:#f3f8fc;border-radius:8px;margin:12px 0}
+#gw-lv-source summary,#gw-lv-panel details summary{cursor:pointer;font-weight:650}
+#gw-lv-source small{display:block;color:#52637d;margin-top:8px}
+.gw-lv-table{min-width:700px;width:100%;table-layout:fixed}.gw-lv-table th:nth-child(1){width:45px}.gw-lv-table th:nth-child(2){width:17%}.gw-lv-table th:nth-child(3){width:39%}.gw-lv-table th:nth-child(4){width:86px}.gw-lv-table th:nth-child(5){width:85px}.gw-lv-table th:nth-child(6){width:95px}
+.gw-lv-table td{vertical-align:top;padding:6px!important}.gw-lv-table input,.gw-lv-table textarea{width:100%;box-sizing:border-box;font-size:12px!important;margin:0 0 4px;min-width:0}.gw-lv-table textarea{min-height:44px}
+.gw-lv-pos{font-size:12px;font-weight:750;color:#52637d;padding-top:12px!important}
+.gw-lv-row-actions{display:flex;gap:3px}.gw-case-window .gw-lv-row-actions button{padding:5px 7px!important;font-size:14px!important}.gw-lv-row-actions button.gw-lv-remove{color:#b91c1c}
+#gw-lv-conditions,#gw-lv-internal{margin:12px 0;border:1px solid var(--order-line);padding:10px;border-radius:8px}
+.gw-lv-checks{display:grid;gap:7px}.gw-lv-checks article{padding:10px;border:1px solid var(--order-line);border-radius:8px;background:#f8fafc}.gw-lv-checks article>.row{justify-content:flex-start;align-items:center}.gw-lv-checks article>.row>.gw-phase-status{margin-left:auto}.gw-lv-checks article p{font-size:12px;color:#405268}
+.gw-lv-doc-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gw-lv-doc-actions form{margin:0}.gw-lv-doc-actions button{width:100%;display:flex;align-items:center;gap:8px;text-align:left;white-space:normal;min-height:42px}
+.gw-lv-compare{min-width:650px}.gw-lv-compare input,.gw-lv-compare select{min-width:85px;width:100%;font-size:12px!important}
+#app.erp-dark #gw-lv-source,#app.erp-dark .gw-lv-checks article{background:#243c4d;color:#e3edf6}#app.erp-dark #gw-lv-source small,#app.erp-dark .gw-lv-checks article p{color:#c4d6e5}
+@media(max-width:800px){.gw-lv-fields,.gw-lv-doc-actions{grid-template-columns:1fr}.gw-lv-heading h4{font-size:13px}}
 </style></head><body><div class="notice" id="banner"></div><header><nav id="nav"></nav></header><main><p id="notice" role="status" aria-live="polite"></p><section id="app"></section></main><footer id="footer"></footer><script src="marketplace-staging-config.js"></script><script src="marketplace-staging.js"></script></body></html>
