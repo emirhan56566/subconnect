@@ -37,3 +37,18 @@ const guards=[
 ];guards.forEach(v=>assert.equal(v,true));
 console.log(cases.length+' TED fixture tests passed; '+Object.keys(dict).length+' translation keys have four nonempty entries; '+guards.length+' static checks passed; JS syntax valid.');
 console.log('No real network, PostgreSQL, Auth, Edge runtime, browser or security integration test.');
+
+const crmStart=ui.indexOf('const gwCandidateStates='),crmEnd=ui.indexOf('function gwCandidateResponseReview');
+assert.ok(crmStart>=0&&crmEnd>crmStart);
+const crm=new Function(ui.slice(crmStart,crmEnd)+'\nreturn {gwCandidateStatus,gwCandidateNeeds};')();
+const waiting={pipeline:'waiting',offers:[],actual_contacts:1,unread:0,tasks:[],contacts:[{response_due:'2026-12-15'}],capacity:'unknown'};
+assert.ok(crm.gwCandidateNeeds(waiting,'2026-12-15').late);
+assert.ok(!crm.gwCandidateNeeds({...waiting,pipeline:'declined'},'2026-12-15').late);
+assert.equal(crm.gwCandidateStatus({...waiting,offers:[{}]}),'offer');
+assert.equal(crm.gwCandidateStatus({...waiting,pipeline:'selected',offers:[{}]}),'selected');
+assert.ok(crm.gwCandidateNeeds({...waiting,pipeline:'questions'},'2026-12-15').questions);
+assert.ok(crm.gwCandidateNeeds({...waiting,unread:1},'2026-12-15').unread);
+assert.ok(crm.gwCandidateNeeds({...waiting,offers:[{valid_until:'2026-12-14'}]},'2026-12-15').expiry);
+assert.ok(ui.includes("gwCandidateFocus('status',status)"));
+assert.ok(ui.includes("response:['partners','gw-partners-work']"));
+console.log('9 candidate CRM status, advice and navigation checks passed.');
