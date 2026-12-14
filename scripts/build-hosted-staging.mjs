@@ -13,7 +13,7 @@ if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
 mkdirSync(out, { recursive: true });
 const html = readFileSync(join(root, 'marketplace-staging.html'), 'utf8');
 if (!html.includes('noindex,nofollow')) throw new Error('Missing staging robots directive');
-const csp = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src " + project + "; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'";
+const csp = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src " + project + "; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-src blob:; object-src 'none'";
 const script = readFileSync(join(root,'marketplace-staging.js'));
 const revision = createHash('sha256').update(script).digest('hex').slice(0,16);
 if (!html.includes('src="marketplace-staging.js"')) throw new Error('Missing staging script tag');
