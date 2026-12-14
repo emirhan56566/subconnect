@@ -40,7 +40,7 @@ console.log('No real network, PostgreSQL, Auth, Edge runtime, browser or securit
 
 const crmStart=ui.indexOf('const gwCandidateStates='),crmEnd=ui.indexOf('function gwCandidateResponseReview');
 assert.ok(crmStart>=0&&crmEnd>crmStart);
-const crm=new Function(ui.slice(crmStart,crmEnd)+'\nreturn {gwCandidateStatus,gwCandidateNeeds};')();
+const crm=new Function(ui.slice(crmStart,crmEnd)+'\nreturn {gwCandidateStatus,gwCandidateNeeds,gwCandidateHasResponse,gwCandidateFollowup};')();
 const waiting={pipeline:'waiting',offers:[],actual_contacts:1,unread:0,tasks:[],contacts:[{response_due:'2026-12-15'}],capacity:'unknown'};
 assert.ok(crm.gwCandidateNeeds(waiting,'2026-12-15').late);
 assert.ok(!crm.gwCandidateNeeds({...waiting,pipeline:'declined'},'2026-12-15').late);
@@ -52,3 +52,12 @@ assert.ok(crm.gwCandidateNeeds({...waiting,offers:[{valid_until:'2026-12-14'}]},
 assert.ok(ui.includes("gwCandidateFocus('status',status)"));
 assert.ok(ui.includes("response:['partners','gw-partners-work']"));
 console.log('9 candidate CRM status, advice and navigation checks passed.');
+
+const newer={...waiting,id:'candidate-test',events:[],contacts:[{id:'2',contact_on:'2026-12-15',response_due:'2026-12-22'},{id:'1',contact_on:'2026-12-10',response_due:'2026-12-14'}]};
+assert.ok(!crm.gwCandidateNeeds(newer,'2026-12-15').late);
+assert.ok(!crm.gwCandidateHasResponse({...newer,pipeline:'reply'},null));
+assert.ok(crm.gwCandidateHasResponse({...newer,events:[{kind:'incoming'}]},null));
+assert.ok(crm.gwCandidateNeeds({...newer,followup:{due:'2026-12-15',task_id:'t'}},'2026-12-15').late);
+assert.equal(crm.gwCandidateFollowup({...newer,followup:{due:'2026-12-15',task_id:'t'},tasks:[{id:'t',done_at:'2026-12-15'}]}),'');
+assert.ok(crm.gwCandidateNeeds({...newer,offers:[{valid_until:'2026-12-20'}]},'2026-12-15').expiring);
+console.log('6 candidate dossier reminder and evidence regression checks passed.');
