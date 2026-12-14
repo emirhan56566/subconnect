@@ -47,6 +47,11 @@ with sync_playwright() as p:
         seen.append((req.url,data))
         if "/auth/v1/signup" in req.url: result={"user":{"id":"fixture"}}
         elif "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
+        elif req.url=="https://fixture.supabase.co/rest/v1/rpc/gw_owner_actions_lock":
+            assert req.method=="POST"
+            assert data=={}
+            assert req.headers.get("authorization")=="Bearer fixture.token"
+            result=None
         elif "/auth/v1/logout" in req.url: result={}
         elif data.get("action")=="me": result={"owner":True,"company":None,"terms_version":"STAGING-v1"}
         elif data.get("action") in ("owner_companies","owner_jobs","public_market","market","notifications"): result=[]
@@ -73,8 +78,14 @@ with sync_playwright() as p:
     assert any(data.get("action")=="legacy_sync" for _,data in seen)
     page.locator("#gw-menu").click()
     page.locator(".nav-group summary").filter(has_text="Mein Konto").click()
+    before_logout=len(seen)
     page.get_by_role("button",name="Abmelden",exact=True).click()
     expect(page.get_by_role("button",name="Anmelden",exact=True)).to_be_visible()
+    logout_requests=[(url.removeprefix("https://fixture.supabase.co"),data)
+                     for url,data in seen[before_logout:] if url in (
+                         "https://fixture.supabase.co/rest/v1/rpc/gw_owner_actions_lock",
+                         "https://fixture.supabase.co/auth/v1/logout")]
+    assert logout_requests==[("/rest/v1/rpc/gw_owner_actions_lock",{}),("/auth/v1/logout",{})]
     # Owner cockpit contract fixture. This is not a real account or data write.
     jobid="00000000-0000-4000-8000-000000000001"
     fixture_work={"stage":"new","priority":"urgent","next_action":"","followup_on":None}
