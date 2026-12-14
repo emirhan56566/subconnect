@@ -1,12 +1,12 @@
-CREATE TABLE gewerkora_erp.budget_versions(
+CREATE TABLE gewerkora_erp.customer_budget_versions(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  job_id uuid NOT NULL REFERENCES gewerkora_v2.jobs(id),
  payload jsonb NOT NULL,
  actor_id uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX budget_versions_job_idx ON gewerkora_erp.budget_versions(job_id,id DESC);
-ALTER TABLE gewerkora_erp.budget_versions ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON gewerkora_erp.budget_versions FROM PUBLIC,anon,authenticated,service_role;
+CREATE INDEX customer_budget_versions_job_idx ON gewerkora_erp.customer_budget_versions(job_id,id DESC);
+ALTER TABLE gewerkora_erp.customer_budget_versions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON gewerkora_erp.customer_budget_versions FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION gewerkora_erp.budget_checks(p jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $fn$
  SELECT jsonb_build_object(
  'budget',coalesce(CASE p->>'mode' WHEN 'fixed' THEN p->>'min_cents'<>'' AND p->>'basis' IN ('gross','net','unknown') WHEN 'range' THEN p->>'min_cents'<>'' AND p->>'max_cents'<>'' AND p->>'basis' IN ('gross','net','unknown') WHEN 'open' THEN length(btrim(p->>'reason'))>=3 WHEN 'offer' THEN length(btrim(p->>'reason'))>=3 ELSE false END,false),
@@ -16,20 +16,20 @@ CREATE FUNCTION gewerkora_erp.budget_checks(p jsonb) RETURNS jsonb LANGUAGE sql 
  'customer',coalesce(p->>'confirmed'='true' AND p->>'confirmed_on'<>'' AND length(btrim(p->>'reason'))>=3 AND (p->>'basis'<>'unknown' OR length(btrim(p->>'reason'))>=3),false))
 $fn$;
 CREATE FUNCTION gewerkora_erp.budget_snapshot(p_job uuid) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $fn$
- SELECT jsonb_build_object('revision',coalesce(v.id::text,'0'),'payload',v.payload,'created_at',v.created_at,'checks',gewerkora_erp.budget_checks(v.payload),'ready',coalesce((SELECT bool_and(value='true'::jsonb) FROM jsonb_each(gewerkora_erp.budget_checks(v.payload))),false)) FROM (SELECT 1) z LEFT JOIN LATERAL(SELECT * FROM gewerkora_erp.budget_versions WHERE job_id=p_job ORDER BY id DESC LIMIT 1)v ON true
+ SELECT jsonb_build_object('revision',coalesce(v.id::text,'0'),'payload',v.payload,'created_at',v.created_at,'checks',gewerkora_erp.budget_checks(v.payload),'ready',coalesce((SELECT bool_and(value='true'::jsonb) FROM jsonb_each(gewerkora_erp.budget_checks(v.payload))),false)) FROM (SELECT 1) z LEFT JOIN LATERAL(SELECT * FROM gewerkora_erp.customer_budget_versions WHERE job_id=p_job ORDER BY id DESC LIMIT 1)v ON true
 $fn$;
 CREATE FUNCTION gewerkora_erp.budget_record(p_job uuid,p_expected bigint,p_data jsonb,p_finish boolean,p_actor uuid) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $fn$
-DECLARE old gewerkora_erp.budget_versions%rowtype; p jsonb; k text; v text; mn bigint; mx bigint; st jsonb; step jsonb; rev bigint; d date;
+DECLARE old gewerkora_erp.customer_budget_versions%rowtype; p jsonb; k text; v text; mn bigint; mx bigint; st jsonb; step jsonb; rev bigint; d date;
 BEGIN
  IF p_actor IS NULL OR p_expected IS NULL OR jsonb_typeof(p_data) IS DISTINCT FROM 'object' OR length(p_data::text)>7000 THEN RAISE EXCEPTION 'Invalid budget data';END IF;
  PERFORM 1 FROM gewerkora_v2.jobs WHERE id=p_job AND kind IN ('request','sos','direct') FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Case required';END IF;
  IF EXISTS(SELECT 1 FROM gewerkora_erp.case_list_disposition WHERE job_id=p_job AND state<>'active') THEN RAISE EXCEPTION 'Case is archived';END IF;
- SELECT * INTO old FROM gewerkora_erp.budget_versions WHERE job_id=p_job ORDER BY id DESC LIMIT 1;
+ SELECT * INTO old FROM gewerkora_erp.customer_budget_versions WHERE job_id=p_job ORDER BY id DESC LIMIT 1;
  IF coalesce(old.id,0)<>p_expected THEN RAISE EXCEPTION 'Budget version changed' USING ERRCODE='40001';END IF;
  p:='{}'::jsonb;
  FOREACH k IN ARRAY ARRAY['mode','min_cents','max_cents','basis','financial_notes','start','end','offer_due','latest_start','timing','reason','confirmed_on'] LOOP
- v:=btrim(coalesce(p_data->>k,''));IF length(v)>CASE WHEN k IN ('reason','financial_notes') THEN 1500 ELSE 40 END THEN RAISE EXCEPTION 'Invalid budget data';END IF;p:=p||jsonb_build_object(k,v);
+ v:=btrim(coalesce(p_data->>k,''));IF length(v)>(CASE WHEN k IN ('reason','financial_notes') THEN 1500 ELSE 40 END) THEN RAISE EXCEPTION 'Invalid budget data';END IF;p:=p||jsonb_build_object(k,v);
  END LOOP;
  p:=p||jsonb_build_object('confirmed',coalesce(p_data->>'confirmed'='true',false));
  IF p->>'mode' NOT IN ('','fixed','range','open','offer') OR p->>'basis' NOT IN ('','gross','net','unknown') OR p->>'timing' NOT IN ('','fixed','flexible','urgent','open','agreement') THEN RAISE EXCEPTION 'Invalid budget data';END IF;
@@ -40,8 +40,8 @@ BEGIN
  FOREACH k IN ARRAY ARRAY['start','end','offer_due','latest_start','confirmed_on'] LOOP v:=p->>k;IF v<>'' THEN IF v !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN RAISE EXCEPTION 'Invalid budget date';END IF;d:=v::date;IF d NOT BETWEEN '2000-01-01'::date AND '2100-12-31'::date THEN RAISE EXCEPTION 'Invalid budget date';END IF;END IF;END LOOP;
  IF nullif(p->>'start','')::date>nullif(p->>'end','')::date OR nullif(p->>'start','')::date>nullif(p->>'latest_start','')::date OR nullif(p->>'latest_start','')::date>nullif(p->>'end','')::date OR nullif(p->>'confirmed_on','')::date>(now() AT TIME ZONE 'Europe/Berlin')::date THEN RAISE EXCEPTION 'Invalid budget date order';END IF;
  IF p_finish AND NOT coalesce((SELECT bool_and(value='true'::jsonb) FROM jsonb_each(gewerkora_erp.budget_checks(p))),false) THEN RAISE EXCEPTION 'Budget clarification incomplete';END IF;
- IF old.payload IS DISTINCT FROM p THEN INSERT INTO gewerkora_erp.budget_versions(job_id,payload,actor_id) VALUES(p_job,p,p_actor) RETURNING id INTO rev;INSERT INTO gewerkora_v2.audit_log(actor,action,entity_id) VALUES(p_actor,'erp.budget.version',p_job);ELSE rev:=old.id;END IF;
- IF p_finish THEN st:=gewerkora_erp.process_state(p_job);SELECT x INTO STRICT step FROM jsonb_array_elements(st->'steps')x WHERE x->>'key'='budget_review';IF NOT (step->>'done')::boolean THEN PERFORM gewerkora_erp.process_write_record(p_job,'budget_review','confirm',step->>'hash','Kundenabstimmung zu Budget und Terminen dokumentiert: '||p->>'confirmed_on',NULL,p_actor);END IF;END IF;
+ IF old.payload IS DISTINCT FROM p THEN INSERT INTO gewerkora_erp.customer_budget_versions(job_id,payload,actor_id) VALUES(p_job,p,p_actor) RETURNING id INTO rev;INSERT INTO gewerkora_v2.audit_log(actor,action,entity_id) VALUES(p_actor,'erp.budget.version',p_job);ELSE rev:=old.id;END IF;
+ IF p_finish THEN st:=gewerkora_erp.process_state(p_job);SELECT x INTO STRICT step FROM jsonb_array_elements(st->'steps')x WHERE x->>'key'='budget_review';IF NOT (step->>'done')::boolean THEN PERFORM gewerkora_erp.process_write_record(p_job,'budget_review','confirm',step->>'hash','Kundenabstimmung zu Budget und Terminen dokumentiert: '||(p->>'confirmed_on'),NULL,p_actor);END IF;END IF;
  RETURN jsonb_build_object('recorded',true,'external_action',false,'revision',rev::text,'confirmed',p_finish);
 END $fn$;
 CREATE FUNCTION gewerkora_erp.budget_save(p_job uuid,p_expected bigint,p_data jsonb,p_finish boolean) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
@@ -51,7 +51,7 @@ CREATE FUNCTION public.gw_erp_budget_save(p_job uuid,p_expected bigint,p_data js
 REVOKE ALL ON FUNCTION gewerkora_erp.budget_checks(jsonb),gewerkora_erp.budget_snapshot(uuid),gewerkora_erp.budget_record(uuid,bigint,jsonb,boolean,uuid),gewerkora_erp.budget_save(uuid,bigint,jsonb,boolean),public.gw_erp_budget_save(uuid,bigint,jsonb,boolean) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gewerkora_erp.budget_save(uuid,bigint,jsonb,boolean),public.gw_erp_budget_save(uuid,bigint,jsonb,boolean) TO authenticated;
 CREATE FUNCTION gewerkora_erp.budget_timing_text(p_job uuid) RETURNS text LANGUAGE sql STABLE SET search_path=pg_catalog AS $fn$
- SELECT coalesce((SELECT 'Kundenwunsch (Budget/Termin-Version '||id||'): Beginn '||coalesce(nullif(payload->>'start',''),'offen')||'; Fertigstellung '||coalesce(nullif(payload->>'end',''),'offen')||'; Angebotsfrist '||coalesce(nullif(payload->>'offer_due',''),'offen')||'; spätester Beginn '||coalesce(nullif(payload->>'latest_start',''),'offen')||'; Terminverbindlichkeit: '||CASE payload->>'timing' WHEN 'fixed' THEN 'verbindlich gewünscht' WHEN 'flexible' THEN 'flexibel' WHEN 'urgent' THEN 'schnellstmöglich' WHEN 'agreement' THEN 'nach Absprache' ELSE 'offen' END FROM gewerkora_erp.budget_versions WHERE job_id=p_job ORDER BY id DESC LIMIT 1),'')
+ SELECT coalesce((SELECT 'Kundenwunsch (Budget/Termin-Version '||id||'): Beginn '||coalesce(nullif(payload->>'start',''),'offen')||'; Fertigstellung '||coalesce(nullif(payload->>'end',''),'offen')||'; Angebotsfrist '||coalesce(nullif(payload->>'offer_due',''),'offen')||'; spätester Beginn '||coalesce(nullif(payload->>'latest_start',''),'offen')||'; Terminverbindlichkeit: '||CASE payload->>'timing' WHEN 'fixed' THEN 'verbindlich gewünscht' WHEN 'flexible' THEN 'flexibel' WHEN 'urgent' THEN 'schnellstmöglich' WHEN 'agreement' THEN 'nach Absprache' ELSE 'offen' END FROM gewerkora_erp.customer_budget_versions WHERE job_id=p_job ORDER BY id DESC LIMIT 1),'')
 $fn$;
 REVOKE ALL ON FUNCTION gewerkora_erp.budget_timing_text(uuid) FROM PUBLIC,anon,authenticated,service_role;
 CREATE OR REPLACE FUNCTION gewerkora_erp.process_state(p_job uuid)
