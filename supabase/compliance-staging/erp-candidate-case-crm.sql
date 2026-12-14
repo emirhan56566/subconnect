@@ -48,7 +48,7 @@ BEGIN
   IF day IS NULL OR day>(now() AT TIME ZONE 'Europe/Berlin')::date OR day<'2000-01-01'::date OR due<day OR length(body) NOT BETWEEN 3 AND 4000 OR length(subject)>200 OR p_data->>'confirmed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Actual communication evidence required';END IF;
   IF p_kind IN ('outgoing','phone') THEN
    INSERT INTO gewerkora_erp.process_contact_records(job_id,candidate_id,channel,contact_on,content,response_due,actor_id) VALUES(p_job,p_candidate,channel,day,left(subject||chr(10)||body,1500),due,p_actor) RETURNING id INTO contact_id;
-   UPDATE gewerkora_v2.case_candidates SET status='contacted' WHERE id=p_candidate AND status='found';
+   UPDATE gewerkora_v2.case_candidates SET status='contacted' WHERE id=p_candidate AND gewerkora_v2.case_candidates.status='found';
   END IF;
   response_type:=p_data->>'response_type';
   IF p_kind='incoming' OR (p_kind='phone' AND coalesce(response_type,'')<>'') THEN
