@@ -1297,12 +1297,48 @@ function gwPriorityLookupForm(mode){
  const bank=mode==='bank';
  return '<form data-gw-priority-lookup="'+mode+'"><label>'+(bank?'Test-Rechnungsnummer / Verwendungszweck':mode==='document'?'Dateiname oder Titel mit Vorgangsnummer':'Betreff mit Anfrage- oder Auftragsnummer')+'<input name="reference" maxlength="500" required autocomplete="off"></label>'+(bank?'<label>Fiktiver Zahlungseingang EUR<input type="number" name="amount" min="0.01" max="1000000000" step="0.01" required></label>':'')+'<button type="submit">Zuordnung prüfen</button><div data-gw-priority-result role="status"></div></form>';
 }
+
+const gwBankBatchStates={exact:'Exakter Vorschlag',partial:'Teilzahlung · prüfen',excess:'Überzahlung · prüfen',already_paid:'Bereits ausgeglichen',duplicate_input:'Doppelte Eingabe',multiple_payments:'Mehrere Zahlungen zur selben Rechnung',ambiguous:'Mehrere Rechnungen',unmatched:'Keine passende Rechnung'};
+function gwBankBatchParse(raw){
+ if(typeof raw!=='string'||raw.length>100000)throw Error('Datei zu groß.');
+ const lines=raw.replace(/^\uFEFF/,'').split(/\r\n|\n|\r/).filter(l=>l.trim());
+ if(lines.length<2||lines.length>101||!/^Verwendungszweck;Betrag$/i.test(lines.shift().trim()))throw Error('Erwartet: Kopfzeile Verwendungszweck;Betrag und 1 bis 100 Zeilen.');
+ return lines.map((line,i)=>{
+  const m=line.match(/^("(?:[^"]|"")*"|[^";]*);("(?:[^"]|"")*"|[^";]*)$/);
+  if(!m)throw Error('Ungültige Spalten in Zeile '+(i+2)+'.');
+  const unquote=v=>v.startsWith('"')?v.slice(1,-1).replace(/""/g,'"').trim():v.trim(),reference=unquote(m[1]),amount=unquote(m[2]);
+  if(reference.length<3||reference.length>500||!/^\d{1,10}(?:[,.]\d{1,2})?$/.test(amount))throw Error('Ungültige Referenz oder Betrag in Zeile '+(i+2)+'.');
+  const [whole,fraction='']=amount.replace(',','.').split('.'),cents=Number(whole)*100+Number(fraction.padEnd(2,'0'));
+  if(!Number.isSafeInteger(cents)||cents<1||cents>100000000000)throw Error('Ungültiger positiver Betrag in Zeile '+(i+2)+'.');
+  return {reference,cents};
+ });
+}
+function gwBankBatchPanel(){
+ return card('Zahlungseingänge gesammelt abgleichen · Test','<p>Fiktive EUR-Gutschriften als semikolongetrennte CSV oder Text. Keine echten Kontoauszüge, keine IBAN und keine Bankanmeldung. Die Liste wird nur geprüft, nicht gespeichert oder gebucht.</p><form data-gw-bank-batch><label>CSV-Datei (optional)<input type="file" name="csv" accept=".csv,text/csv,text/plain"></label><label>Oder CSV-Text<textarea name="rows" rows="5" maxlength="100000" placeholder="Verwendungszweck;Betrag&#10;TEST-RECHNUNGSNUMMER;125,00"></textarea></label><p class="muted">Kopfzeile: Verwendungszweck;Betrag. Keine Tausendertrennzeichen. Maximal 100 Zeilen.</p><label><input type="checkbox" name="confirmed" required> Ausschließlich fiktive Testzahlungen.</label><button type="submit">Sammelabgleich prüfen</button><div data-gw-bank-batch-result role="status"></div></form>');
+}
+document.addEventListener('submit',async e=>{
+ const f=e.target.closest('form[data-gw-bank-batch]');if(!f)return;e.preventDefault();
+ const b=f.querySelector('button'),out=f.querySelector('[data-gw-bank-batch-result]'),d=new FormData(f);
+ if(!profile?.owner||!ownerSessionReady||b.disabled||d.get('confirmed')!=='on')return;
+ b.disabled=true;out.textContent='Prüfe Testzahlungen …';
+ try{
+ const file=d.get('csv'),raw=file instanceof File&&file.size?(file.size<=100000?await file.text():null):String(d.get('rows')||'');
+ if(raw===null)throw Error('Datei zu groß.');
+ const rows=gwBankBatchParse(raw);
+ if(!f.isConnected||!ownerSessionReady)return;
+ const r=await ownerActionRpc('gw_erp_bank_batch_preview',{p_rows:rows});
+ if(r?.test_only!==true||r.read_only!==true||r.external_action!==false||!Array.isArray(r.rows)||r.rows.length!==rows.length)throw Error('Abgleich nicht verfügbar.');
+ if(!f.isConnected)return;
+ out.innerHTML='<p><strong>'+esc(r.counts?.exact||0)+' von '+rows.length+' exakte, einzeln eindeutige Vorschläge</strong> · Keine Buchung durchgeführt.</p>'+r.rows.map(x=>'<article class="ops-candidate"><strong>'+esc(x.row_no)+'. '+esc(gwBankBatchStates[x.state]||'Manuell prüfen')+'</strong><p>'+esc(x.reference)+' · '+esc(cockpitMoney(x.cents))+'</p>'+x.matches.map(m=>'<p>'+esc(m.ref)+' · Offen: '+esc(cockpitMoney(m.open_cents))+' '+opButton('Rechnungsakte öffnen','gw_priority_doc_open',m.job_id+'|invoice',true)+'</p>').join('')+'</article>').join('');
+ }catch(err){if(f.isConnected)out.textContent='Prüfung fehlgeschlagen: '+(err instanceof Error&&err.message.length<180?err.message:'Ungültige Eingabe.');}finally{b.disabled=false;}
+});
+
 async function gwPriorityPanel(kind){
  if(!profile?.owner||!ownerSessionReady)return '';
  try{
   const d=await gwPriorityRead('summary'),kinds=kind==='communication'?['reminder','certificate','duplicate','file','receivable']:kind==='partners'?['certificate','duplicate']:kind==='finance'?['receivable']:['file'];
   const blocks=kinds.map(k=>'<details'+(kind!=='communication'||k==='reminder'?' open':'')+'><summary><strong>'+esc(gwPriorityLabels[k])+' ('+esc(d.counts?.[k]||0)+')</strong></summary>'+d.rows.filter(x=>x.kind===k).map(x=>'<article class="ops-candidate"><strong>'+esc(x.label)+'</strong><p>'+esc(x.ref||'')+(x.due?' · Frist: '+esc(x.due):'')+(k==='receivable'?' · Offen: '+esc(cockpitMoney(x.cents)):'')+'</p>'+(x.job_id?opButton('Akte öffnen',k==='reminder'?'gw_comm_open':k==='file'||k==='receivable'?'gw_priority_doc_open':'ops_case',x.job_id+(k==='reminder'?'|'+(x.candidate_id||''):k==='file'?'|file':k==='receivable'?'|invoice':''),true):opButton('Unternehmensakte öffnen','gw_priority_master_open',x.master_id,true))+'</article>').join('')+((d.counts?.[k]||0)>40?'<p>Erste 40 Einträge; übrige Datensätze im Fachmodul prüfen.</p>':'')+'</details>').join('');
-  return card('Arbeitsvorrat · automatische Prüfvorschläge','<p>Stand '+esc(d.as_of)+'. Nur lesende Vorschläge; kein Versand, keine Freigabe und keine Buchung. Ohne explizite Rückmeldefrist wird nach fünf Kalendertagen eine Erinnerung vorgeschlagen. Testforderungen sind keine produktiven Rechnungen.</p>'+blocks+(kind==='communication'?'<h4>E-Mail einer Akte zuordnen</h4><p>Exakte Vorgangsnummer im Betreff prüfen; bei mehreren Treffern manuell entscheiden. Kein Postfachabruf.</p>'+gwPriorityLookupForm('mail'):'')+(kind==='finance'?'<h4>Zahlungsabgleich · Testvorschau</h4><p>Exakte Test-Rechnungsnummer und offener Betrag müssen übereinstimmen. Keine Bankverbindung oder automatische Buchung.</p>'+gwPriorityLookupForm('bank'):''));
+  return card('Arbeitsvorrat · automatische Prüfvorschläge','<p>Stand '+esc(d.as_of)+'. Nur lesende Vorschläge; kein Versand, keine Freigabe und keine Buchung. Ohne explizite Rückmeldefrist wird nach fünf Kalendertagen eine Erinnerung vorgeschlagen. Testforderungen sind keine produktiven Rechnungen.</p>'+blocks+(kind==='communication'?'<h4>E-Mail einer Akte zuordnen</h4><p>Exakte Vorgangsnummer im Betreff prüfen; bei mehreren Treffern manuell entscheiden. Kein Postfachabruf.</p>'+gwPriorityLookupForm('mail'):'')+(kind==='finance'?'<h4>Zahlungsabgleich · Testvorschau</h4><p>Exakte Test-Rechnungsnummer und offener Betrag müssen übereinstimmen. Keine Bankverbindung oder automatische Buchung.</p>'+gwPriorityLookupForm('bank'):''))+(kind==='finance'?gwBankBatchPanel():'');
  }catch{return card('Arbeitsvorrat','<p role="alert">Prüfvorschläge derzeit nicht verfügbar. Bestehende Fachmodule bleiben erreichbar.</p>');}
 }
 document.addEventListener('submit',async e=>{
