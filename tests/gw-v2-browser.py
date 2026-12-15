@@ -127,6 +127,7 @@ with sync_playwright() as p:
                 elif name=="gw_erp_candidate_case_read": result={"internal_only":True,"job_id":jobid,"rows":[]}
                 elif name=="gw_erp_partner_master_read": result={"internal_only":True,"job_id":jobid,"rows":[],"links":[],"detail":None}
                 elif name=="gw_erp_case_file_read": result={"internal_only":True,"job_id":jobid,"pilot_locked":False,"rows":[]}
+                elif name=="gw_erp_mail_artifact_read": result={"test_only":True,"external_action":False,"job_id":jobid,"locked":False,"rows":[]}
                 elif name=="gw_erp_task_dependency_read": result={"internal_only":True,"job_id":jobid,"pilot_locked":False,"rows":[]}
                 elif name=="gw_erp_project_control_read": result={"internal_only":True,"job_id":jobid,"pilot_locked":False,"rows":[],"total":0,"open":0,"overdue":0}
                 elif name=="gw_erp_portal_docs_owner": result={"internal_only":True,"test_only":True,"job_id":jobid,"eligible":False,"shares":[]}
@@ -194,6 +195,7 @@ with sync_playwright() as p:
     page.locator("form[data-form='ops:case_save'] button").click()
     expect(page.locator("form[data-form='ops:case_save'] select[name=stage]")).to_have_value("research")
     page.locator(".gw-case-tabs button[data-erp-case-tab=communication]").click()
+    expect(page.get_by_role("heading",name="E-Mail-Antworten und Anhänge der Auftragsakte",exact=True)).to_be_visible()
     page.locator("form[data-form='ops:note_add'] textarea").fill("Fiktive interne Notiz")
     page.locator("form[data-form='ops:note_add'] button").click()
     expect(page.locator("#gw-communication-notes").get_by_text("Fiktive interne Notiz",exact=False)).to_be_visible()
