@@ -65,3 +65,19 @@ console.log('6 candidate dossier reminder and evidence regression checks passed.
 const makePdf=new Function(ui.slice(ui.indexOf('function gwDraftPdf('),ui.indexOf('async function orderDocMakeExport('))+'\nreturn gwDraftPdf;')();
 const pdf=makePdf([{title:'Leistungsverzeichnis (Prüfung)',body:'Größe, 1.234,00 € – geprüft\n'+('Zeile mit Umlauten: äöüß '.repeat(200)),revision:'1',numbers:{order_number:'AU-TEST'}}]);
 assert.ok(pdf.startsWith('%PDF-1.4'));assert.ok(Number(pdf.match(/\/Count (\d+)/)[1])>1);assert.equal(pdf.slice(Number(pdf.match(/startxref\n(\d+)/)[1]),Number(pdf.match(/startxref\n(\d+)/)[1])+4),'xref');assert.throws(()=>makePdf([{title:'Тест',body:'abc'}]));console.log('4 internal PDF export checks passed.');
+
+const sliceFn=(start,end,name)=>new Function(ui.slice(ui.indexOf(start),ui.indexOf(end))+'\nreturn '+name+';')();
+const coverage=sliceFn('function gwOfferCoverage(','function gwOfferCoveragePanel(','gwOfferCoverage');
+const counted=coverage([{position:1,status:'included',price:'12.50'},{position:2,status:'partial',price:''},{position:3,status:'excluded',price:'0.00'}],4);
+assert.equal(counted.included,1);assert.equal(counted.partial,1);assert.equal(counted.excluded,1);assert.equal(counted.unknown,1);assert.equal(counted.priced,2);
+const capacity=sliceFn('function gwCapacityWeek(','function gwCapacityPanel(','gwCapacityWeek');
+const week=capacity([{active:true,id:'a',display_name:'Test',weekly_minutes:2400}],[{staff_id:'a',shift_on:'2026-12-14',start_min:540,end_min:1020},{staff_id:'a',shift_on:'2026-12-15',start_min:540,end_min:1020,cancelled:true}],[{staff_id:'a',state:'approved',kind:'leave',start_on:'2026-12-14',end_on:'2026-12-14'}],'2026-12-15');
+assert.equal(week.days[0],'2026-12-14');assert.equal(week.rows[0].total,480);assert.equal(week.rows[0].conflict,true);
+const taskQueue=sliceFn('function gwTaskQueueRows(','function gwTaskQueue(','gwTaskQueueRows');
+const queue=[{title:'Fiktiv A',due_on:'2026-12-14'},{title:'Fiktiv B',due_on:'2026-12-16'},{title:'Fiktiv C',done_at:'2026-12-14',due_on:'2026-12-14'},{title:'Fiktiv D'}];
+assert.equal(taskQueue(queue,'due','','2026-12-15').length,1);assert.equal(taskQueue(queue,'undated','','2026-12-15')[0].title,'Fiktiv D');assert.equal(taskQueue(queue,'open','fiktiv b','2026-12-15').length,1);
+const makeIcs=sliceFn('const gwCalendarLabels=','function gwCalendarExport(','gwCalendarIcs');
+const ics=makeIcs([{due_on:'2026-12-31',kind:'project_control',title:'Private project title',job_id:'private-id'},{due_on:'2027-01-01',kind:'task'},{due_on:'2026-12-32',kind:'task'}],'2026-12','20261215T000000Z');
+assert.ok(ics.includes('DTEND;VALUE=DATE:20270101'));assert.ok(ics.includes('SUMMARY:Gewerkora - Projekttermin'));assert.equal((ics.match(/BEGIN:VEVENT/g)||[]).length,1);assert.ok(!ics.includes('Private project title')&&!ics.includes('private-id'));
+assert.ok(ui.includes('gw_erp_project_control_write'));assert.ok(ui.includes('gw_erp_portal_docs_customer_write'));assert.ok(ui.includes('gw_erp_customer_history'));
+console.log('18 ERP R8 coverage, staffing, task, privacy export and module integration checks passed.');
