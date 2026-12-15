@@ -1,5 +1,5 @@
 DO $test$
-DECLARE j uuid; j2 uuid; a uuid; c uuid; m uuid; c2 uuid; r jsonb; f uuid; b bytea:=convert_to(E'%PDF-1.4\n% synthetic fixture only\n%%EOF','UTF8'); h text;
+DECLARE j uuid; j2 uuid; a uuid; c uuid; m uuid; c2 uuid; r jsonb; f uuid; b bytea:=convert_to(E'%PDF-1.4\n% synthetic fixture only\n%%EOF','UTF8'); h text; msg uuid; mk text:=gen_random_uuid()::text;
 BEGIN
  BEGIN
  SELECT x.job_id,x.created_by INTO STRICT j,a FROM gewerkora_v2.case_candidates x JOIN gewerkora_v2.jobs k ON k.id=x.job_id WHERE NOT gewerkora_erp.is_pilot_case(k.id) AND NOT EXISTS(SELECT 1 FROM gewerkora_erp.case_list_disposition d WHERE d.job_id=k.id AND d.state<>'active') LIMIT 1;
@@ -19,7 +19,13 @@ BEGIN
  BEGIN PERFORM gewerkora_erp.case_file_read_record(j2,f);RAISE EXCEPTION 'Cross case read unexpectedly accepted' USING ERRCODE='P0002';EXCEPTION WHEN OTHERS THEN IF SQLSTATE='P0002' OR SQLERRM<>'File unavailable' THEN RAISE;END IF;END;
  PERFORM gewerkora_erp.case_file_write_record(j,'reviewed',jsonb_build_object('confirmed',true,'file',f,'expected','0','note','Fiktive Prüfung'),a);
  r:=gewerkora_erp.case_file_read_record(j,null);IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'rows') x WHERE x->>'id'=f::text AND x->>'state'='reviewed') THEN RAISE EXCEPTION 'File review failed';END IF;
+ r:=gewerkora_erp.mail_intake_matches('fixture@example.invalid','','');IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'matches') x WHERE x->>'candidate_id'=c::text AND x->>'sender_match'='true') THEN RAISE EXCEPTION 'Mail matching failed';END IF;
+ r:=gewerkora_erp.mail_intake_write_record(null,'import',jsonb_build_object('confirmed',true,'message_key',mk,'sender','fixture@example.invalid','subject','Synthetic reply','body','Fiktive Rückmeldung','received_on',current_date),a);msg:=(r->>'id')::uuid;
+ BEGIN PERFORM gewerkora_erp.mail_intake_write_record(null,'import',jsonb_build_object('confirmed',true,'message_key',mk,'sender','fixture@example.invalid','subject','Synthetic reply','body','Fiktive Rückmeldung','received_on',current_date),a);RAISE EXCEPTION 'Mail duplicate accepted' USING ERRCODE='P0002';EXCEPTION WHEN OTHERS THEN IF SQLSTATE='P0002' OR SQLERRM<>'Message already imported' THEN RAISE;END IF;END;
+ BEGIN PERFORM gewerkora_erp.mail_intake_write_record(msg,'assign',jsonb_build_object('confirmed',true,'job',j2,'candidate',c,'response_type','Interesse'),a);RAISE EXCEPTION 'Cross case assignment accepted' USING ERRCODE='P0002';EXCEPTION WHEN OTHERS THEN IF SQLSTATE='P0002' OR SQLERRM<>'Candidate unavailable' THEN RAISE;END IF;END;
+ r:=gewerkora_erp.mail_intake_write_record(msg,'assign',jsonb_build_object('confirmed',true,'job',j,'candidate',c,'response_type','Interesse'),a);
+ IF r->>'recorded'<>'true' OR NOT EXISTS(SELECT 1 FROM gewerkora_erp.mail_intake_test WHERE id=msg AND assigned_job=j AND assigned_candidate=c AND assigned_event IS NOT NULL) THEN RAISE EXCEPTION 'Mail assignment failed';END IF;
  RAISE EXCEPTION 'All synthetic R7 checks passed; rollback fixture' USING ERRCODE='P0003';
  EXCEPTION WHEN SQLSTATE 'P0003' THEN NULL; END;
 END $test$;
-select (select count(*) from gewerkora_erp.partner_master) as persisted_masters,(select count(*) from gewerkora_erp.case_file_archive) as persisted_files,'synthetic rollback fixture passed' as outcome;
+select (select count(*) from gewerkora_erp.partner_master) as persisted_masters,(select count(*) from gewerkora_erp.case_file_archive) as persisted_files,(select count(*) from gewerkora_erp.mail_intake_test) as persisted_mail,'synthetic rollback fixture passed' as outcome;
