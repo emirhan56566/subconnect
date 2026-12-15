@@ -1312,6 +1312,44 @@ async function gwCommOpen(value){
 }
 
 let gwMailIntakeQuery='';
+
+async function gwMailArtifactPanel(job){
+ if(!profile?.owner||!ownerSessionReady)return '';
+ try{
+ const d=await ownerActionRpc('gw_erp_mail_artifact_read',{p_job:job});
+ if(d?.test_only!==true||d.external_action!==false||d.job_id!==job||!Array.isArray(d.rows))throw Error('error');
+ const form=(m,action,fields,label)=>'<form data-gw-mail-artifact="'+action+'" data-job="'+esc(job)+'" data-message="'+esc(m.id)+'">'+fields+'<label><input type="checkbox" name="confirmed" required> Fiktive Testdaten und Zuordnung geprüft.</label><button type="submit">'+esc(label)+'</button><p role="status" data-gw-mail-artifact-status></p></form>';
+ const rows=d.rows.map(m=>{
+ const subject=/^re:/i.test(m.subject)?m.subject:('Re: '+m.subject).slice(0,200);
+ const artifacts=m.artifacts.map(a=>'<p>'+esc(a.draft_id?'Antwortentwurf (nicht versendet): '+a.draft_subject:'Archivdatei: '+a.filename)+' · '+esc(a.draft_id?'Entwurf':gwFileStates[a.state]||a.state)+'</p>').join('');
+ return '<article class="ops-candidate"><strong>'+esc(m.subject)+'</strong><p>'+esc(m.sender)+' · '+esc(m.candidate_name)+' · '+esc(m.received_on)+'</p><details><summary>Ursprungsnachricht lesen</summary><p class="details">'+esc(m.body)+'</p></details>'+artifacts+(d.locked?'':'<details><summary>Antwort vorbereiten</summary><p>Empfänger: '+esc(m.sender)+' (manuell erfasster, nicht verifizierter Absender)</p>'+form(m,'reply',opField('Betreff','subject',subject,'text','maxlength="200" required')+opArea('Antworttext','body','',4000),'Antwortentwurf speichern')+'</details><details><summary>E-Mail-Anhang archivieren</summary>'+form(m,'attachment','<label>Test-Anhang (PDF, PNG, JPEG, max. 2 MB)<input type="file" name="upload" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required></label>'+opArea('Quelle / Prüfnotiz','note','',500),'Anhang der Nachricht zuordnen und archivieren')+'</details>')+'</article>';
+ }).join('');
+ return '<div id="gw-mail-artifacts">'+card('E-Mail-Antworten und Anhänge der Auftragsakte','<p>Aus dem Test-Posteingang bereits zugeordnete Nachrichten. Antwortentwürfe und Anhänge bleiben mit derselben Nachricht und demselben Fachbetrieb verknüpft. Kein Versand, kein Virenscan, kein externer Empfang.</p>'+(d.locked?'<p>Schreibzugriff für diese Akte gesperrt.</p>':'')+(rows||'<p>Keine zugeordneten Testnachrichten. Zuordnung im zentralen Test-Posteingang vornehmen.</p>'))+'</div>';
+ }catch{return card('E-Mail-Antworten und Anhänge','<p role="alert">Nachrichtenverknüpfungen derzeit nicht verfügbar.</p>');}
+}
+document.addEventListener('submit',async e=>{
+ const f=e.target.closest('form[data-gw-mail-artifact]');if(!f)return;e.preventDefault();
+ const job=f.dataset.job,message=f.dataset.message,action=f.dataset.gwMailArtifact,button=f.querySelector('button'),status=f.querySelector('[data-gw-mail-artifact-status]'),data=new FormData(f);
+ if(!profile?.owner||!ownerSessionReady||job!==opsCase||!ownerUuid(job)||!ownerUuid(message)||button.disabled||data.get('confirmed')!=='on')return;
+ button.disabled=true;status.textContent='Speichere …';
+ try{
+ let payload={confirmed:true};
+ if(action==='reply'){payload={...payload,draft_id:crypto.randomUUID(),subject:String(data.get('subject')||''),body:String(data.get('body')||'')};}
+ else if(action==='attachment'){
+ const file=data.get('upload');if(!(file instanceof File)||file.size>2097152)throw Error('fileInvalid');
+ const bytes=new Uint8Array(await file.arrayBuffer()),mime=file.type||(/\.pdf$/i.test(file.name)?'application/pdf':/\.png$/i.test(file.name)?'image/png':/\.jpe?g$/i.test(file.name)?'image/jpeg':'');
+ if(!gwFileCheck(bytes,mime,file.name))throw Error('fileInvalid');
+ payload={...payload,filename:file.name,mime,data:gwFileBase64(bytes),sha256:await gwFileHash(bytes),note:String(data.get('note')||'')};
+ }else throw Error('error');
+ if(!f.isConnected||job!==opsCase||!ownerSessionReady)throw Error('error');
+ await ownerSessionCheck();
+ const r=await ownerActionRpc('gw_erp_mail_artifact_write',{p_job:job,p_message:message,p_action:action,p_data:payload});
+ if(r?.recorded!==true||r.external_action!==false||r.test_only!==true||r.job_id!==job||r.message_id!==message)throw Error('error');
+ if(f.isConnected&&opsCase===job){status.textContent='Gespeichert. Kein Versand.';f.reset();erpCaseTab='communication';await render();}
+ }catch{if(f.isConnected)status.textContent='Speicherung fehlgeschlagen oder Status unklar. Vor Wiederholung Akte aktualisieren; keine Nachricht wurde versendet.';}
+ finally{button.disabled=false;}
+});
+
 async function gwMailIntakePanel(){
  if(!profile?.owner||!ownerSessionReady)return '';
  let d;try{d=await ownerActionRpc('gw_erp_mail_intake_read',{p_query:gwMailIntakeQuery});if(d?.internal_only!==true||d.test_only!==true||d.provider_connected!==false||!Array.isArray(d.rows))throw Error('error');}catch{return card('Test-Posteingang','<p role="alert">Test-Posteingang derzeit nicht verfügbar.</p>');}
@@ -2129,7 +2167,7 @@ async function renderOperations(a){
  html+=erpSection('tasks',card('Aufgaben',opTasks(d.tasks,gwQuickCurrent?.task_details)+'<div id="gw-case-task-create">'+opForm('task_add',opField('Neue Aufgabe','title','','text','maxlength="200" required')+opField('Fällig am','due_on','','date'),j.id)+'</div>')+await gwTaskDependencyPanel(j.id,d.tasks));
  html+=erpSection('partners','<div id="gw-partners-work">'+gwCandidatePanel(j,proc,d.candidates)+'</div>'+await gwMasterPanel(j.id));
  html+=erpSection('partners',await renderTeamMatches(j.id)+'<div id="gw-case-research">'+await renderCaseResearch(j.id)+'</div><div id="gw-partner-checks">'+await renderCaseChecks(j.id)+'</div>');const thread=await customer('request',{job_id:j.id});if(!thread.legacy)html+=erpSection('communication',customerThread(thread,j.id));html+=erpSection('communication','<div id="gw-communication-notes">'+card('Interne Notizen',d.notes.map(x=>'<p class="details">'+esc(x.body)+'<br><small>'+esc(new Date(x.created_at).toLocaleString(lang))+'</small></p>').join('')+opForm('note_add',opArea('Neue Notiz','body'),j.id))+'</div>')+erpSection('history',card('Vorgangshistorie',[...d.history.map(x=>({date:x.created_at,title:gwProcessActivityTitle({title:x.action,action:'audit'}),body:''})),...d.notes.map(x=>({date:x.created_at,title:'Interne Notiz',body:x.body}))].sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(x=>'<div class="gw-activity"><span></span><div><strong>'+esc(x.title)+'</strong><small>'+esc(gwProcessDate(x.date))+'</small>'+(x.body?'<p class="details">'+esc(x.body)+'</p>':'')+'</div></div>').join('')||'Keine Historie'));
- html+=erpSection('communication',gwQuickDraftHistory(gwQuickCurrent));html+='</div><aside class="gw-order-side">'+gwProcessSide(j,w,p,caseNums,proc,d.notes)+'</aside></div>'+gwQuickDialog(j,p,lv,dd,gwQuickCurrent,d)+'</div>';
+ html+=erpSection('communication',gwQuickDraftHistory(gwQuickCurrent));html+=erpSection('communication',await gwMailArtifactPanel(j.id));html+='</div><aside class="gw-order-side">'+gwProcessSide(j,w,p,caseNums,proc,d.notes)+'</aside></div>'+gwQuickDialog(j,p,lv,dd,gwQuickCurrent,d)+'</div>';
  }else if(opsTab==='rge'){html+=await renderRge();}else if(opsTab==='research'){html+=await renderExternalDirectory();}else if(opsTab==='team'){html+=await renderTeamOwner();}else if(opsTab==='customers'){html+=await renderCustomerAccess();html+=await renderGuestAdmin();html+=card('Geprüfte Altanfrage zuordnen','<p>Nur bereits geprüfte Test-Altanfragen mit exakt übereinstimmender bestätigter E-Mail. Telefon-only Altanfragen bleiben gesperrt.</p>'+form('legacy_customer_link',opField('Test-Vorgangsreferenz','job_id','','text','maxlength="36" required')+opField('Bestätigte Kunden-E-Mail','email','','email','maxlength="254" required')+opArea('Dokumentation der Identitätsprüfung','evidence','',500)))+await renderTeamCustomers();}else if(opsTab==='notifications'){html+=await teamSummary();html+=card('Interne Meldungen','<p>Die Zahlen werden bei jedem Öffnen aus der Datenbank ermittelt. Es werden noch keine E-Mails oder Push-Nachrichten versendet.</p>'+opButton('Aufgaben prüfen','ops_tab','team')+opButton('Wiedervorlagen prüfen','ops_due'));}else if(opsTab==='tasks'){html+=gwTaskQueue(await ops('tasks'));}
  else if(opsTab==='companies'){const d=await ops('companies',{query:opsQuery,page:opsPage});html+=card('Unternehmen · '+d.total,opForm('search',opField('Name, Region oder Branche','query',opsQuery,'text','maxlength="100"'))+d.items.map(x=>'<div class="ops-task"><div><strong>'+esc(x.name)+'</strong><p>'+esc(x.region)+' · '+esc(t(x.sector))+' · '+esc(t(x.review_status))+'</p><p>'+esc(x.email||'')+' '+esc(x.phone||'')+'</p></div>'+opButton('Unternehmensakte','erp_company_record',x.id,true)+'</div>').join('')+(d.items.length?'':'<p>Noch keine passenden Unternehmen.</p>')+opPager(d))+await gwMasterPanel(null);}
  else if(opsTab==='finance'){html+=await erpCommissionPanel();}
