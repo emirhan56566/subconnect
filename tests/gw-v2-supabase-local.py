@@ -3,8 +3,9 @@ import json, os, subprocess, time, urllib.request, urllib.error, uuid
 base=os.environ["GW_LOCAL_API"]
 key=os.environ["GW_LOCAL_KEY"]
 db=os.environ["GW_LOCAL_DB"]
-assert base in ("http://127.0.0.1:54321","http://localhost:54321")
-assert "@127.0.0.1:54322/" in db or "@localhost:54322/" in db
+api_port=int(os.environ.get("GW_EXPECT_API_PORT","54321")); db_port=int(os.environ.get("GW_EXPECT_DB_PORT","54322"))
+assert base in (f"http://127.0.0.1:{api_port}",f"http://localhost:{api_port}")
+assert f"@127.0.0.1:{db_port}/" in db or f"@localhost:{db_port}/" in db
 origin="http://127.0.0.1:8765"
 def req(path, payload=None, token=None, expected=200):
     headers={"apikey":key,"Content-Type":"application/json","Origin":origin}

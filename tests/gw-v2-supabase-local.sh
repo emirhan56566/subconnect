@@ -13,6 +13,13 @@ trap cleanup EXIT
 sb --version
 sb init --help >/dev/null
 sb init
+# Isolate every Supabase port from other jobs on shared Docker hosts.
+export GW_PORT_BASE="$(python -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]-1); s.close()')"
+python - <<'PY'
+import os,re,pathlib
+p=pathlib.Path('supabase/config.toml'); s=p.read_text(); base=int(os.environ['GW_PORT_BASE']); s=re.sub(r'(?m)^(\s*(?:port|shadow_port|smtp_port|pop3_port)\s*=\s*)(5432[0-9])\b',lambda m:m[1]+str(base+int(m[2])-54320),s); p.write_text(s)
+PY
+export GW_EXPECT_API_PORT="$((GW_PORT_BASE+1))" GW_EXPECT_DB_PORT="$((GW_PORT_BASE+2))"
 sb start --help >/dev/null
 sb start >"$tmp/start.log" 2>&1 || { tail -50 "$tmp/start.log" | sed -E 's/eyJ[A-Za-z0-9._-]+/[redacted]/g; s/sb_(secret|publishable)_[A-Za-z0-9_-]+/[redacted]/g'; exit 1; }
 sb status -o env >"$tmp/local.env"
@@ -20,8 +27,8 @@ set -a
 source "$tmp/local.env"
 set +a
 # Only loopback local service URLs allowed.
-case "$DB_URL" in postgresql://postgres:*@127.0.0.1:54322/postgres|postgresql://postgres:*@localhost:54322/postgres) ;; *) echo "Unexpected DB URL"; exit 1;; esac
-case "$API_URL" in http://127.0.0.1:54321|http://localhost:54321) ;; *) echo "Unexpected API URL"; exit 1;; esac
+case "$DB_URL" in postgresql://postgres:*@127.0.0.1:${GW_EXPECT_DB_PORT}/postgres|postgresql://postgres:*@localhost:${GW_EXPECT_DB_PORT}/postgres) ;; *) echo "Unexpected DB URL"; exit 1;; esac
+case "$API_URL" in http://127.0.0.1:54321|http://localhost:${GW_EXPECT_API_PORT}) ;; *) echo "Unexpected API URL"; exit 1;; esac
 psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
 create table public.sc_requests(
  id uuid primary key, created_at timestamptz not null default now(), kind text not null,

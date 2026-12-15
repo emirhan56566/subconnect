@@ -47,7 +47,7 @@ with sync_playwright() as p:
         seen.append((req.url,data))
         if "/auth/v1/signup" in req.url: result={"user":{"id":"fixture"}}
         elif "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
-        elif "/auth/v1/logout" in req.url: result={}
+        elif "/auth/v1/logout" in req.url or req.url.endswith("/rest/v1/rpc/gw_owner_actions_lock"): result={}
         elif data.get("action")=="me": result={"owner":True,"company":None,"terms_version":"STAGING-v1"}
         elif data.get("action") in ("owner_companies","owner_jobs","public_market","market","notifications"): result=[]
         elif data.get("action")=="legacy_sync": result={"imported":0}

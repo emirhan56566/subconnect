@@ -61,3 +61,7 @@ assert.ok(crm.gwCandidateNeeds({...newer,followup:{due:'2026-12-15',task_id:'t'}
 assert.equal(crm.gwCandidateFollowup({...newer,followup:{due:'2026-12-15',task_id:'t'},tasks:[{id:'t',done_at:'2026-12-15'}]}),'');
 assert.ok(crm.gwCandidateNeeds({...newer,offers:[{valid_until:'2026-12-20'}]},'2026-12-15').expiring);
 console.log('6 candidate dossier reminder and evidence regression checks passed.');
+
+const makePdf=new Function(ui.slice(ui.indexOf('function gwDraftPdf('),ui.indexOf('async function orderDocMakeExport('))+'\nreturn gwDraftPdf;')();
+const pdf=makePdf([{title:'Leistungsverzeichnis (Prüfung)',body:'Größe, 1.234,00 € – geprüft\n'+('Zeile mit Umlauten: äöüß '.repeat(200)),revision:'1',numbers:{order_number:'AU-TEST'}}]);
+assert.ok(pdf.startsWith('%PDF-1.4'));assert.ok(Number(pdf.match(/\/Count (\d+)/)[1])>1);assert.equal(pdf.slice(Number(pdf.match(/startxref\n(\d+)/)[1]),Number(pdf.match(/startxref\n(\d+)/)[1])+4),'xref');assert.throws(()=>makePdf([{title:'Тест',body:'abc'}]));console.log('4 internal PDF export checks passed.');
