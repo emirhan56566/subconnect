@@ -277,11 +277,14 @@ with sync_playwright() as p:
             route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
             return
         data=req.post_data_json
-        assert data.get("action")=="guest_intake",data
-        op=data["data"]["op"]; guest_calls.append(op)
-        if op=="submit_guest": result={"id":jobid,"guest":True}
-        elif op=="guest_status": result={"id":jobid,"status":"pending"}
-        else: raise AssertionError(op)
+        if data.get("action")=="pilot_intake_status":
+            result={"enabled":False,"revision":"0","privacy_notice":""}
+        else:
+            assert data.get("action")=="guest_intake",data
+            op=data["data"]["op"]; guest_calls.append(op)
+            if op=="submit_guest": result={"id":jobid,"guest":True}
+            elif op=="guest_status": result={"id":jobid,"status":"pending"}
+            else: raise AssertionError(op)
         route.fulfill(status=200,content_type="application/json",body=json.dumps(result),headers={"access-control-allow-origin":"*"})
     page.unroute("https://fixture.supabase.co/**")
     page.route("https://fixture.supabase.co/**",mock_guest)
