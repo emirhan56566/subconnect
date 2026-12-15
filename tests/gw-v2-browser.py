@@ -127,6 +127,9 @@ with sync_playwright() as p:
                 elif name=="gw_erp_candidate_case_read": result={"internal_only":True,"job_id":jobid,"rows":[]}
                 elif name=="gw_erp_partner_master_read": result={"internal_only":True,"job_id":jobid,"rows":[],"links":[],"detail":None}
                 elif name=="gw_erp_case_file_read": result={"internal_only":True,"job_id":jobid,"pilot_locked":False,"rows":[]}
+                elif name=="gw_erp_task_dependency_read": result={"internal_only":True,"job_id":jobid,"pilot_locked":False,"rows":[]}
+                elif name=="gw_erp_project_control_read": result={"internal_only":True,"job_id":jobid,"pilot_locked":False,"rows":[],"total":0,"open":0,"overdue":0}
+                elif name=="gw_erp_portal_docs_owner": result={"internal_only":True,"test_only":True,"job_id":jobid,"eligible":False,"shares":[]}
                 elif name in unavailable_rpc:
                     # Optional modules are deliberately unavailable in this narrow workflow fixture.
                     route.fulfill(status=403,content_type="application/json",body='{"message":"fixture module unavailable"}',headers={"access-control-allow-origin":"*"})
@@ -198,6 +201,9 @@ with sync_playwright() as p:
     page.locator("#gw-case-task-create input[name=title]").fill("Fiktive Aufgabe")
     page.locator("#gw-case-task-create button").click()
     expect(page.get_by_text("Fiktive Aufgabe",exact=True)).to_be_visible()
+    expect(page.get_by_role("heading",name="Aufgabenabhängigkeiten & Reihenfolge",exact=True)).to_be_visible()
+    page.locator(".gw-case-tabs button[data-erp-case-tab=budget]").click()
+    expect(page.get_by_role("heading",name="Meilensteine, Nachträge & Abweichungen",exact=True)).to_be_visible()
     page.locator(".gw-case-tabs button[data-erp-case-tab=partners]").click()
     expect(page.get_by_role("heading",name="Zentrale Fachbetriebsdatenbank",exact=True)).to_be_visible()
     page.locator(".gw-case-tabs button[data-erp-case-tab=documents]").click()
@@ -245,6 +251,7 @@ with sync_playwright() as p:
         if "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
         elif data.get("action")=="team": result={"owner":False,"staff_role":None}
         elif data.get("action")=="me": result={"owner":False,"company":None,"terms_version":"STAGING-v1"}
+        elif req.url.endswith("/rest/v1/rpc/gw_erp_portal_docs_customer"): result={"test_only":True,"job_id":jobid,"rows":[]}
         elif data.get("action")=="customer_portal":
             op=data["data"]["op"]
             if op=="profile": result={"email":"customer@example.invalid","display_name":"Testkunde","phone":""}
