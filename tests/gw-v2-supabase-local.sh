@@ -28,7 +28,7 @@ source "$tmp/local.env"
 set +a
 # Only loopback local service URLs allowed.
 case "$DB_URL" in postgresql://postgres:*@127.0.0.1:${GW_EXPECT_DB_PORT}/postgres|postgresql://postgres:*@localhost:${GW_EXPECT_DB_PORT}/postgres) ;; *) echo "Unexpected DB URL"; exit 1;; esac
-case "$API_URL" in http://127.0.0.1:54321|http://localhost:${GW_EXPECT_API_PORT}) ;; *) echo "Unexpected API URL"; exit 1;; esac
+case "$API_URL" in http://127.0.0.1:${GW_EXPECT_API_PORT}|http://localhost:${GW_EXPECT_API_PORT}) ;; *) echo "Unexpected API URL"; exit 1;; esac
 psql "$DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
 create table public.sc_requests(
  id uuid primary key, created_at timestamptz not null default now(), kind text not null,
