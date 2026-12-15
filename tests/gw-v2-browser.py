@@ -1,5 +1,5 @@
 """Browser smoke/E2E fixtures; never contacts real Supabase or external APIs."""
-import json
+import json, base64, time
 from playwright.sync_api import sync_playwright, expect
 BASE="http://127.0.0.1:8765"
 with sync_playwright() as p:
@@ -80,13 +80,58 @@ with sync_playwright() as p:
     fixture_work={"stage":"new","priority":"urgent","next_action":"","followup_on":None}
     fixture_notes=[]
     fixture_tasks=[]
+    # Synthetic token only: the app parses exp for its session-refresh logic.
+    factor_id="00000000-0000-4000-8000-000000000090"
+    challenge_id="00000000-0000-4000-8000-000000000091"
+    fixture_token="fixture."+base64.urlsafe_b64encode(json.dumps({"exp":int(time.time())+3600}).encode()).decode().rstrip("=")+".fixture"
+    auth_state={"verified":False,"unlocked":False}
+    owner_calls=[]
+    unavailable_rpc={
+        "gw_erp_case_quick_context","gw_erp_process_read","gw_erp_business_read","gw_erp_management_read",
+        "gw_owner_case_dossier","gw_erp_case_data","gw_erp_lv_read","gw_erp_modules"
+    }
     def mock_ops(route):
         req=route.request
         if req.method=="OPTIONS":
-            route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
+            route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
             return
-        data=req.post_data_json
-        if "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
+        data=req.post_data_json or {}
+        if "/auth/v1/token" in req.url: result={"access_token":fixture_token}
+        elif req.url.endswith("/auth/v1/user"):
+            result={"factors":[{"id":factor_id,"status":"verified","factor_type":"totp"}]}
+        elif req.url.endswith("/factors/"+factor_id+"/challenge"):
+            result={"id":challenge_id}
+        elif req.url.endswith("/factors/"+factor_id+"/verify"):
+            assert data=={"challenge_id":challenge_id,"code":"123456"}
+            auth_state["verified"]=True
+            result={"access_token":fixture_token,"refresh_token":"fixture-refresh"}
+        elif "/rest/v1/rpc/" in req.url:
+            name=req.url.rsplit("/",1)[1]
+            owner_calls.append(name)
+            if name=="gw_owner_security_status":
+                result={"mode":"staging_security","real_approvals_enabled":False,"legacy_enforcement":False,"totp_enrolled":True,"aal2":auth_state["verified"],"fresh_totp":auth_state["verified"],"test_confirmation_count":0}
+            elif name=="gw_owner_actions_unlock":
+                assert auth_state["verified"]
+                auth_state["unlocked"]=True
+                result={"unlocked":True}
+            else:
+                assert auth_state["unlocked"],name
+                if name=="gw_owner_session_touch": result={"unlocked":True}
+                elif name=="gw_erp_case_worklist":
+                    assert data["p_scope"]=="inquiries"
+                    result={"total":1,"page":1,"traffic_counts":{"all":1,"active":1},"items":[{"id":jobid,"title":"Fiktiver SOS-Auftrag","kind":"sos","region":"PLZ 56068","customer_name":"Testfirma","status":"pending","stage":fixture_work["stage"],"priority":"urgent","open_tasks":len(fixture_tasks),"due_tasks":0,"disposition":"active","workflow_status":"active","numbers":{"inquiry_number":"AN-2026-000001"},"process":None}]}
+                elif name=="gw_erp_case_numbers": result={jobid:{"inquiry_number":"AN-2026-000001"}}
+                elif name=="gw_erp_workspace_read":
+                    result={"data":[] if data["p_mode"]=="views" else None}
+                elif name=="gw_erp_order_docs": result={"draft_only":True,"rows":[]}
+                elif name=="gw_erp_candidate_case_read": result={"internal_only":True,"job_id":jobid,"rows":[]}
+                elif name=="gw_erp_partner_master_read": result={"internal_only":True,"job_id":jobid,"rows":[],"links":[],"detail":None}
+                elif name=="gw_erp_case_file_read": result={"internal_only":True,"job_id":jobid,"pilot_locked":False,"rows":[]}
+                elif name in unavailable_rpc:
+                    # Optional modules are deliberately unavailable in this narrow workflow fixture.
+                    route.fulfill(status=403,content_type="application/json",body='{"message":"fixture module unavailable"}',headers={"access-control-allow-origin":"*"})
+                    return
+                else: raise AssertionError("Unexpected owner RPC: "+name)
         elif data.get("action")=="me": result={"owner":True,"company":None,"terms_version":"STAGING-v1"}
         elif data.get("action")=="team":
             op=data["data"]["op"]
@@ -130,18 +175,33 @@ with sync_playwright() as p:
     page.locator("input[name=email]").fill("fixture@example.invalid")
     page.locator("input[name=password]").fill("FixturePassword123!")
     page.locator("form[data-form=login] button").click()
-    expect(page.get_by_role("heading",name="Arbeitscockpit 3.11")).to_be_visible()
-    page.locator("button[data-action=ops_case]").click()
+    expect(page.get_by_role("heading",name="Anmeldung abschließen")).to_be_visible()
+    assert "gw_erp_case_worklist" not in owner_calls
+    page.locator("form[data-form=owner_mfa_verify] input[name=code]").fill("123456")
+    page.locator("form[data-form=owner_mfa_verify] button").click()
+    expect(page.get_by_role("heading",name="Deine Gewerkora-Apps")).to_be_visible()
+    assert auth_state["unlocked"]
+    page.locator(".erp-app-tile[data-id=cases]").click()
+    expect(page.get_by_role("heading",name="Fiktiver SOS-Auftrag")).to_be_visible()
+    page.locator("button[data-action=gw_list_open][data-id='"+jobid+"|overview']").first.click()
+    expect(page.locator("#gw-order-work-edit")).to_be_visible()
+    page.locator("#gw-order-work-edit summary").click()
     page.locator("form[data-form='ops:case_save'] select[name=stage]").select_option("research")
     page.locator("form[data-form='ops:case_save'] input[name=next_action]").fill("Fiktive Recherche")
     page.locator("form[data-form='ops:case_save'] button").click()
     expect(page.locator("form[data-form='ops:case_save'] select[name=stage]")).to_have_value("research")
+    page.locator(".gw-case-tabs button[data-erp-case-tab=communication]").click()
     page.locator("form[data-form='ops:note_add'] textarea").fill("Fiktive interne Notiz")
     page.locator("form[data-form='ops:note_add'] button").click()
-    expect(page.get_by_text("Fiktive interne Notiz",exact=False).first).to_be_visible()
-    page.locator("form[data-form='ops:task_add'] input[name=title]").fill("Fiktive Aufgabe")
-    page.locator("form[data-form='ops:task_add'] button").click()
+    expect(page.locator("#gw-communication-notes").get_by_text("Fiktive interne Notiz",exact=False)).to_be_visible()
+    page.locator(".gw-case-tabs button[data-erp-case-tab=tasks]").click()
+    page.locator("#gw-case-task-create input[name=title]").fill("Fiktive Aufgabe")
+    page.locator("#gw-case-task-create button").click()
     expect(page.get_by_text("Fiktive Aufgabe",exact=True)).to_be_visible()
+    page.locator(".gw-case-tabs button[data-erp-case-tab=partners]").click()
+    expect(page.get_by_role("heading",name="Zentrale Fachbetriebsdatenbank",exact=True)).to_be_visible()
+    page.locator(".gw-case-tabs button[data-erp-case-tab=documents]").click()
+    expect(page.get_by_role("heading",name="Externe Dokumente & Anhänge (0)")).to_be_visible()
     # Staff account fixture: only assigned tasks, never owner navigation or contact data.
     staff_task={"task_id":"00000000-0000-4000-8000-000000000003","brief":"Fiktive Recherche","state":"assigned","result":"","feedback":"","due_on":"2026-12-20","candidate_name":"","candidate_website":""}
     def mock_staff(route):
