@@ -300,7 +300,7 @@ with sync_playwright() as p:
     page.locator("input[name=guest_code]").fill("a"*64)
     page.locator("input[name=privacy]").check()
     page.get_by_role("button",name="Testanfrage absenden / Vorschau",exact=True).click()
-    expect(page.get_by_text("Testanfrage gespeichert.",exact=False)).to_be_visible()
+    expect(page.get_by_text("Testanfrage erfolgreich im ERP gespeichert.",exact=False)).to_be_visible()
     page.locator("#app button[data-page=track]").click()
     page.locator("form[data-form=guest_track] input").fill("a"*64)
     page.locator("form[data-form=guest_track] button").click()
