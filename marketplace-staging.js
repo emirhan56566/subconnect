@@ -1172,7 +1172,7 @@ async function gwCapacityApp(){
  const warnings=meters.filter(x=>['watch','high','critical'].includes(gwCapacitySeverity(x[1],x[2])));
  const bad=Number(m.failed_24h)+Number(m.unknown_24h)+Number(m.stale);
  const alerts=warnings.map(x=>'<li>'+esc(x[0]+': '+gwCapacityNumber(x[1]/x[2]*100)+' % · '+(gwCapacitySeverity(x[1],x[2])==='critical'?'Tarifwechsel bzw. Limit prüfen':gwCapacitySeverity(x[1],x[2])==='high'?'Kapazitätserweiterung vorbereiten':'Verbrauch beobachten'))+'</li>').join('');
- const rows=d.queue.map(x=>'<tr><td>'+esc(x.inquiry_number)+'</td><td>'+esc(gwReceiptStates[x.state]||x.state)+'</td><td>'+esc(gwProcessDate(x.queued_at))+'</td><td>'+esc(x.provider_http||'—')+'</td><td>'+esc(x.error_code||'—')+'</td><td>'+ (ownerUuid(x.job_id)?opButton('Akte öffnen','case_open',x.job_id,true):'—')+'</td></tr>').join('');
+ const rows=d.queue.map(x=>'<tr><td>'+esc(x.inquiry_number)+'</td><td>'+esc(gwReceiptStates[x.state]||x.state)+'</td><td>'+esc(gwProcessDate(x.queued_at))+'</td><td>'+esc(x.provider_http||'—')+'</td><td>'+esc(x.error_code||'—')+'</td><td>'+ (ownerUuid(x.job_id)?opButton('Akte öffnen','ops_case',x.job_id,true):'—')+'</td></tr>').join('');
  const sourceRows=d.sources.map(x=>'<tr><td>'+esc(x.source)+'</td><td>'+esc(x.runs_24h)+'</td><td>'+esc(gwProcessDate(x.last_run))+'</td><td>'+esc(x.last_outcome)+'</td></tr>').join('');
  const history=d.history.map(x=>'<tr><td>'+esc(gwProcessDate(x.measured_at))+'</td><td>'+esc(gwCapacityNumber(mb(x.database_bytes)))+' MB</td><td>'+esc(x.intake_24h)+'</td><td>'+esc(x.accepted_day)+'</td></tr>').join('');
  const choices=Object.entries(gwCapacityLimits).map(([k,x])=>'<option value="'+esc(k)+'">'+esc(x[0]+' ('+x[2]+')')+'</option>').join('');
