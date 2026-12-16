@@ -19,6 +19,9 @@ try:
         expect(page.locator(".tradechoice")).to_have_count(18)
         expect(page.locator("#gw-navlinks")).not_to_be_visible()
         expect(page.locator(".nav-direct button[data-action=sos_request]")).to_be_visible()
+        expect(page.locator(".nav-direct button[data-id=catalog]")).to_have_text("Auftragsbörse")
+        expect(page.locator(".nav-direct button[data-id=login]")).to_have_count(0)
+        expect(page.locator("#gw-navlinks button[data-id=login]")).not_to_be_visible()
         page.locator("#gw-menu").click()
         expect(page.locator("#gw-navlinks")).to_be_visible()
         page.locator(".nav-group summary").filter(has_text="Leistungen").click()
@@ -57,7 +60,7 @@ try:
         expect(page.locator("form[data-form=restored_sos] input[name=deadline]")).to_be_visible()
         page.locator("#nav button.brand").click()
         with page.expect_response(lambda r:"oyyvkppkqtermfzqbbeb.supabase.co/functions/v1/gw-v2" in r.url and r.request.method=="POST" and r.request.post_data_json.get("action")=="catalog") as resp:
-            page.locator(".market-intro button[data-id=catalog]").click()
+            page.locator(".nav-direct button[data-id=catalog]").click()
         assert resp.value.status==200,resp.value.status
         catalog=resp.value.json()
         assert len(catalog['items'])==10 and catalog['locked']>0 and not catalog['basic']
@@ -71,7 +74,8 @@ try:
         expect(page.get_by_text("Subscription payments are disabled in staging.")).to_be_visible()
         page.locator("#nav button.brand").click()
         expect(page.locator(".tradechoice")).to_have_count(18)
-        page.locator(".nav-direct button[data-id=login]").click()
+        page.locator("#gw-menu").click()
+        page.locator("#gw-navlinks button[data-id=login]").click()
         page.get_by_role("button",name="Forgot password",exact=True).click()
         expect(page.get_by_role("heading",name="Forgot password")).to_be_visible()
         assert not errors,errors
