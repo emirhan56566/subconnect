@@ -128,6 +128,7 @@ with sync_playwright() as p:
                 elif name=="gw_erp_partner_master_read": result={"internal_only":True,"job_id":jobid,"rows":[],"links":[],"detail":None}
                 elif name=="gw_erp_case_file_read": result={"internal_only":True,"job_id":jobid,"pilot_locked":False,"rows":[]}
                 elif name=="gw_erp_mail_artifact_read": result={"test_only":True,"external_action":False,"job_id":jobid,"locked":False,"rows":[]}
+                elif name=="gw_erp_receipt_mail_read": result={"test_only":True,"enabled":False,"gate":True,"recipient":"receipt-fixture@example.invalid","revision":"0","rows":[]}
                 elif name=="gw_erp_task_dependency_read": result={"internal_only":True,"job_id":jobid,"pilot_locked":False,"rows":[]}
                 elif name=="gw_erp_project_control_read": result={"internal_only":True,"job_id":jobid,"pilot_locked":False,"rows":[],"total":0,"open":0,"overdue":0}
                 elif name=="gw_erp_portal_docs_owner": result={"internal_only":True,"test_only":True,"job_id":jobid,"eligible":False,"shares":[]}

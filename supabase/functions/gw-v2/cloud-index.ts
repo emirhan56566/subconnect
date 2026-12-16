@@ -3,6 +3,7 @@
 import { normalizeBatch } from "./ted-adapter.js";
 import { fetchBkms } from "./bkms-adapter.js";
 import { fetchCanada } from "./canada-adapter.js";
+import { sendTestReceipt } from "./receipt-mail.js";
 const env=(k:string)=>Deno.env.get(k)||"";
 const actions=new Set(["me","register","market","submit","owner_companies","legacy_sync","legacy_review","owner_intake","owner_jobs","approve_company","publish","reject","offer","my_jobs","notifications","read_notification","detail","select","approve_award","confirm","release","messages","send_message","owner_participants"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -120,7 +121,12 @@ Deno.serve(async(req)=>{
       actor=user.id;
     }
     if(!actor&&!["submit_guest","guest_status","contact"].includes(d.op))return reply(401,{error:"AUTH_REQUIRED"},origin);
-    return reply(200,await rpc("gw_v311_intake",{p_actor:actor,p_action:d.op,p_data:d.payload||{}}),origin);
+    const result=await rpc("gw_v311_intake",{p_actor:actor,p_action:d.op,p_data:d.payload||{}});
+    // Only the newly committed code-free fictional request can trigger this one restricted email.
+    if(!actor&&d.op==="submit_guest"&&d.payload?.public_test===true&&result?.test_only===true&&result?.replayed===false&&uuid.test(result.id||"")){
+      await sendTestReceipt(result.id,rpc,env("RESEND_API_KEY"));
+    }
+    return reply(200,result,origin);
   }
   if(input?.action==="customer_portal"){
     const user=caller;
