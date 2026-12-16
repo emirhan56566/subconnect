@@ -63,6 +63,16 @@ Deno.serve(async(req)=>{
   if(input?.action==="public_market")return reply(200,await rpc("gw_v2_public_jobs",{}),origin);
   if(input?.action==="centers")return reply(200,await rpc("gw_v32_centers",{}),origin);
   // Only the isolated, explicitly released non-binding intake is public.
+  if(input?.action==="private_intake_status"||input?.action==="private_intake_submit"){
+    if(!allowed||req.headers.has("authorization")||typeof input.data?.access!=="string"||! /^[a-f0-9]{64}$/.test(input.data.access))return reply(403,{error:"PRIVATE_ACCESS_REQUIRED"},origin);
+    const submit=input.action==="private_intake_submit";
+    const result=await rpc("gw_private_online_intake",{p_action:submit?"submit":"status",p_access:input.data.access,p_data:submit?input.data.payload||{}:{}});
+    if(submit&&result?.pilot===true&&result?.guest===true&&uuid.test(result.id||"")){
+      const state=result.replayed===false?await sendTestReceipt(result.id,rpc,env("RESEND_API_KEY")):"previous_attempt";
+      return reply(200,{...result,receipt_state:state},origin);
+    }
+    return reply(200,result,origin);
+  }
   if(input?.action==="pilot_intake_status")return reply(200,await rpc("gw_pilot_intake_public",{p_action:"status",p_data:{}}),origin);
   if(input?.action==="pilot_intake_submit"){
     if(!input.data||typeof input.data!=="object"||Array.isArray(input.data))return reply(400,{error:"INVALID_INPUT"},origin);
