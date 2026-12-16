@@ -405,6 +405,9 @@ with sync_playwright() as p:
     expect(page.get_by_text("Ihre unverbindliche Anfrage wurde gespeichert.",exact=False)).to_be_visible()
     expect(page.get_by_text("AN-2026-000001",exact=True)).to_be_visible()
     assert len(pilot_calls)==1
+    expect(page.locator('#issued-guest-code')).to_have_value(pilot_calls[0]['code'])
+    page.goto(BASE+'/marketplace-staging.html#track')
+    expect(page.locator('form[data-form=guest_track] input[name=code]')).to_be_visible()
     assert not errors,errors
     browser.close()
     print("Chromium browser: demo workflow, disabled gate, four languages, mocked signup/signin and owner sync passed.")

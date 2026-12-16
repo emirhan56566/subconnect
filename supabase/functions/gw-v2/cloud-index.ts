@@ -78,7 +78,7 @@ Deno.serve(async(req)=>{
     if(!input.data||typeof input.data!=="object"||Array.isArray(input.data))return reply(400,{error:"INVALID_INPUT"},origin);
     const result=await rpc("gw_pilot_intake_public",{p_action:"submit",p_data:input.data});
     if(result?.pilot===true&&result?.guest===true&&result?.replayed!==true&&uuid.test(result.id||"")){
-      const state=await sendTestReceipt(result.id,rpc,env("RESEND_API_KEY"));
+      const state=await sendTestReceipt(result.id,rpc,env("RESEND_API_KEY"),fetch,input.data.code);
       return reply(200,{...result,receipt_state:state},origin);
     }
     return reply(200,result,origin);

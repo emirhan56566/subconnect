@@ -83,7 +83,7 @@ assert.ok(ui.includes('gw_erp_project_control_write'));assert.ok(ui.includes('gw
 console.log('18 ERP R8 coverage, staffing, task, privacy export and module integration checks passed.');
 
 (async()=>{
- const send=new Function(read('supabase/functions/gw-v2/receipt-mail.js').replace('export async function','async function')+'\nreturn sendTestReceipt;')();
+ const send=new Function(read('supabase/functions/gw-v2/receipt-mail.js') .replace('export async function','async function').replace('export function receiptWithStatusCode','function receiptWithStatusCode')+'\nreturn sendTestReceipt;')();
  const job='00000000-0000-4000-8000-000000000001';let claimed=false,finished=null,requests=0;
  const rpc=async(name,p)=>{assert.equal(p.p_job,job);if(name==='gw_receipt_mail_claim'){if(claimed)return {claimed:false};claimed=true;return {claimed:true,job_id:job,recipient:'fixture@example.invalid',subject:'Fixture',text:'Fiktiv',html:'<p>Fiktiv</p>'};}assert.equal(name,'gw_receipt_mail_finish');finished=p;return {recorded:true};};
  const fake=async(url,opt)=>{requests++;assert.equal(url,'https://api.resend.com/emails');assert.equal(opt.headers['Idempotency-Key'],'gw-test-receipt/'+job);assert.deepEqual(JSON.parse(opt.body).to,['fixture@example.invalid']);return {ok:true,status:200,json:async()=>({id:'fixture-id'})};};
@@ -91,5 +91,11 @@ console.log('18 ERP R8 coverage, staffing, task, privacy export and module integ
  claimed=false;assert.equal(await send(job,rpc,'',fake),'failed');assert.equal(finished.p_error,'missing_key');assert.equal(requests,1);
  claimed=false;assert.equal(await send(job,rpc,'fixture-key',async()=>({ok:false,status:403})),'failed');assert.equal(finished.p_error,'provider_rejected');
  claimed=false;assert.equal(await send(job,rpc,'fixture-key',async()=>{throw Error('timeout');}),'unknown');assert.equal(finished.p_error,'transport_unknown');
- console.log('Restricted receipt mail: recipient, idempotency, disabled duplicate, missing key, rejection, timeout fixtures passed.');
+ claimed=false;const code='ab'.repeat(32);let deliveredBody;
+ assert.equal(await send(job,rpc,'fixture-key',async(url,opt)=>{deliveredBody=JSON.parse(opt.body);return {ok:true,status:200,json:async()=>({id:'fixture-code-id'})};},code),'accepted');
+ assert.ok(deliveredBody.text.includes(code)&&deliveredBody.html.includes(code));
+ assert.ok(deliveredBody.html.includes('https://gewerkora.com/#track')&&deliveredBody.text.includes('30 Tage'));
+ assert.ok(!deliveredBody.subject.includes(code)&&!JSON.stringify(finished).includes(code));
+ claimed=false;assert.equal(await send(job,rpc,'fixture-key',async(url,opt)=>{const body=JSON.parse(opt.body);assert.ok(!body.html.includes('<script>'));return {ok:true,status:200,json:async()=>({id:'fixture-invalid-code'})};},'<script>'),'accepted');
+ console.log('Receipt mail: recipient, idempotency, failure handling and private status code checks passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
