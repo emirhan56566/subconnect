@@ -104,3 +104,24 @@ const capSeverity=sliceFn('function gwCapacitySeverity(','function gwCapacityMet
 for(const [v,expected] of [[0,'ok'],[69,'ok'],[70,'watch'],[85,'high'],[95,'critical'],[100,'critical'],[null,'unknown']])assert.equal(capSeverity(v,100),expected);
 assert.ok(ui.includes('gw_erp_capacity_read')&&ui.includes('gw_erp_capacity_record'));
 console.log('Infrastructure capacity threshold checks passed.');
+
+const capacityPlan=sliceFn('function gwCapacityPlan(','let gwCapacityInputs=','gwCapacityPlan');
+assert.deepEqual(capacityPlan(1000,3,20,30,0),{total:3000,daily:100,success:200,max:1000,percent:100,over:false});
+assert.equal(capacityPlan(1000,3,20,28,0).over,true);
+assert.equal(capacityPlan(1000,3,20,30,1).over,true);
+assert.equal(capacityPlan(500,3,20,30,0).max,1000);
+assert.equal(capacityPlan(3001,1,20,31,0).over,true);
+assert.equal(capacityPlan(0,1,20,31,0).over,false);
+assert.equal(capacityPlan(-1,1,20,30,0),null);
+assert.equal(capacityPlan(100,2,20,30,0),null);
+const backupAge=sliceFn('function gwCapacityBackupAge(','const gwCapacityBackupTypes=','gwCapacityBackupAge');
+assert.equal(backupAge('2026-12-15','2026-12-16'),1);
+assert.equal(backupAge('2026-12-17','2026-12-16'),null);
+assert.equal(backupAge(null,'2026-12-16'),null);
+console.log('Capacity planning and backup age checks passed.');
+
+const forecast=sliceFn('function gwCapacityForecast(','function gwCapacityTrend(','gwCapacityForecast');
+assert.equal(forecast([],'2026-12-16T00:00:00Z',45500000),null);
+const fixtureTrend=[1,3,5,8].map(n=>({measured_at:'2026-12-'+String(n).padStart(2,'0')+'T00:00:00Z',database_bytes:50000000+n*1000000}));
+assert.equal(forecast(fixtureTrend,'2026-12-16T00:00:00Z',66000000).daysTo85,359);
+console.log('Growth projection checks passed.');
