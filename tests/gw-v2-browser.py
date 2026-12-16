@@ -303,7 +303,10 @@ with sync_playwright() as p:
         else:
             assert data.get("action")=="guest_intake",data
             op=data["data"]["op"]; guest_calls.append(op)
-            if op=="submit_guest": result={"id":jobid,"guest":True}
+            if op=="submit_guest":
+                payload=data["data"]["payload"]
+                assert payload["name"]=="TEST-Musterkunde" and payload["email"]=="test@example.invalid" and payload["phone"]=="0000000000"
+                result={"id":jobid,"guest":True,"test_only":True,"inquiry_number":"AN-2026-000001"}
             elif op=="guest_status": result={"id":jobid,"status":"pending"}
             else: raise AssertionError(op)
         route.fulfill(status=200,content_type="application/json",body=json.dumps(result),headers={"access-control-allow-origin":"*"})
@@ -314,9 +317,10 @@ with sync_playwright() as p:
     page.locator("select[name=trade]").select_option("Elektro")
     page.locator("input[name=zip]").fill("56068")
     page.locator("select[name=urgency]").select_option("Heute")
-    page.locator("input[name=name]").fill("Fiktiv")
-    page.locator("input[name=phone]").fill("0000000")
-    page.locator("input[name=email]").fill("guest@example.invalid")
+    expect(page.locator("input[name=name]")).to_have_value("TEST-Musterkunde")
+    expect(page.locator("input[name=phone]")).to_have_value("0000000000")
+    expect(page.locator("input[name=email]")).to_have_value("test@example.invalid")
+    expect(page.locator("input[name=email]")).to_have_attribute("readonly","")
     page.locator("textarea[name=description]").fill("Fiktiver SOS-Auftrag")
     page.locator("input[name=guest_code]").fill("a"*64)
     page.locator("input[name=privacy]").check()
@@ -327,6 +331,23 @@ with sync_playwright() as p:
     page.locator("form[data-form=guest_track] button").click()
     expect(page.locator("#app [role=status]")).to_be_visible()
     assert guest_calls==["submit_guest","guest_status"],guest_calls
+    # Direct code-free test requires no manual contact entry.
+    page.locator("#nav button.brand").click()
+    page.locator("#quicktrade").select_option("Elektro")
+    page.locator("#quickzip").fill("56068")
+    page.locator("#quickstart button").click()
+    page.locator("select[name=customer_type]").select_option("Privatperson")
+    page.locator("form[data-form=restored_step] button").last.click()
+    page.locator("input[name=title]").fill("Fiktives Projekt")
+    page.locator("select[name=start]").select_option("Flexibel")
+    page.locator("textarea[name=description]").fill("Fiktive Beschreibung")
+    page.locator("form[data-form=restored_step] button").last.click()
+    page.locator("form[data-form=restored_step] button").last.click()
+    expect(page.locator("input[name=email]")).to_have_value("test@example.invalid")
+    page.locator("input[name=privacy]").check()
+    page.locator("form[data-form=restored_step] button").last.click()
+    expect(page.get_by_text("Testanfrage erfolgreich im ERP gespeichert.",exact=False)).to_be_visible()
+    assert guest_calls[-1]=="submit_guest"
     assert not errors,errors
     browser.close()
     print("Chromium browser: demo workflow, disabled gate, four languages, mocked signup/signin and owner sync passed.")
