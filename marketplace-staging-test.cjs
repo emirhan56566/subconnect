@@ -99,3 +99,8 @@ console.log('18 ERP R8 coverage, staffing, task, privacy export and module integ
  claimed=false;assert.equal(await send(job,rpc,'fixture-key',async(url,opt)=>{const body=JSON.parse(opt.body);assert.ok(!body.html.includes('<script>'));return {ok:true,status:200,json:async()=>({id:'fixture-invalid-code'})};},'<script>'),'accepted');
  console.log('Receipt mail: recipient, idempotency, failure handling and private status code checks passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+const capSeverity=sliceFn('function gwCapacitySeverity(','function gwCapacityMeter(','gwCapacitySeverity');
+for(const [v,expected] of [[0,'ok'],[69,'ok'],[70,'watch'],[85,'high'],[95,'critical'],[100,'critical'],[null,'unknown']])assert.equal(capSeverity(v,100),expected);
+assert.ok(ui.includes('gw_erp_capacity_read')&&ui.includes('gw_erp_capacity_record'));
+console.log('Infrastructure capacity threshold checks passed.');
