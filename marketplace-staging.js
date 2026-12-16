@@ -127,7 +127,7 @@ const navGroup=(k,items)=>'<details class="nav-group"><summary>'+esc(nt(k))+'<sp
 function nav(){
  document.documentElement.lang=lang;
  if(profile?.staff_role){$('#banner').textContent='Pilotbetrieb · Echte Anfragen nur im freigegebenen Vorgangsbereich bearbeiten; Testmodule nur mit fiktiven Daten.';$('#nav').innerHTML='<button class="logo brand" data-action="nav" data-id="staff">Gewerk<span>ora.</span></button><div class="nav-direct">'+opButton('Meine Aufgaben','nav','staff')+btn('logout','logout','',true)+'</div>';$('#footer').innerHTML='<p>Gewerkora · Geschützter Mitarbeiterbereich</p>';return;}
- $('#banner').textContent=cfg.cloud?[gwPrivateAccess?'Persönlicher Anfragezugang · unverbindlich':pilotIntakeStatus.enabled?'Unverbindliche Projektanfragen möglich.':'Testbetrieb · Projektanfragen unverbindlich ausprobieren.','Test version · Use test data only.','Version de test · Données fictives uniquement.','Тестовая версия · Только тестовые данные.'][languages.indexOf(lang)]:t('banner');
+ $('#banner').textContent=cfg.cloud?[gwPrivateAccess?'Persönlicher Anfragezugang · unverbindlich':'Testphase. Keine aktive Nutzung.','Test phase. No active use.','Phase de test. Aucune utilisation active.','Тестовый период. Активное использование не предусмотрено.'][languages.indexOf(lang)]:t('banner');
  const services=navGroup('services',navPage('trades','services')+btn('premiumRequest','nav','request')+btn('sos','sos_request')+navPage('track','track'));
  const orders=navGroup('orders',btn('publicCatalog','nav','catalog')+btn('premiumMarket','nav','market')+btn('basicPlan','nav','plans'));
  const info=navGroup('companyInfo',navPage('about','about')+navPage('process','process')+navPage('quality','quality')+navPage('FAQ','faq')+navPage('contact','contact'));
