@@ -96,7 +96,8 @@ with sync_playwright() as p:
             route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
             return
         data=req.post_data_json or {}
-        if "/auth/v1/token" in req.url: result={"access_token":fixture_token}
+        if data.get("action")=="pilot_intake_status": result={"enabled":False,"revision":"0","privacy_notice":""}
+        elif "/auth/v1/token" in req.url: result={"access_token":fixture_token}
         elif req.url.endswith("/auth/v1/user"):
             result={"factors":[{"id":factor_id,"status":"verified","factor_type":"totp"}]}
         elif req.url.endswith("/factors/"+factor_id+"/challenge"):
@@ -230,7 +231,8 @@ with sync_playwright() as p:
             route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
             return
         data=req.post_data_json
-        if "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
+        if data.get("action")=="pilot_intake_status": result={"enabled":False,"revision":"0","privacy_notice":""}
+        elif "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
         elif data.get("action")=="team":
             op=data["data"]["op"]
             if op=="identity": result={"owner":False,"staff_role":"researcher"}
@@ -262,7 +264,8 @@ with sync_playwright() as p:
             route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
             return
         data=req.post_data_json
-        if "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
+        if data.get("action")=="pilot_intake_status": result={"enabled":False,"revision":"0","privacy_notice":""}
+        elif "/auth/v1/token" in req.url: result={"access_token":"fixture.token"}
         elif data.get("action")=="team": result={"owner":False,"staff_role":None}
         elif data.get("action")=="me": result={"owner":False,"company":None,"terms_version":"STAGING-v1"}
         elif req.url.endswith("/rest/v1/rpc/gw_erp_portal_docs_customer"): result={"test_only":True,"job_id":jobid,"rows":[]}
@@ -330,7 +333,7 @@ with sync_playwright() as p:
     page.locator("form[data-form=guest_track] button").click()
     expect(page.locator("#app [role=status]")).to_be_visible()
     assert guest_calls==["submit_guest","guest_status"],guest_calls
-    # Direct code-free test requires no manual contact entry.
+    # Direct code-free fictional test with explicitly entered contacts.
     page.locator("#nav button.brand").click()
     page.locator("#quicktrade").select_option("Elektro")
     page.locator("#quickzip").fill("56068")
@@ -349,6 +352,52 @@ with sync_playwright() as p:
     page.locator("form[data-form=restored_step] button").last.click()
     expect(page.get_by_text("Testanfrage erfolgreich im ERP gespeichert.",exact=False)).to_be_visible()
     assert guest_calls[-1]=="submit_guest"
+    # Real public inquiry form: mock network, no real data or email.
+    pilot_calls=[]
+    def mock_pilot(route):
+        req=route.request
+        if req.method=="OPTIONS":
+            route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"apikey, content-type, authorization"})
+            return
+        data=req.post_data_json
+        if data.get("action")=="pilot_intake_status":
+            result={"enabled":True,"revision":"123","privacy_notice":"Interne Browser-Testsimulation. Keine tatsächliche Übertragung. "*3}
+        elif data.get("action")=="pilot_intake_submit":
+            pilot_calls.append(data["data"])
+            assert data["data"]["name"]=="Individuell eingegebener Name"
+            assert data["data"]["email"]=="fixture@example.com"
+            assert data["data"]["phone"]=="01234567890"
+            assert data["data"]["privacy_ack"] is True
+            assert data["data"]["release_revision"]=="123"
+            result={"id":jobid,"guest":True,"pilot":True,"inquiry_number":"AN-2026-000001","receipt_state":"accepted"}
+        else: raise AssertionError(data)
+        route.fulfill(status=200,content_type="application/json",body=json.dumps(result),headers={"access-control-allow-origin":"*"})
+    page.unroute("https://fixture.supabase.co/**")
+    page.route("https://fixture.supabase.co/**",mock_pilot)
+    page.goto(BASE+"/marketplace-staging.html")
+    page.locator("#quicktrade").select_option("Elektro")
+    page.locator("#quickzip").fill("56068")
+    page.locator("#quickstart button").click()
+    page.locator("select[name=customer_type]").select_option("Privatperson")
+    page.locator("form[data-form=restored_step] button").last.click()
+    page.locator("input[name=title]").fill("Eigenes Vorhaben")
+    page.locator("select[name=start]").select_option("Flexibel")
+    page.locator("textarea[name=description]").fill("Fiktive Beschreibung")
+    page.locator("form[data-form=restored_step] button").last.click()
+    page.locator("form[data-form=restored_step] button").last.click()
+    for field in ("name","email","phone"):
+        expect(page.locator("input[name="+field+"]")).to_be_editable()
+        expect(page.locator("input[name="+field+"]")).to_have_value("")
+    expect(page.locator("input[name=guest_code]")).to_have_count(0)
+    expect(page.locator("select[name=public_mode]")).to_have_count(0)
+    page.locator("input[name=name]").fill("Individuell eingegebener Name")
+    page.locator("input[name=email]").fill("fixture@example.com")
+    page.locator("input[name=phone]").fill("01234567890")
+    page.locator("input[name=privacy]").check()
+    page.get_by_role("button",name="Anfrage unverbindlich absenden",exact=True).click()
+    expect(page.get_by_text("Ihre unverbindliche Anfrage wurde gespeichert.",exact=False)).to_be_visible()
+    expect(page.get_by_text("AN-2026-000001",exact=True)).to_be_visible()
+    assert len(pilot_calls)==1
     assert not errors,errors
     browser.close()
     print("Chromium browser: demo workflow, disabled gate, four languages, mocked signup/signin and owner sync passed.")

@@ -44,12 +44,11 @@ try:
         page.locator("form[data-form=restored_step] button").last.click()
         page.locator("input[name=name]").fill("Testfirma")
         page.locator("input[name=email]").fill("demo@example.invalid")
-        if page.locator("select[name=public_mode]").count():
-            page.locator("select[name=public_mode]").select_option("preview")
-        page.locator("input[name=privacy]").check()
-        page.locator("form[data-form=restored_step] button").last.click()
-        expect(page.get_by_text("Keine Daten wurden übertragen",exact=False)).to_be_visible()
-        page.locator("#app button[data-page=home]").click()
+        # The public inquiry route may now be open. Never submit to live cloud.
+        expect(page.locator("input[name=name]")).to_be_editable()
+        expect(page.locator("input[name=email]")).to_be_editable()
+        expect(page.locator("input[name=phone]")).to_be_editable()
+        page.locator("#nav button.brand").click()
         page.locator(".tradechoice[data-trade='Rohbau']").click()
         expect(page.locator("select[name=trade]")).to_have_value("Rohbau")
         page.locator("#nav button.brand").click()
