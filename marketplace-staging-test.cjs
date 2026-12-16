@@ -125,3 +125,15 @@ assert.equal(forecast([],'2026-12-16T00:00:00Z',45500000),null);
 const fixtureTrend=[1,3,5,8].map(n=>({measured_at:'2026-12-'+String(n).padStart(2,'0')+'T00:00:00Z',database_bytes:50000000+n*1000000}));
 assert.equal(forecast(fixtureTrend,'2026-12-16T00:00:00Z',66000000).daysTo85,359);
 console.log('Growth projection checks passed.');
+
+const commissionQuote=sliceFn('function gwCommissionQuote(','const gwCommissionEu=','gwCommissionQuote');
+const tariff=[[500000,40000],[1000000,60000],[2500000,137500],[5000000,262500],[10000000,500000],[25000000,1187500],[50000000,2250000],[100000000,4250000]];
+for(const [amount,fee] of tariff)assert.equal(commissionQuote(tariff,amount),BigInt(fee));
+assert.equal(commissionQuote(tariff,750000),50000n);
+assert.equal(commissionQuote(tariff,1750000),98750n);
+assert.equal(commissionQuote(tariff,499999),null);
+assert.equal(commissionQuote(tariff,100000001),null);
+assert.equal(commissionQuote(tariff,null),null);
+assert.equal(commissionQuote([[100,10],[200,15]],110),11n);
+assert.ok(ui.includes('gw_erp_commission_plan_write')&&ui.includes('gw_erp_commission_tariff_write')&&ui.includes('data-gw-commission-adopt'));
+console.log('15 commission tariff, interpolation, rounding and integration checks passed.');
