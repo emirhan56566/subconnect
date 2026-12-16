@@ -137,3 +137,32 @@ assert.equal(commissionQuote(tariff,null),null);
 assert.equal(commissionQuote([[100,10],[200,15]],110),11n);
 assert.ok(ui.includes('gw_erp_commission_plan_write')&&ui.includes('gw_erp_commission_tariff_write')&&ui.includes('data-gw-commission-adopt'));
 console.log('15 commission tariff, interpolation, rounding and integration checks passed.');
+
+// R21 – deterministic, network-free conversation data/queue fixtures.
+(async()=>{
+ const source=ui.slice(ui.indexOf('/* R21 · Gewerkora call assistant.'),ui.indexOf('function gwQuickShow(){'));
+ assert.ok(source.length>10000);
+ const fixture=`
+ const document={addEventListener(){},getElementById(){return null}},window={addEventListener(){}};
+ const opsCase='fixture-job',profile={owner:true},ownerSessionReady=true;
+ const calls=[];let fail=false;
+ const ownerSessionCheck=async()=>{};
+ const ownerActionRpc=async(name,p)=>{calls.push({name,p});if(fail)throw Error('fixture network error');return {recorded:true,internal_only:true,external_action:false,id:'session',revision:String(Number(p.p_expected)+1),status:p.p_section==='lv'?'pending':'applied',base:p.p_section==='lv'?p.p_base:'9',detail:p.p_section==='lv'?'Missing description':''};};
+ const gwOrderAmountCents=v=>{if(!/^\\d{1,9}(\\.\\d{1,2})?$/.test(String(v)))throw Error('invalid');const [a,b='']=String(v).split('.');return String(BigInt(a)*100n+BigInt(b.padEnd(2,'0')));};
+ `;
+ const c=new Function(fixture+source+'\nreturn {gwCallBudgetData,gwCallDraftValue,gwCallRevision,gwCallExtraNotes,gwCallSaveData,gwCallStatuses,gwCallSectionName,gwCallRpc,calls,context(c){gwCallCtx=c;},fail(v){fail=v;}};')();
+ assert.deepEqual(c.gwCallBudgetData({mode:'range',min:'10000',max:'12000.50',basis:'net',start:'2027-01-02',confirmed:'on'}),{mode:'range',min_cents:'1000000',max_cents:'1200050',basis:'net',financial_notes:'',start:'2027-01-02',end:'',latest_start:'',offer_due:'',timing:'',reason:'',confirmed_on:'',confirmed:false});
+ assert.equal(c.gwCallBudgetData({mode:'open',min:'10000',basis:'net'}).min_cents,'');
+ assert.equal(c.gwCallBudgetData({mode:'fixed',min:'123.45',max:'500'}).max_cents,'');
+ const d={contact:{revision:'3',value:{name:'Fiktiv'}},lv:{revision:'4',value:null},budget:{revision:'5',payload:{}},schedule:{revision:'6',value:{}},session:{id:'session',revision:'1',payload:{}}};
+ const ctx={job:'fixture-job',data:d};c.context(ctx);
+ assert.equal(c.gwCallRevision(d,'lv'),'4');assert.equal(c.gwCallRevision(d,'schedule'),'6');
+ assert.deepEqual(c.gwCallDraftValue(d,'contact',d.contact.value),{name:'Fiktiv'});
+ const contact=await c.gwCallSaveData(ctx,'contact',{name:'Fiktive Testperson'},'3');assert.equal(contact.status,'applied');assert.equal(d.contact.revision,'9');assert.equal(d.session.revision,'2');assert.equal(c.calls[0].name,'gw_erp_call_write');assert.equal(c.calls[0].p.p_base,'3');assert.equal(c.calls[0].p.p_expected,'1');
+ const lv=await c.gwCallSaveData(ctx,'lv',{description:'',positions:[]},'4');assert.equal(lv.status,'pending');assert.equal(d.lv.revision,'4');assert.equal(d.session.revision,'3');assert.deepEqual(c.gwCallDraftValue(d,'lv',{}),{description:'',positions:[]});assert.equal(c.gwCallStatuses(d).length,2);
+ const extras={answers:{Allgemein:{0:{question:'Was?',answer:'Fiktiv',status:'confirmed'},1:{question:'Entfällt?',answer:'Nein',status:'irrelevant'}}}};assert.equal(c.gwCallExtraNotes(extras,'Allgemein'),'Was? Fiktiv');
+ c.fail(true);await assert.rejects(c.gwCallSaveData(ctx,'contact',{name:'Fehlversuch'},'9'));assert.equal(d.contact.value.name,'Fiktive Testperson');assert.equal(d.session.revision,'3');
+ assert.ok(ui.includes('data-gw-call-open')&&ui.includes('gwCallHistoryPanel(callData)')&&ui.includes('gwCallTemplatePanel(options)')&&ui.includes('gw_erp_call_history'));
+ const migration=read('supabase/compliance-staging/erp-call-assistant.sql');assert.ok(migration.includes('require_lease()')&&migration.includes('enable row level security')&&migration.includes('lv_save_record')&&migration.includes('budget_record')&&migration.includes('process_work_write_record')&&migration.includes('case_contact_add')&&migration.includes('process_schedule_write'));
+ console.log('R21: Conversation draft, canonical mapping, revision, pending-data, failure and integration fixtures passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
