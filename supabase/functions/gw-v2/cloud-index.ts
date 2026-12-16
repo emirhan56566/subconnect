@@ -76,7 +76,11 @@ Deno.serve(async(req)=>{
   if(input?.action==="pilot_intake_status")return reply(200,await rpc("gw_pilot_intake_public",{p_action:"status",p_data:{}}),origin);
   if(input?.action==="pilot_intake_submit"){
     if(!input.data||typeof input.data!=="object"||Array.isArray(input.data))return reply(400,{error:"INVALID_INPUT"},origin);
-    return reply(200,await rpc("gw_pilot_intake_public",{p_action:"submit",p_data:input.data}),origin);
+    const result=await rpc("gw_pilot_intake_public",{p_action:"submit",p_data:input.data});
+    if(result?.pilot===true&&result?.guest===true&&result?.replayed!==true&&uuid.test(result.id||"")){
+      await sendTestReceipt(result.id,rpc,env("RESEND_API_KEY"));
+    }
+    return reply(200,result,origin);
   }
   // Owner operations require the same live AAL2 session lease as ERP RPCs.
   // Identity and me are bootstrap-only: the login UI must discover the owner before MFA.

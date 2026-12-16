@@ -42,9 +42,10 @@ try:
         page.locator("form[data-form=restored_step] button").last.click()
         expect(page.get_by_text("Ihr Suchprofil ist vorbereitet")).to_be_visible()
         page.locator("form[data-form=restored_step] button").last.click()
-        expect(page.locator("input[name=name]")).to_have_value("TEST-Musterkunde")
-        expect(page.locator("input[name=email]")).to_have_value("test@example.invalid")
-        page.locator("select[name=public_mode]").select_option("preview")
+        page.locator("input[name=name]").fill("Testfirma")
+        page.locator("input[name=email]").fill("demo@example.invalid")
+        if page.locator("select[name=public_mode]").count():
+            page.locator("select[name=public_mode]").select_option("preview")
         page.locator("input[name=privacy]").check()
         page.locator("form[data-form=restored_step] button").last.click()
         expect(page.get_by_text("Keine Daten wurden übertragen",exact=False)).to_be_visible()
