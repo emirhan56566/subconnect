@@ -86,6 +86,17 @@ with sync_playwright() as p:
     fixture_token="fixture."+base64.urlsafe_b64encode(json.dumps({"exp":int(time.time())+3600}).encode()).decode().rstrip("=")+".fixture"
     auth_state={"verified":False,"unlocked":False}
     owner_calls=[]
+    # A field's selected value changes before the server acknowledges a write.
+    # Wait for the specific operations response and the rendered success state;
+    # clicking another form while run() is busy intentionally does not submit it.
+    def save_erp(op, button):
+        with page.expect_response(lambda r: r.request.method=="POST"
+                and r.url.endswith("/functions/v1/gw-v2")
+                and (r.request.post_data_json or {}).get("action")=="operations"
+                and (r.request.post_data_json or {}).get("data",{}).get("op")==op) as saved:
+            button.click()
+        assert saved.value.status==200 and saved.value.json().get("ok") is True
+        expect(page.locator("#gw-action-toast.success")).to_contain_text("Erfolgreich gespeichert")
     unavailable_rpc={
         "gw_erp_case_quick_context","gw_erp_process_read","gw_erp_business_read","gw_erp_management_read",
         "gw_owner_case_dossier","gw_erp_case_data","gw_erp_lv_read","gw_erp_modules","gw_erp_call_read"
@@ -233,17 +244,24 @@ with sync_playwright() as p:
     page.locator("#gw-order-work-edit summary").click()
     page.locator("form[data-form='ops:case_save'] select[name=stage]").select_option("research")
     page.locator("form[data-form='ops:case_save'] input[name=next_action]").fill("Fiktive Recherche")
-    page.locator("form[data-form='ops:case_save'] button").click()
+    save_erp("case_save", page.locator("form[data-form='ops:case_save'] button"))
+    assert fixture_work["stage"]=="research" and fixture_work["next_action"]=="Fiktive Recherche"
     expect(page.locator("form[data-form='ops:case_save'] select[name=stage]")).to_have_value("research")
     page.locator(".gw-case-tabs button[data-erp-case-tab=communication]").click()
     expect(page.get_by_role("heading",name="E-Mail-Antworten und Anhänge der Auftragsakte",exact=True)).to_be_visible()
     page.locator("form[data-form='ops:note_add'] textarea").fill("Fiktive interne Notiz")
-    page.locator("form[data-form='ops:note_add'] button").click()
+    save_erp("note_add", page.locator("form[data-form='ops:note_add'] button"))
+    assert len(fixture_notes)==1 and fixture_notes[0]["body"]=="Fiktive interne Notiz"
     expect(page.locator("#gw-communication-notes").get_by_text("Fiktive interne Notiz",exact=False)).to_be_visible()
+    expect(page.locator("form[data-form='ops:note_add'] textarea")).to_have_value("")
     page.locator(".gw-case-tabs button[data-erp-case-tab=tasks]").click()
     page.locator("#gw-case-task-create input[name=title]").fill("Fiktive Aufgabe")
-    page.locator("#gw-case-task-create button").click()
+    save_erp("task_add", page.locator("#gw-case-task-create button"))
+    assert len(fixture_tasks)==1 and fixture_tasks[0]["title"]=="Fiktive Aufgabe"
     expect(page.get_by_text("Fiktive Aufgabe",exact=True)).to_be_visible()
+    page.locator(".gw-case-tabs button[data-erp-case-tab=communication]").click()
+    expect(page.locator("#gw-communication-notes").get_by_text("Fiktive interne Notiz",exact=False)).to_be_visible()
+    page.locator(".gw-case-tabs button[data-erp-case-tab=tasks]").click()
     expect(page.get_by_role("heading",name="Aufgabenabhängigkeiten & Reihenfolge",exact=True)).to_be_visible()
     page.locator(".gw-case-tabs button[data-erp-case-tab=budget]").click()
     expect(page.get_by_role("heading",name="Meilensteine, Nachträge & Abweichungen",exact=True)).to_be_visible()
