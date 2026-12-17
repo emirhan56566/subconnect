@@ -59,6 +59,8 @@ try:
         expect(page.locator("form[data-form=restored_sos] input[name=phone]")).to_be_visible()
         expect(page.locator("form[data-form=restored_sos] input[name=deadline]")).to_be_visible()
         page.locator("#nav button.brand").click()
+        expect(page.locator(".home-hero h1")).to_be_visible()
+        expect(page.locator("#notice")).not_to_have_text("Laden …")
         with page.expect_response(lambda r:"oyyvkppkqtermfzqbbeb.supabase.co/functions/v1/gw-v2" in r.url and r.request.method=="POST" and r.request.post_data_json.get("action")=="catalog") as resp:
             page.locator(".nav-direct button[data-id=catalog]").click()
         assert resp.value.status==200,resp.value.status
@@ -72,6 +74,8 @@ try:
         p2=next_resp.value.json()
         assert p2['page']==2 and p2['locked']==0 and len(p2['items'])==50
         assert not {j['id'] for j in catalog['items']} & {j['id'] for j in p2['items']}
+        expect(page.locator('button[data-action=catalog_page][data-id="1"]')).to_be_visible()
+        expect(page.locator("#notice")).not_to_have_text("Laden …")
         expect(page.get_by_role("heading",name="Öffentliche Aufträge")).to_be_visible()
         page.locator("#gw-menu").click()
         page.locator("#lang").select_option("en")

@@ -97,6 +97,13 @@ with sync_playwright() as p:
             return
         data=req.post_data_json or {}
         if data.get("action")=="pilot_intake_status": result={"enabled":False,"revision":"0","privacy_notice":""}
+        elif data.get("action")=="centers": result=[]
+        elif data.get("action")=="catalog":
+            assert not req.headers.get("authorization"),"Public catalog must not need authentication"
+            f=data["data"]; page_no=int(f.get("page",1))
+            ids=list(range(1,52)) if not f.get("country") else [51]
+            rows=[{"id":str(i),"source":"TED","source_url":"https://ted.europa.eu/en/notice/-/detail/"+str(i)+"-2026","title":"Fiktive Ausschreibung "+str(i),"sector":"construction","region":"DEU","description":"Synthetische Leistungsbeschreibung","deadline":"2027-12-31","cpv_codes":["45000000"]} for i in ids[(page_no-1)*50:page_no*50]]
+            result={"items":rows,"total":len(ids),"locked":0,"access":"free","page":page_no,"page_size":50}
         elif "/auth/v1/token" in req.url: result={"access_token":fixture_token}
         elif req.url.endswith("/auth/v1/user"):
             result={"factors":[{"id":factor_id,"status":"verified","factor_type":"totp"}]}
@@ -192,6 +199,22 @@ with sync_playwright() as p:
     expect(page.locator("#quicktrade")).to_be_visible()
     expect(page.locator("#quickzip")).to_be_visible()
     expect(page.locator("#quickstart .muted")).to_contain_text("Testbetrieb")
+    # Deterministic guest catalog regression, independent of external source availability.
+    page.locator(".nav-direct button[data-id=catalog]").click()
+    expect(page.get_by_text("51 Treffer",exact=True)).to_be_visible()
+    expect(page.get_by_role("link",name="Originalausschreibung")).to_have_count(50)
+    expect(page.locator("button[data-id=plans]")).to_have_count(0)
+    page.locator('button[data-action=catalog_page][data-id="2"]').click()
+    expect(page.get_by_role("heading",name="Fiktive Ausschreibung 51")).to_be_visible()
+    expect(page.get_by_role("link",name="Originalausschreibung")).to_have_count(1)
+    expect(page.locator('button[data-action=catalog_page][data-id="3"]')).to_have_count(0)
+    page.locator("input[name=country]").fill("DEU")
+    page.locator("form[data-form=catalog_search] button").click()
+    expect(page.get_by_text("1 Treffer",exact=True)).to_be_visible()
+    expect(page.get_by_role("link",name="Originalausschreibung")).to_have_count(1)
+    expect(page.locator('button[data-action=catalog_page]')).to_have_count(0)
+    page.locator("#nav button.brand").click()
+    expect(page.locator(".home-hero h1")).to_be_visible()
     page.locator("#gw-menu").click()
     page.locator("#gw-navlinks button[data-id=login]").click()
     page.locator("input[name=email]").fill("fixture@example.invalid")
@@ -406,7 +429,7 @@ with sync_playwright() as p:
     expect(page.get_by_text("AN-2026-000001",exact=True)).to_be_visible()
     assert len(pilot_calls)==1
     expect(page.locator('#issued-guest-code')).to_have_value(pilot_calls[0]['code'])
-    page.goto(BASE+'/marketplace-staging.html#track')
+    page.goto(BASE+'/marketplace-staging.html?fixture=track#track')
     expect(page.locator('form[data-form=guest_track] input[name=code]')).to_be_visible()
     assert not errors,errors
     browser.close()
