@@ -88,7 +88,7 @@ with sync_playwright() as p:
     owner_calls=[]
     unavailable_rpc={
         "gw_erp_case_quick_context","gw_erp_process_read","gw_erp_business_read","gw_erp_management_read",
-        "gw_owner_case_dossier","gw_erp_case_data","gw_erp_lv_read","gw_erp_modules"
+        "gw_owner_case_dossier","gw_erp_case_data","gw_erp_lv_read","gw_erp_modules","gw_erp_call_read"
     }
     def mock_ops(route):
         req=route.request

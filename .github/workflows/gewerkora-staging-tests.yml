@@ -51,6 +51,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           python tests/gw-v2-browser.py
       - name: Actual cloud staging browser smoke test
+        if: always()
         run: |
           python -m py_compile start-gewerkora-staging.py tests/gw-v2-cloud-browser.py
           python tests/gw-v2-cloud-browser.py
