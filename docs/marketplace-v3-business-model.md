@@ -1,4 +1,7 @@
 # Gewerkora 3.0 – Geschäftsmodell und Datenquellen
+
+> Historischer Stand. Seit 17.12.2026 gilt für den öffentlichen Katalog [das kostenlose Modell](marketplace-v3-12-free-catalog.md); Basic, Preis und Bezahlschranke sind abgelöst. Die folgenden älteren Festlegungen und Testberichte bleiben als Historie erhalten.
+
 Stand 12.12.2026. Beschluss aus Nutzeranweisung: öffentliche, automatisch aggregierte Ausschreibungen + separates provisionspflichtiges Premium für eigene Kundenanfragen / SOS / persönliche Fachbetriebssuche. Ersetzt die bisherige alleinige Provisionsstrategie, nicht die Anforderungen an geschützte Freigaben.
 ## Produkt
 - Free: die ersten zehn aktiven öffentlichen Ausschreibungen nach stabiler serverseitiger Sortierung (neueste Freigabe, dann ID), Filter nur innerhalb dieser zehn; kein Abruf weiterer Seiten. Zähler für gesperrte Ausschreibungen; keine Titel, IDs oder Links der gesperrten Aufträge im Browser. Öffentliche Originalquellen bleiben kostenlos und unabhängig erreichbar. Kein exklusiver Anspruch auf öffentliche Aufträge.

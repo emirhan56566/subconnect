@@ -19,12 +19,11 @@ begin
  s:=public.gw_v310_customer(a,'request',jsonb_build_object('job_id',j));
  if jsonb_array_length(s->'messages')<>2 or s->'job'->>'urgency'<>'Innerhalb von 24 Stunden' then raise exception 'SOS detail/thread failed';end if;
  if (public.gw_v310_customer(a,'my_requests','{}')->'items'->0->>'unread')::int<>0 then raise exception 'read failed';end if;
- perform public.gw_v32_account(o,'grant_test_basic',jsonb_build_object('user_id',a,'days',1));
- if not gewerkora_v2.basic_active(a) then raise exception 'Basic missing';end if;
+ if public.gw_v32_account(a,'account','{}')->>'catalog_access'<>'free' then raise exception 'Free catalog missing';end if;
  perform public.gw_v310_customer(o,'disable',jsonb_build_object('user_id',a));
- if public.gw_v2_cloud_allowed(a) or gewerkora_v2.basic_active(a) then raise exception 'revocation failed';end if;
+ if public.gw_v2_cloud_allowed(a) then raise exception 'revocation failed';end if;
  reset role;raise sqlstate 'PZ001' using message='rollback';
  exception when sqlstate 'PZ001' then null;
  end;
 end $$;
-select 'SOS customer intake, private request list, isolation, messaging, unread status, test Basic and revocation passed; rolled back' as result;
+select 'SOS customer intake, private request list, isolation, messaging, unread status, free catalog and test access revocation passed; rolled back' as result;

@@ -63,15 +63,23 @@ try:
             page.locator(".nav-direct button[data-id=catalog]").click()
         assert resp.value.status==200,resp.value.status
         catalog=resp.value.json()
-        assert len(catalog['items'])==10 and catalog['locked']>0 and not catalog['basic']
+        assert len(catalog['items'])==50 and catalog['locked']==0 and catalog['access']=='free'
+        assert catalog['total']>50 and catalog['page']==1
+        expect(page.get_by_text("Alle verfügbaren öffentlichen Ausschreibungen und Originallinks kostenlos, ohne Abo und ohne Anmeldung.")).to_be_visible()
+        assert page.locator("a[target=_blank][href^='https://']").count()>0
+        with page.expect_response(lambda r:"oyyvkppkqtermfzqbbeb.supabase.co/functions/v1/gw-v2" in r.url and r.request.method=="POST" and r.request.post_data_json.get("action")=="catalog") as next_resp:
+            page.locator('button[data-action=catalog_page][data-id="2"]').click()
+        p2=next_resp.value.json()
+        assert p2['page']==2 and p2['locked']==0 and len(p2['items'])==50
+        assert not {j['id'] for j in catalog['items']} & {j['id'] for j in p2['items']}
         expect(page.get_by_role("heading",name="Öffentliche Aufträge")).to_be_visible()
         page.locator("#gw-menu").click()
         page.locator("#lang").select_option("en")
         expect(page.get_by_role("heading",name="Public tenders")).to_be_visible()
         page.locator("#gw-menu").click()
         page.locator(".nav-group summary").filter(has_text="Marketplace").click()
-        page.locator(".nav-sub button[data-id=plans]").click()
-        expect(page.get_by_text("Subscription payments are disabled in staging.")).to_be_visible()
+        expect(page.locator(".nav-sub button[data-id=plans]")).to_have_count(0)
+        expect(page.get_by_text("All available public tenders and original links are free, without a subscription or sign-in.")).to_be_visible()
         page.locator("#nav button.brand").click()
         expect(page.locator(".tradechoice")).to_have_count(18)
         page.locator("#gw-menu").click()
@@ -80,7 +88,7 @@ try:
         expect(page.get_by_role("heading",name="Forgot password")).to_be_visible()
         assert not errors,errors
         browser.close()
-        print("Restored homepage, 18 trade tiles, local four-step draft, SOS fields, cloud catalog, language and Basic tested.")
+        print("Restored homepage, 18 trade tiles, local four-step draft, SOS fields, cloud catalog, language and free catalog pagination tested.")
 finally:
     proc.terminate()
     proc.wait(timeout=10)

@@ -83,6 +83,14 @@ Deno.serve(async(req)=>{
     }
     return reply(200,result,origin);
   }
+  // Public, read-only catalogue: no account, payment or owner lease required.
+  if(input?.action==="catalog"){
+    const d=input.data||{};
+    const page=Number.isSafeInteger(d.page)?Math.max(1,Math.min(10000,d.page)):1;
+    const filters=Object.fromEntries(["query","sector","cpv","country","city","radius","center_country","center_city"].map(k=>[k,String(d[k]??"").slice(0,100)]));
+    return reply(200,await rpc("gw_v32_catalog",{p_actor:null,p_page:page,p_filters:filters}),origin);
+  }
+  if(["subscribers","grant_test_basic","revoke_test_basic","basic_price"].includes(input?.action))return reply(410,{error:"SUBSCRIPTION_RETIRED"},origin);
   // Owner operations require the same live AAL2 session lease as ERP RPCs.
   // Identity and me are bootstrap-only: the login UI must discover the owner before MFA.
   const caller=req.headers.has("authorization")?await verifiedUser(req):null;
@@ -95,7 +103,7 @@ Deno.serve(async(req)=>{
     }
   }
 
-  if(["account","subscribers","grant_test_basic","revoke_test_basic","searches","save_search","delete_search","tender_alerts","read_tender_alert"].includes(input?.action)){
+  if(["account","searches","save_search","delete_search","tender_alerts","read_tender_alert"].includes(input?.action)){
     const user=caller;
     if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
@@ -111,19 +119,6 @@ Deno.serve(async(req)=>{
     if(input.action==="quality")return reply(200,await rpc("gw_v34_quality",{p_actor:user.id}),origin);
     if(["alert_preferences","set_alert_preferences"].includes(input.action))return reply(200,await rpc("gw_v34_alert_preferences",{p_actor:user.id,p_action:input.action,p_data:input.data||{}}),origin);
     return reply(200,await rpc("gw_v34_customer",{p_actor:user.id,p_action:input.action,p_data:input.data||{}}),origin);
-  }
-  if(input?.action==="catalog"){
-    let actor=null;
-    if(req.headers.has("authorization")){
-      const user=caller;
-      if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
-      if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
-      actor=user.id;
-    }
-    const d=input.data||{};
-    const page=Number.isSafeInteger(d.page)?Math.max(1,Math.min(10000,d.page)):1;
-    const filters=Object.fromEntries(["query","sector","cpv","country","city","radius","center_country","center_city"].map(k=>[k,String(d[k]??"").slice(0,100)]));
-    return reply(200,await rpc("gw_v32_catalog",{p_actor:actor,p_page:page,p_filters:filters}),origin);
   }
   if(input?.action==="guest_intake"){
     const d=input.data||{};
@@ -198,12 +193,6 @@ Deno.serve(async(req)=>{
     if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
     const d=input.data||{};
     return reply(200,await rpc("gw_v3_premium_request",{p_actor:user.id,p_kind:d.kind,p_title:d.title,p_sector:d.sector,p_region:d.region,p_description:d.description,p_budget:d.budget_cents,p_name:d.name,p_email:user.email}),origin);
-  }
-  if(input?.action==="basic_price"){
-    const user=caller;
-    if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
-    if(!(await rpc("gw_v2_cloud_allowed",{p_actor:user.id})))return reply(403,{error:"TESTER_NOT_APPROVED"},origin);
-    return reply(200,await rpc("gw_v3_set_price",{p_actor:user.id,p_price:input.data?.price_cents}),origin);
   }
   const user=caller;
   if(!user)return reply(401,{error:"AUTH_REQUIRED"},origin);
