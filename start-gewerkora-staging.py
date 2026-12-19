@@ -16,6 +16,7 @@ FILES = {
     "/": ("marketplace-staging.html","text/html; charset=utf-8"),
     "/marketplace-staging.html": ("marketplace-staging.html","text/html; charset=utf-8"),
     "/marketplace-staging.js": ("marketplace-staging.js","application/javascript; charset=utf-8"),
+    "/admin-users.js": ("admin-users.js","application/javascript; charset=utf-8"),
 }
 print("Gewerkora – isolierter Cloud-Testbetrieb")
 print("Publishable Key: https://supabase.com/dashboard/project/oyyvkppkqtermfzqbbeb/settings/api-keys")
