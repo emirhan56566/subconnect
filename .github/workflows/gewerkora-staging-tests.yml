@@ -28,6 +28,7 @@ jobs:
         run: |
           node marketplace-test.js
           node marketplace-staging-test.cjs
+          node --test tests/gw-admin-users.test.mjs tests/gw-account-password.test.cjs
       - name: Disposable PostgreSQL integration
         env:
           PGPASSWORD: local_test_only

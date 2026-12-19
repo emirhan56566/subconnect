@@ -1,0 +1,25 @@
+// Owner-only ERP account administration. The separate Edge function enforces the real access control.
+let gwAdminUsersPage=1, gwAdminUsersFeedback='';
+const gwAdminUserErrors={MAIL_DISABLED:'Auth-Mailversand ist noch nicht freigegeben.',MAIL_UNAVAILABLE:'Der Maildienst hat die Anfrage nicht angenommen. Bitte SMTP und Auth-Protokoll prüfen.',AUTH_UNAVAILABLE:'Benutzerverwaltung derzeit nicht erreichbar. Bitte später erneut prüfen.',RATE_LIMIT:'Zu viele Mailanfragen. Bitte warten und nicht automatisch erneut senden.',INVITE_CONFLICT:'Einladung nicht möglich. Prüfe, ob das Konto bereits existiert oder die Adresse zulässig ist.',USER_NOT_FOUND:'Benutzer nicht gefunden.',USER_NOT_ELIGIBLE:'Dieses Konto ist nicht bestätigt oder gesperrt.',OWNER_PROTECTED:'Das Inhaberkonto wird hier nicht verändert.',OWNER_REQUIRED:'Inhabersitzung nicht gültig. Bitte erneut anmelden.'};
+async function gwAdminUserRequest(action,data={}){
+ if(!cfg.hosted||base!=='https://oyyvkppkqtermfzqbbeb.supabase.co'||!profile?.owner||!ownerSessionReady||!token)throw Error('OWNER_REQUIRED');
+ const r=await fetch(base+'/functions/v1/gw-admin-users',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,...data}),cache:'no-store',signal:AbortSignal.timeout(18000)});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'AUTH_UNAVAILABLE');return d;
+}
+function gwUserAdminStatus(u){return u.own?'Inhaber · geschützt':u.banned?'Gesperrt':u.confirmed?'E-Mail bestätigt':'Einladung / Bestätigung offen';}
+async function gwUserAdminPanel(){
+ let d;try{d=await gwAdminUserRequest('list',{page:gwAdminUsersPage});if(!Array.isArray(d.users))throw Error('AUTH_UNAVAILABLE');}catch(e){return card('Benutzerverwaltung','<p role="alert">'+esc(gwAdminUserErrors[e.message]||'Benutzerverwaltung derzeit nicht verfügbar.')+'</p>'+opButton('Erneut laden','erp_app','erp_users',true));}
+ const enabled=d.mail_enabled===true;
+ const feedback=gwAdminUsersFeedback;gwAdminUsersFeedback='';
+ const invitation='<form data-form="gw_admin_invite"><label>E-Mail-Adresse<input name="email" type="email" maxlength="254" autocomplete="off" required '+(!enabled?'disabled':'')+'></label><p class="muted">Das Konto erhält eine Einladung und legt sein Passwort selbst fest. Es erhält dadurch keine ERP-, Mitarbeiter- oder Inhaberrechte.</p><label><input type="checkbox" name="confirm" required '+(!enabled?'disabled':'')+'> Einladung an diese Adresse ausdrücklich versenden</label><button '+(!enabled?'disabled':'')+'>Benutzer einladen</button></form>';
+ const rows=d.users.map(u=>'<div class="ops-task"><div><strong>'+esc(u.email)+'</strong><p>'+esc(gwUserAdminStatus(u))+'</p>'+(u.created_at?'<small>Erstellt: '+esc(new Date(u.created_at).toLocaleDateString('de-DE'))+'</small>':'')+'</div>'+(!u.own&&!u.banned&&u.confirmed?'<form data-form="gw_admin_reset" data-id="'+esc(u.id)+'"><label><input type="checkbox" name="confirm" required '+(!enabled?'disabled':'')+'> Reset-Mail bestätigen</label><button class="alt" '+(!enabled?'disabled':'')+'>Passwort-Reset senden</button></form>':'')+'</div>').join('');
+ return '<div class="ops-head"><h1>Benutzerverwaltung</h1><p>Konten anlegen, Einladungen verschicken und Passwörter sicher zurücksetzen.</p></div>'+(feedback?'<p role="status">'+esc(feedback)+'</p>':'')+(!enabled?card('Mailversand nicht freigegeben','<p>Die Benutzerliste ist verfügbar. Einladungen und Reset-Mails bleiben deaktiviert, bis der Staging-Auth-Maildienst und die sichere Rücksprungadresse eingerichtet und ausdrücklich freigegeben sind.</p>'):'')+card('Neuen Benutzer anlegen',invitation)+card('Benutzerkonten · Seite '+gwAdminUsersPage,rows||'<p>Keine E-Mail-Konten auf dieser Seite.</p>')+'<div class="row">'+(gwAdminUsersPage>1?opButton('Zurück','gw_admin_users_page',String(gwAdminUsersPage-1),true):'')+(d.has_more?opButton('Weitere Benutzer','gw_admin_users_page',String(gwAdminUsersPage+1),true):'')+opButton('Aktualisieren','erp_app','erp_users',true)+'</div>'+card('Berechtigungen separat vergeben','<p>Nach der E-Mail-Bestätigung kann der Benutzer wie bisher als Testkunde oder Mitarbeiter freigeschaltet werden. Die Inhaberrolle bleibt geschützt.</p>'+opButton('Kundenfreigabe','erp_app','customers',true)+opButton('Mitarbeiter','erp_app','team',true));
+}
+async function gwAdminUserSubmit(action,id,data){
+ if(data.confirm!=='on')throw Error('error');
+ try{
+  const r=action==='gw_admin_invite'?await gwAdminUserRequest('invite',{email:data.email,confirmed:true}):await gwAdminUserRequest('reset',{user_id:id,confirmed:true});
+  if(r.accepted!==true)throw Error('AUTH_UNAVAILABLE');
+  gwAdminUsersFeedback=action==='gw_admin_invite'?'Einladung vom Auth-Maildienst angenommen. Die Zustellung ist nicht bestätigt.':'Reset-Anfrage vom Auth-Maildienst angenommen. Die Zustellung ist nicht bestätigt.';
+ }catch(e){gwAdminUsersFeedback=gwAdminUserErrors[e.message]||'Anfrage nicht bestätigt. Bitte Benutzerstatus prüfen; nicht automatisch erneut senden.';}
+}
