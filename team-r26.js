@@ -3,7 +3,7 @@ const steps=[["1","1","Anfrageeingang","request","Anfrage erfasst","Vorgang mit 
 const roles={
 'Vertrieb':['1-18,20,22,25','1,4,5,6,9,14,15','7,16,18,19'],
 'Buchhaltung':['2,6,16,18-21,25-35','31','21,33'],
-'Auftragsmanagement':['1-35','1,4-26,31,33-35',''],
+'Auftragsmanagement':['1-35','1,3-26,31-35',''],
 'Teamleitung':['1-35','22-25,34,35','', '1,4-21,26,31,33'],
 'Recherche':['1,7,11-16','11,13,14,15','12,16'],
 'Kundenservice':['1-10,15,18,22-26','1,4,5,9,24','6,22'],
@@ -37,7 +37,11 @@ const api=async(op,d={})=>{
  const v=await res.json();if(!res.ok)throw Error(v.message||'Keine Berechtigung');return v}
 class Team extends HTMLElement{
  connectedCallback(){this.page=this.getAttribute('page');this.accountSection=0;this.onclick=e=>this.click26(e);this.onsubmit=e=>this.submit26(e);this.onchange=e=>this.change26(e);this.oninput=e=>{if(e.target.name==='search')this.search(e.target.value)};this.load()}
- async load(msg=''){this.innerHTML='<p>Teambereich wird geladen …</p>';try{this.o=await api('overview');this.knowledge=await work27('knowledge').catch(()=>null);this.me=this.o.people.find(p=>p.uid===this.o.actor);this.names=Object.fromEntries(this.o.people.map(p=>[p.uid,p.name]));if(this.job&&this.page==='r26_jobs')this.case=await api('case',{job:this.job});this.draw(msg)}catch(e){this.innerHTML='<p>'+E(e.message)+'</p>'+btn('reload','Neu laden')}}
+ async load(msg=''){this.innerHTML='<p>Teambereich wird geladen …</p>';try{this.o=await api('overview');this.knowledge=await work27('knowledge').catch(()=>null);this.me=this.o.people.find(p=>p.uid===this.o.actor);this.names=Object.fromEntries(this.o.people.map(p=>[p.uid,p.name]));if(this.job&&this.page==='r26_jobs'){
+ this.case=await api('case',{job:this.job})
+ this.tasks28=[]
+ if(!this.case.pilot&&this.case.steps.some(x=>x.ord===32&&!x.done&&x.right==='direct'))this.tasks28=await rpc29('gw_staff28',{p_job:this.job,p_step:32})
+ }this.draw(msg)}catch(e){this.innerHTML='<p>'+E(e.message)+'</p>'+btn('reload','Neu laden')}}
  draw(msg=''){let o=this.o
  this.innerHTML='<style>gw-team{display:block;color:#19354a;max-width:1180px;margin:18px auto}gw-team article,gw-team details{background:white;border:1px solid #d5e0e6;border-radius:14px;padding:16px;margin:10px 0;overflow-wrap:anywhere}gw-team .rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;align-items:end}gw-team label{display:block;font-size:14px;margin:5px 0}gw-team input:not([type=checkbox]),gw-team select,gw-team textarea{width:100%;padding:10px;background:#f7fafb;color:#15394a;border:1px solid #bccfd8;border-radius:8px}gw-team button{background:#125d68;color:white;border:0;border-radius:9px;padding:10px 14px;margin:4px;cursor:pointer}gw-team button:hover{background:#16354f}gw-team summary{cursor:pointer;font-weight:650}gw-team .b{display:inline-block;font-size:13px;border-radius:8px;padding:5px 9px;margin:4px;background:#e6eefb;color:#194988}gw-team .b1{color:#146045;background:#d9f6e8}gw-team .b2{background:#fff0c8;color:#825300}gw-team .b3{background:#ffe5e4;color:#9e2926}gw-team pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f4f8fa;padding:12px}gw-team .tree{border-left:3px solid #47969a;padding-left:14px;margin-left:10px}gw-team h2{margin-top:20px}</style><nav>'+each(keys(tabs).filter(i=>o.owner?i!=='r26_profile'&&i!=='r26_learn':i!=='r26_people'&&(o.leader||i!=='r26_team')),i=>this.page===i?badge(tabs[i],1):btn('page',tabs[i],i))+'</nav><h2>'+E(tabs[this.page])+'</h2><p role="status">'+E(msg)+'</p>'+this[this.page.slice(4)]()
  if(!o.owner&&o.personal?.data?.alerts!==false){
@@ -49,11 +53,12 @@ class Team extends HTMLElement{
  if(!m)return '<gw-invites></gw-invites>'+'<h3>Rollen vorab ansehen</h3>'+each(keys(roles),r=>'<details><summary>'+E(r)+'</summary>'+this.preview(recommend(r))+'</details>')
  this.uid=m.uid;let c=m.cfg||{},role=c.role||'Assistenz',rights=c.rights||recommend(role),others={'':'Keine Zuordnung',...this.names};delete others[m.uid]
  return '<gw-invites></gw-invites>'+sel('person','Konto',this.names,m.uid)+badge(m.active?'Aktiv':'Im Mitarbeiterbereich deaktiviert',m.active?1:3)+badge(m.released?'Freigegeben':'Freigabe ausstehend',m.released?1:2)+badge(m.passed?'Schulung bestanden':'Schulung offen',m.passed?1:2)+
- box('Rollenprofil',form('configure',sel('role','Position · setzt die Empfehlungen neu',opts(keys(roles)),role)+sel('type','Beschäftigung',opts(types),c.type)+field('department','Abteilung','text',c.department,true)+field('team','Team','text',c.team,true)+sel('boss','Berichtet an',others,c.boss)+sel('scope','Sichtbereich',opts(['Eigene','Team','Abteilung','Alle']),c.scope)+field('leader','Teamleitung','checkbox',c.leader)+field('enabled','Aktiv · Abwahl sperrt auch den Mitarbeiterzugang','checkbox',c.enabled??true)+field('limit','Betragsgrenze in Cent · leer ohne Grenze','number',c.limit)+sel('required','Erforderlicher Nachweis',{'':'Keiner',Ausweis:'Identitätsnachweis',Gewerbeanmeldung:'Gewerbeanmeldung',Vertrag:'Vertrag'},c.required)+sel('deputy','Vertretung mit eigenen Rechten',others,c.deputy)+field('start','Vertretung ab','date',c.start)+field('end','Vertretung bis','date',c.end)+sel('template','Vorlage laden',{'':'Rollenempfehlung',...opts(o.presets.map(t=>t.name))})+field('preset','Auch als Vorlage speichern')+'<div style="grid-column:1/-1">Änderungen erfordern eine erneute Freigabe. Finanzaktionen 27–30 bleiben dem Inhaber vorbehalten. Die bisherigen Aufgabenrechte bleiben separat bestehen.</div>'+each(steps,([n,p,t,k,l])=>sel('r'+n,n+' · '+l,+n>=27&&+n<=30?{none:levels.none,read:levels.read}:levels,rights[n-1]))+'<div style="grid-column:1/-1">'+btn('preview','Sicht simulieren')+'<div id="view26"></div></div>','Profil speichern',m.uid))+form('release','','Operativen Zugriff freigeben',m.uid)}
+ box('Rollenprofil',form('configure',sel('role','Position · setzt die Empfehlungen neu',opts(keys(roles)),role)+sel('type','Beschäftigung',opts(types),c.type)+field('department','Abteilung','text',c.department,true)+field('team','Team','text',c.team,true)+sel('boss','Berichtet an',others,c.boss)+sel('scope','Sichtbereich',opts(['Eigene','Team','Abteilung','Alle']),c.scope)+field('leader','Teamleitung','checkbox',c.leader)+field('enabled','Aktiv · Abwahl sperrt auch den Mitarbeiterzugang','checkbox',c.enabled??true)+field('finance28','Testfinanzen · Simulation für Schritte 27–30 erlauben','checkbox',c.finance28)+field('mail29','Post & Dokumente in zugewiesenen Akten bearbeiten','checkbox',c.mail29)+field('limit','Betragsgrenze in Cent · leer ohne Grenze','number',c.limit)+sel('required','Erforderlicher Nachweis',{'':'Keiner',Ausweis:'Identitätsnachweis',Gewerbeanmeldung:'Gewerbeanmeldung',Vertrag:'Vertrag'},c.required)+sel('deputy','Vertretung mit eigenen Rechten',others,c.deputy)+field('start','Vertretung ab','date',c.start)+field('end','Vertretung bis','date',c.end)+sel('template','Vorlage laden',{'':'Rollenempfehlung',...opts(o.presets.map(t=>t.name))})+field('preset','Auch als Vorlage speichern')+'<div style="grid-column:1/-1">Änderungen erfordern eine erneute Freigabe. Testfinanzen erfordern zusätzlich „Bearbeiten“ für jeden freigegebenen Schritt. Post & Dokumente benötigen Bearbeiten in Schritt 1 und 3. Die bisherigen Aufgabenrechte bleiben separat bestehen.</div>'+each(steps,([n,p,t,k,l])=>sel('r'+n,n+' · '+l,+n>=27&&+n<=30?{none:levels.none,read:levels.read,direct:'Bearbeiten · nur Simulation'}:levels,rights[n-1]))+'<div style="grid-column:1/-1">'+btn('preview','Sicht simulieren')+'<div id="view26"></div></div>','Profil speichern',m.uid))+form('release','','Operativen Zugriff freigeben',m.uid)}
  preview(rights){return each(steps.filter(s=>rights[s[0]-1]!=='none'),s=>'<p>'+E(s[4])+badge(levels[rights[s[0]-1]])+'</p>')||'Kein Aktenzugriff'}
  change26(e){let f=e.target.form,n=e.target.name,v=e.target.value
  if(n==='person'){this.uid=v;this.draw()}
- if(n==='role'||n==='template'){let rights=n==='template'&&v?this.o.presets.find(t=>t.name===v).rights:recommend(f.elements.role.value)
+ if(n==='finance28'){for(let i=27;i<=30;i++)f.elements['r'+i].value=e.target.checked?'direct':'read'}
+ if(n==='role'||n==='template'){f.elements.finance28.checked=false;f.elements.mail29.checked=false;let rights=n==='template'&&v?this.o.presets.find(t=>t.name===v).rights:recommend(f.elements.role.value)
  steps.forEach(([i])=>f.elements['r'+i].value=+i>=27&&+i<=30&&rights[i-1]!=='none'?'read':rights[i-1])
  if(n==='role'){f.elements.template.value='';f.elements.leader.checked=['Teamleitung','Projektleitung'].includes(v);f.elements.scope.value=f.elements.leader.checked?'Team':'Eigene'}
  this.querySelector('#view26').innerHTML=''}
@@ -78,9 +83,19 @@ class Team extends HTMLElement{
 
  jobs(){let o=this.o,s=this.case
  if(!this.job)return box('Meine Akten',each(o.jobs,j=>btn('job',j.title+' · '+j.region,j.id))||'Keine Akten sichtbar. Bitte Freigabe und Zuweisung prüfen.')+box('Fristen',this.assignments())+box('Prüfungen',this.queue()||'Keine offenen Prüfungen')
- return btn('job','Alle Akten')+badge(o.jobs.find(j=>j.id===this.job)?.title)+badge(s.steps.filter(x=>x.done).length+' / '+s.steps.length+' sichtbare Schritte',s.closed?1:0)+(s.pilot?badge('Pilotregeln aktiv',2):'')+(s.closed?badge('Abgeschlossen',1):'')+each(s.steps,x=>'<details '+(x.current?'open':'')+'><summary>'+badge(x.done?'✓ Erledigt':x.pilot_block?'Gesperrt':x.current?'Jetzt':'Offen',x.done?1:x.pilot_block?3:x.current?2:0)+E(x.ord+' · '+x.title)+badge(levels[x.right])+'</summary><p>'+E(x.guide)+'</p>'+btn('help','Hilfe zum Schritt',x.ord)+this.work(x)+'</details>')+(s.steps.length?'':'Deine operativen Rechte sind noch nicht freigegeben oder ein Nachweis ist abgelaufen.')}
+ const first=s.steps.find(x=>!x.done),prior={scope_review:'lv_created',qualification_review:'capacity'},next=s.steps.find(x=>x.key===prior[first?.key]&&!x.done)||first
+ return btn('job','Alle Akten')+badge(o.jobs.find(j=>j.id===this.job)?.title)+badge(s.steps.filter(x=>x.done).length+' / '+s.steps.length+' sichtbare Schritte',s.closed?1:0)+(s.pilot?badge('Pilotregeln aktiv',2):'')+(s.closed?badge('Abgeschlossen',1):'')+(!s.pilot&&(o.owner||this.me?.cfg?.mail29)?'<gw-post job="'+E(this.job)+'"></gw-post>':'')+(next?'<p>Nächster Schritt · '+E(next.ord+' · '+next.title)+'</p>':'')+each(s.steps,x=>'<details '+(x===next?'open':'')+'><summary>'+badge(x.done?'✓ Erledigt':x.pilot_block?'Gesperrt':x.current?'Jetzt':'Offen',x.done?1:x.pilot_block?3:x.current?2:0)+E(x.ord+' · '+x.title)+badge(levels[x.right])+'</summary><p>'+E(x.guide)+'</p>'+btn('help','Hilfe zum Schritt',x.ord)+this.work(x)+'</details>')+(s.steps.length?'':'Deine operativen Rechte sind noch nicht freigegeben oder ein Nachweis ist abgelaufen.')}
  work(x){let s=this.case,k=x.key,doc=s[k],data=({request:s.intake,inquiry_number:s.numbers,contact:s.contact,budget_review:s.budget?.payload,lv_created:s.lv,lv_review:s.lv,candidates:s.candidates,capacity:s.candidates,contacted:s.contacts,offers:s.offers,compare:s.offers,decision:s.offers,schedule:s.schedule,invoice:s.invoice})[k]
  let out=(data?pretty(data):'')+(x.review?pretty(x.review.payload):'')+E(x.annotation?.note)+(doc?.body&&doc.state!=='draft'?'<h4>'+E(doc.title)+'</h4><pre>'+E(doc.body)+'</pre>':'')
+ if(doc?.body)out+=btn('pdf28','PDF-Entwurf herunterladen',k)
+ if(!x.done&&!s.closed&&!s.pilot&&x.right==='direct'){
+ if(x.ord===32)out+=each(this.tasks28,t=>form('action28',E(t.title)+' · '+E(t.due||'Ohne Frist')+field('note','Ergebnis','text','',true)+field('confirmed','Aufgabe geprüft','checkbox',false,true),'Aufgabe erledigen','32:'+t.id))
+ if(x.ord>=27&&x.ord<=30){
+ let label=['Testrechnung erzeugen','Simulierte Rechnung bestätigen','Versand simulieren','Testzahlung erfassen'][x.ord-27]
+ out+=badge('Nur Simulation · kein Versand oder Geldfluss',2)
+ if(this.me?.cfg?.finance28&&s.fee28&&(x.ord===27||s.invoice?.simulation))out+=form('action28',E((s.invoice?.number||'Testrechnung')+' · '+(Number(s.fee28)/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}))+field('note','Prüfvermerk · mind. 4 Zeichen','text','',true)+field('confirmed','Betrag und Testdaten geprüft','checkbox',false,true),label,String(x.ord))
+ else out+='<p>Vergütungsplan, Rechte und Zuordnung der Testrechnung prüfen.</p>'
+ }}
  if(!['submit','direct'].includes(x.right)||x.pilot_block||s.closed||[27,28,29,30].includes(x.ord))return out
  let input=(n,l,t='text',v='')=>field(n,l,t,v,true),candidate=sel('candidate','Betrieb',Object.fromEntries((s.candidates||[]).map(c=>[c.id,c.name])),'',true),basis=sel('basis','Preisart',{gross:'Brutto',net:'Netto'}),today=input('date','Datum','date',berlinDate())
  let add=(m,l,f='')=>{out+=form('work',f+input('confirmed','Angaben geprüft · '+l,'checkbox'),x.right==='submit'?'Zur Prüfung einreichen':l,k+':'+m)}
@@ -91,7 +106,7 @@ class Team extends HTMLElement{
  if(k==='candidates')add('candidate','Betrieb aufnehmen',input('name','Name des Betriebs'))
  if(k==='capacity')add('capacity','Qualifikation und Kapazität bestätigen',candidate+input('evidence','Qualifikationsnachweis')+input('capacity_note','Verfügbarkeit'))
  if(k==='contacted')add('contact','Kontakt dokumentieren',candidate+today+sel('channel','Kanal',opts(['Telefon','E-Mail','Persönlich','Schriftlich']))+input('result','Ergebnis')+field('due','Rückmeldung bis','date'))
- if(k==='offers')add('offer','Angebot speichern',candidate+today+input('amount_cents','Betrag in Cent','number')+basis+input('reference','Referenz')+input('description','Umfang')+input('source_note','Quelle')+field('valid_until','Gültig bis','date'))
+ if(k==='offers')add('offer','Angebot speichern',candidate+today+input('amount_cents','Betrag in Cent','number')+basis+input('reference','Referenz')+input('description','Umfang')+input('source_note','Quelle')+field('valid_until','Gültig bis','date')+field('start_on','Angebotsbeginn','date')+field('end_on','Angebotsende','date'))
  if(k==='order_number'&&!x.done)add('convert','In Auftrag umwandeln')
  if(k==='schedule')add('plan','Terminplan speichern',input('start','Geplanter Start','date')+input('end','Geplantes Ende','date')+input('amount_cents','Vereinbarter Betrag in Cent','number'))
  if(k==='fee')add('fee','Vergütung planen',sel('payer_side','Schuldner',{buyer:'Auftraggeber',supplier:'Betrieb'})+input('gross_cents','Bruttocent','number')+input('scope','Umfang')+input('success_condition','Erfolg')+input('due_condition','Fälligkeit'))
@@ -142,6 +157,7 @@ class Team extends HTMLElement{
  cert.innerHTML='<style>@media print{body>*:not(#gw-proof27){display:none!important}#gw-proof27{display:block!important;background:white;color:#19354a;padding:20px}#gw-proof27 p{padding:10px;border-bottom:1px solid #ccc}}</style><h2>Gewerkora Akademie</h2><h1>Interner Lernnachweis</h1><h3>'+E(this.me.name)+' · '+E(this.me.cfg.role)+'</h3>'+each(rows,r=>'<p>✓ '+E(r.data.title)+' · '+E(r.changed.slice(0,10))+'</p>')+'<p>Stand '+E(berlinDate())+' · Acht Praxisübungen bestanden. Operative Freigabe und Wissenstest sind separat dokumentiert.</p>'
  cert.id='gw-proof27';document.body.append(cert);try{window.print()}finally{cert.remove()}return}
  if(a==='preview'){this.querySelector('#view26').innerHTML=this.preview(steps.map(([n])=>el.form.elements['r'+n].value));return}
+ if(a==='pdf28'){let d=this.case[v];save29(new Blob([gwDraftPdf([{...d,numbers:this.case.numbers,revision:d.id}])],{type:'application/pdf'}),'Gewerkora-'+v+'.pdf');return}
  if(a==='doc'){let doc=this.case[v],x=this.case.steps.find(t=>t.key===v),res=await api('write',{job:this.job,body:{key:v,mode:'preview',hash:x.hash,data:{confirmed:true,document:doc.document,revision:doc.id}}});el.outerHTML='<h4>'+E(res.title)+'</h4><pre>'+E(res.body)+'</pre>';return}
  if(a==='download'){let f=await api('download',{id:v}),link=document.createElement('a');link.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))],{type:'application/octet-stream'}));link.download='Nachweis.'+f.mime.split('/')[1];link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);return}
  if(a==='part'){this.accountSection=+v;this.draw();return}
@@ -159,6 +175,9 @@ class Team extends HTMLElement{
  await work27('save',{kind:op,data:v,id:op==='article'?id:'',rev:this.knowledge?.find(x=>x.id===id)?.rev||0});return this.load('Gespeichert.')}
  if(op==='auth'){if(v.password&&(v.password!==v.repeat||v.password.length<12))throw Error('Mindestens 12 Zeichen und identische Eingaben erforderlich.')
  let res=await fetch(base+'/auth/v1/user',{method:'PUT',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(v.email?{email:v.email}:{password:v.password})});if(!res.ok)throw Error('Änderung abgelehnt. Bitte neu anmelden und Eingaben prüfen.');return this.load(v.email?'Bestätigung im E-Mail-Postfach prüfen.':'Passwort aktualisiert.')}
+ if(op==='action28'){let [n,task]=id.split(':'),s=this.case,x=s.steps.find(x=>x.ord===+n)
+ await rpc29('gw_staff28',{p_job:this.job,p_step:+n,p_data:{...v,task,amount:s.fee28,doc:s.invoice?.id,hash:x.hash}})
+ return this.load(task?'Aufgabe erledigt.':'Simulation gespeichert. Kein externer Versand.')}
  if(op==='configure'){let rights=steps.map(([n])=>{let r=v['r'+n];delete v['r'+n];return r});let preset=v.preset;delete v.preset;delete v.template;if(!v.deputy){delete v.deputy;delete v.start;delete v.end}if(!v.limit)delete v.limit;else if(!/^\d+$/.test(v.limit))throw Error('Grenze in ganzen Cent angeben');d={uid:id,version:m.version||0,cfg:{...v,rights},preset}}
  if(op==='release')d={uid:id,version:m.version}
  if(op==='quiz')d={answers:v.one+v.two+v.three,role:this.me.cfg.role}
@@ -173,8 +192,8 @@ class Team extends HTMLElement{
  if(op==='work'){let [key,mode]=id.split(':'),s=this.case,x=s.steps.find(t=>t.key===key)
  if(mode==='offer')v.id=crypto.randomUUID()
  if(mode==='checkdoc'){v.document=s[key].document;v.revision=s[key].id}
- if(mode==='budget')v.revision=s.budget.revision
- if(mode==='lv'){v.revision=s.lv.revision||0;v.positions=v.lines.trim().split('\n').map(line=>{let [trade,title,description,quantity,unit]=line.split('|').map(z=>z.trim());if(!unit)throw Error('Je Position fünf Angaben erforderlich');return {trade,title,description,quantity,unit}});delete v.lines}
+ if(mode==='budget')v.revision=s.budget?.revision||0
+ if(mode==='lv'){v.revision=s.lv?.revision||0;v.positions=v.lines.trim().split('\n').map(line=>{let [trade,title,description,quantity,unit]=line.split('|').map(z=>z.trim());if(!unit)throw Error('Je Position fünf Angaben erforderlich');return {trade,title,description,quantity,unit}});delete v.lines}
  if(v.pos0)v.positions=s.lv.positions.map((p,index)=>({index,checked:true,note:v['pos'+index]}))
  d={job:this.job,body:{key,mode,data:v,hash:x.hash}};op='write';if(x.right==='submit')msg='Zur Prüfung eingereicht'}
  await api(op,d);await this.load(msg)
