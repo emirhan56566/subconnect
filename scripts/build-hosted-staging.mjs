@@ -21,10 +21,16 @@ const script = Buffer.from(processR25(readFileSync(join(root,'marketplace-stagin
 .replace("mgHidden('release_revision',pilotIntakeStatus.revision)", "gwMarketingConsent()+mgHidden('release_revision',pilotIntakeStatus.revision)")
 .replace("const payload={...data,code:publicTestKey}", "const optedIn=document.getElementById('gw-source-ok')?.checked;const payload={...data,code:publicTestKey}")
 .replace("return {id:r.id,guest:true,pilot:true", "if(optedIn&&ownerUuid(gwAdSource))void http('/rest/v1/rpc/gw_marketing_source',{p_job:r.id,p_ad:gwAdSource,p_code:publicTestKey},false).catch(()=>{});return {id:r.id,guest:true,pilot:true")
-.replace("render().catch(()=>msg('error',true));",()=>readFileSync(join(root,'marketing.js'),'utf8')+"\nrender().catch(()=>msg('error',true));"));
+.replace("const erpApps=[","const erpApps=["+JSON.stringify([["r26_people","Benutzer & Rechte","⚙","Organisation"],["r26_team","Team & Freigaben","♟","Organisation"],["r26_jobs","Auftragsakten","▤","Organisation"],["r26_help","FAQ & Prozesse","?","Organisation"]]).slice(1,-1)+",")
+.replaceAll("[['home','Meine Apps','▦'],","[['home','Meine Apps','▦'],"+JSON.stringify([["r26_jobs","Auftragsakten","▤"],["r26_team","Team & Freigaben","♟"],["r26_profile","Mein Konto","⚙"],["r26_help","FAQ & Prozesse","?"],["r26_learn","Einarbeitung","✓"]]).slice(1,-1)+",")
+.replace("!['home','all','due',","!['r26_jobs','r26_team','r26_profile','r26_help','r26_learn','home','all','due',")
+.replace("if(opsTab==='erp_chat'&&!opsCase)",`if(opsTab.startsWith('r26_')&&!opsCase){a.innerHTML=opTabs()+'<gw-team page="'+esc(opsTab)+'"></gw-team>';return;}if(opsTab==='erp_chat'&&!opsCase)`)
+.replace("const allRows=await team('my_tasks');",`const allRows=await team('my_tasks');if(erpStaffPage.startsWith('r26_')){a.innerHTML=erpStaffNav(allRows)+'<gw-team page="'+esc(erpStaffPage)+'"></gw-team>';return;}`)
+.replaceAll('Nur eigene Zuweisungen','Zugriff gemäß Rollenprofil')
+.replace("render().catch(()=>msg('error',true));",()=>readFileSync(join(root,'marketing.js'),'utf8')+"\n;"+readFileSync(join(root,'team-r26.js'),'utf8')+"\nrender().catch(()=>msg('error',true));"));
 if(!script.includes('gw-marketing>')||!script.includes('gw_marketing_source')||!script.includes('gwMarketingSeed'))throw Error('Missing marketing module');
 const revision = createHash('sha256').update(html).update(script).digest('hex').slice(0,16);
-const release = '2026-12-20-R25';
+const release = '2026-12-20-R26.12';
 const scriptFile = 'marketplace-staging-' + revision + '.js';
 if (!html.includes('src="marketplace-staging.js"')) throw new Error('Missing staging script tag');
 const page = html.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">').replace('src="marketplace-staging.js"','src="'+scriptFile+'"').replace('</head>','<meta name="gw-release" content="'+release+'-'+revision+'"></head>');
@@ -57,6 +63,8 @@ writeFileSync(join(out,'erp-20261217-r22.html'),page);
 writeFileSync(join(out,'erp-20261217-r23.html'),page);
 writeFileSync(join(out,'erp-20261218-r24.html'),page);
 writeFileSync(join(out,'erp-20261220-r25.html'),page);
+writeFileSync(join(out,'erp-20261220-r26.html'),page);
 writeFileSync(join(out,'marketplace-staging-config.js'),'window.GW_V2_CONFIG=Object.freeze('+JSON.stringify({enabled:true,url:project,publishableKey:key,cloud:true,hosted:true})+');\n');
 writeFileSync(join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
 console.log('Built dedicated Gewerkora staging frontend (versioned assets and independent release entry).');
+
