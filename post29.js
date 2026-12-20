@@ -48,7 +48,7 @@ class Post extends HTMLElement{
  this.remote=null
  this.innerHTML=`<style>gw-post{display:block;color:#19354a;margin:16px 0;overflow-wrap:anywhere;min-width:0}gw-post>details,gw-post article{border:1px solid #d5e0e6;background:white;padding:15px;border-radius:12px;margin:10px 0}gw-post summary{font-weight:650;cursor:pointer}gw-post p{white-space:pre-wrap}gw-post .p29{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}gw-post button{background:#115965;color:white;border:0;border-radius:8px;padding:10px;cursor:pointer;white-space:normal}gw-post label{display:block;margin:10px 0}gw-post input:not([type=checkbox]),gw-post select,gw-post textarea{display:block;box-sizing:border-box;width:100%;padding:10px;border:1px solid #b5c9d2;background:white;color:#19354a;border-radius:8px}gw-post small{color:#426175}gw-post [role=status]{color:#964412;font-weight:600}gw-post b{color:#106056}gw-post button:disabled{opacity:.55}</style>
  <details ${msg?'open':''}><summary>Post & Dokumente · ${messages.length} Nachrichten · ${files.length} Anlagen</summary>
- <p>Testakte · Kein externer Versand. Zustellungen werden simuliert.</p>
+ <p>Testakte · Kein Kundenversand. Nur die gesondert bestätigte Testmail an das Inhaberpostfach verlässt das System.</p>
  <div class="p29">${button('in','Eingang erfassen')+button('out','Entwurf schreiben')+button('upload','Datei ablegen')+(owner?button('zoho','Zoho-Testpostfach'):'')}</div>
  <p role="status">${E(msg)}</p><section data-compose></section>
  <label>Post und Anlagen durchsuchen<input type="search" placeholder="Betreff, Adresse, Text oder Dateiname"></label>
@@ -61,7 +61,7 @@ class Post extends HTMLElement{
  this.querySelector('[data-list]').innerHTML='<h3>Nachrichten</h3>'+ (messages.filter(m=>hit([m.address,m.subject,m.body,m.history[0].state].join(' '))).map(m=>{
  let h=m.history[0],choices=(states[h.state]||[]).filter(s=>owner||s!=='Intern geprüft'),f=files.find(t=>t.id===m.attachment)
  return `<article><b>${E(h.state)}</b> · ${date(m.created)}<h4>${E(m.subject)}</h4><small>${m.kind==='in'?'Von':'An'} ${E(m.address)} ${m.parent?'· Antwort':''} ${m.task?m.done_at?'· Aufgabe erledigt':'· Wiedervorlage in Schritt 32':''}</small>
- <p>${E(m.body)}</p><div class="p29">${m.kind==='in'?button('reply','Antwort entwerfen',m.id):button('copy','Als neuen Entwurf öffnen',m.id)}${button('pdf','PDF-Entwurf',m.id)}${f&&f.state!=='withdrawn'?button('download',f.filename,f.id):''}</div>
+ <p>${E(m.body)}</p><div class="p29">${m.kind==='in'?button('reply','Antwort entwerfen',m.id):button('copy','Als neuen Entwurf öffnen',m.id)}${button('pdf','PDF-Entwurf',m.id)}${owner&&h.state==='Intern geprüft'?button('send29','Echte Testmail nur an mein Inhaberpostfach',m.id):''}${owner&&h.state.startsWith('Testpostfach · ')?button('sync29','Zustellstatus abrufen',m.id):''}${f&&f.state!=='withdrawn'?button('download',f.filename,f.id):''}</div>
  <details><summary>Verlauf und Status</summary>${m.history.map(i=>'<p>'+date(i.created)+' · '+E(i.state)+' · '+E(i.note)+'</p>').join('')}
  ${choices.length?'<form data-kind="state" data-id="'+m.id+'"><select name="state">'+choose(choices.map(k=>[k,k]))+'</select>'+note+check+'<button>Status dokumentieren</button></form>':''}</details></article>`
  }).join('')||'<p>Keine passenden Nachrichten.</p>')+'<h3>Dokumentenablage</h3>'+ (files.filter(f=>hit(f.filename+' '+f.source_note)).map(f=>`<article><b>${E(({reviewed:'Geprüft',open:'Prüfung offen',rejected:'Abgelehnt',withdrawn:'Zurückgezogen'})[f.state])}</b> · ${Math.ceil(f.size/1024)} KiB<p>${E(f.filename)} · ${E(f.source_note)}<br>${E(f.note)}</p>
@@ -69,6 +69,10 @@ class Post extends HTMLElement{
  }
  async act(k,id){
  let m=this.d.messages.find(x=>x.id===id),area=this.querySelector('[data-compose]')
+ if(k==='send29'||k==='sync29'){
+ if(k==='send29'&&!confirm('Echte Testmail mit dem angezeigten Inhalt und ggf. der geprüften Anlage ausschließlich an das bestätigte Inhaberpostfach senden?'))return
+ let r=await rpc29('gw-delivery29',{id,op:k==='send29'?'send':'status',confirmed:true},true)
+ return this.load('Testpostfach · '+r.status)}
  if(k==='download'){let f=await this.api('download',{file:id});return save29(new Blob([bytes(f.data)],{type:'application/octet-stream'}),f.name)}
  if(k==='pdf')return save29(new Blob([gwDraftPdf([{title:m.subject,body:m.address+'\n\n'+m.body,numbers:this.d.numbers,revision:m.history[0].id}])],{type:'application/pdf'}),'Gewerkora-Post.pdf')
  if(area.querySelector('form')&&k!=='cancel'&&!confirm('Aktuelle Eingabe verwerfen?'))return
