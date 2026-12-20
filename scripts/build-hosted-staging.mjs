@@ -36,7 +36,6 @@ const script = Buffer.from(processR25(readFileSync(join(root,'marketplace-stagin
 .replace("const erpCoreApps=[", "const erpCoreApps=[['erp_hub27','Arbeitsübersicht','▦'],")
 .replace("if(opsTab.startsWith('r26_')", "if(opsTab==='erp_hub27'&&!opsCase){a.innerHTML=opTabs()+'<gw-hub></gw-hub>';return}if(opsTab.startsWith('r26_')")
 .replace("html+=erpSection('budget',await gwProjectControlPanel(j.id))",`html+=erpSection('overview','<gw-hub job="'+esc(j.id)+'"></gw-hub>');html+=erpSection('budget',await gwProjectControlPanel(j.id))`)
-.replace("const q=erpAppQuery.trim()", "const q=erpAppQuery.trim()")
 .replace("const panel=await erpDashboard();","const panel='<gw-hub></gw-hub>'+await erpDashboard();")
 .replace("area('internal_notes','Interne Notizen')+'</div><p class=\"muted\">Unbekannte Mengen", "area('internal_notes','Interne Notizen')+'<gw-trade-questions></gw-trade-questions></div><p class=\"muted\">Unbekannte Mengen")
 .replace('data-form="restored_step">','data-form="restored_step"><gw-project-draft></gw-project-draft>')
@@ -48,9 +47,9 @@ const script = Buffer.from(processR25(readFileSync(join(root,'marketplace-stagin
 .replace("x.rows.length+')',form+link+(gwFileItems", "x.rows.length+')',fileSummary27(x.rows)+form+link+(gwFileItems")
 .replace('accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required></label>', 'accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required></label><p data-file27 role="status"></p>')
 .replace("sha256:await gwFileHash(bytes)};","sha256:await gwFileHash(bytes)};if(gwFileData?.rows?.some(r=>r.sha256===data.sha256))throw Error('fileInvalid');")
-.replace("const q=erpAppQuery.trim()", "const q=erpAppQuery.trim()")
 .replace("render().catch(()=>msg('error',true));",()=>readFileSync(join(root,'marketing.js'),'utf8')+"\n;"+readFileSync(join(root,'team-r26.js'),'utf8')+"\n;"+readFileSync(join(root,'staff-invite.js'),'utf8')+"\n;"+readFileSync(join(root,'work27.js'),'utf8')+"\n;"+readFileSync(join(root,'portal27.js'),'utf8')+"\nrender().catch(()=>msg('error',true));"));
 if(!script.includes('gw-marketing>')||!script.includes('gw_marketing_source')||!script.includes('gwMarketingSeed'))throw Error('Missing marketing module');
+for(const anchor of ['<gw-hub job=', 'gw-project-draft></gw-project-draft>','gw-trade-questions></gw-trade-questions>','data-results27 class=',"customElements.define('gw-hub'",'fileSummary27(x.rows)'])if(!script.includes(anchor))throw Error('Missing R27 integration: '+anchor);
 const revision = createHash('sha256').update(html).update(script).digest('hex').slice(0,16);
 const release = '2026-12-20-R27';
 const scriptFile = 'marketplace-staging-' + revision + '.js';
@@ -92,6 +91,7 @@ writeFileSync(join(out,'erp-20261220-r27.html'),page);
 writeFileSync(join(out,'marketplace-staging-config.js'),'window.GW_V2_CONFIG=Object.freeze('+JSON.stringify({enabled:true,url:project,publishableKey:key,cloud:true,hosted:true})+');\n');
 writeFileSync(join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
 console.log('Built dedicated Gewerkora staging frontend (versioned assets and independent release entry).');
+
 
 
 
