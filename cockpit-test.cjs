@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
-const code=['plan.js','cockpit.js'].map(x=>fs.readFileSync(x,'utf8')).join('\n;')
+const code=['reports.js','plan.js','cockpit.js'].map(x=>fs.readFileSync(x,'utf8')).join('\n;')
 const classes={},ctx={HTMLElement:class{},customElements:{define:(k,c)=>classes[k]=c},document:{createElement:()=>({}),head:{append(){}}},esc:x=>String(x).replaceAll('<','&lt;'),berlinDate:()=> '2026-12-20',opButton:()=>'',console}
 vm.runInNewContext(code+'\n;globalThis.plan=planGW',ctx)
 let p=ctx.plan.flatMap(g=>g.items)
@@ -20,3 +20,9 @@ c.d={hub:{cases:[j],bills},records:[],cash:[],system:{bytes:300,backups:[]},cont
 assert.equal(ctx.gwMetrics(c.d,'2026-12-20','Tag').requests,1)
 for(let page of ['road','overview','crm','cases','team','partners','market','docs','money','risk'])assert.ok(!c[page]().includes('<test>'),page)
 console.log(p.length,'Abnahmepunkte, 10 Ansichten, Vergleichszeiträume, Zuordnung und Matching OK')
+const data={...c.d,marketing:{ads:[{id:1},{id:2}],leads:[{job:'j',ad:2},{job:'j',ad:1}],costs:[{amount:2.55,ad:1}]},ads:[]}
+assert.equal(ctx.gwCampaigns(data).reduce((s,a)=>s+a.count,0),0)
+data.ads.push({job:'j',ad:1})
+assert.equal(ctx.gwCampaigns(data).find(x=>x.id===1).net,-205)
+assert.equal(ctx.gwRisks({released:true,active:true},{required:'Ausweis',verified:false,mail:'true'}).length,2)
+assert.ok(ctx.gwAdvice(c.d,'Zahlungen','2026-12-20').length===1)

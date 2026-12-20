@@ -38,3 +38,39 @@ function gwAdvice(d,query,day){
  if(/kunde|auftrag|sos|problem/.test(q))for(const j of d.hub.cases.filter(j=>j.stage!=='done'&&(!j.assignee||j.kind==='sos')))add(j.kind==='sos'?'SOS':'Zuständigkeit offen',j.title,j.id)
  return out
 }
+function gwCampaigns(d){
+ const m=d.marketing
+ if(!m)return []
+ const jobs=new Map(d.ads.map(a=>[a.job,a.ad])),ambiguous=new Set()
+ for(const l of m.leads.filter(x=>x.job&&!d.ads.some(a=>a.job===x.job))){
+ if(jobs.has(l.job)&&jobs.get(l.job)!==l.ad)ambiguous.add(l.job)
+ else jobs.set(l.job,l.ad)
+ }
+ for(const j of ambiguous)jobs.delete(j)
+ const result=m.ads.map(a=>{
+ const cost=gwGross(m.costs.filter(c=>c.ad===a.id),x=>Math.round(Number(x.amount)*100))
+ const ids=[...jobs].filter(([j,id])=>id===a.id).map(([j])=>j)
+ const paid=gwGross(d.hub.bills.filter(b=>ids.includes(b.job)),x=>x.paid)
+ const wins=d.hub.cases.filter(j=>ids.includes(j.id)&&j.ord).length
+ return {...a,cost,paid,wins,count:ids.length,net:paid-cost,rate:ids.length?wins/ids.length:0}
+ })
+ return result.sort((a,b)=>b.net-a.net)
+}
+function gwRisks(m,r){
+ if(!r)return []
+ let signals=[]
+ if(r.scope==='Alle')signals.push('Unternehmensweite Sicht')
+ if(!m.active&&m.assigned>0)signals.push('Zuweisungen trotz Sperre')
+ if(m.released&&r.required&&!r.verified)signals.push('Nachweis fehlt oder abgelaufen')
+ let direct=n=>r.rights?.[n-1]==='direct'
+ if(r.mail==='true'&&(!direct(1)||!direct(3)))signals.push('Postzugriff unvollständig')
+ if(r.finance==='true'&&![27,28,29,30].every(direct))signals.push('Teilfreigabe Testfinanzen')
+ if(direct(27)&&direct(28)&&r.finance==='true')signals.push('Erstellung und Prüfung in einer Hand · Simulation')
+ return signals
+}
+function gwStartChecks(records,sys){
+ const confirmed=new Set(records.filter(r=>r.kind==='goal'&&r.data.state==='Abgenommen'&&r.data.proof?.trim().length>=10).map(r=>r.data.key))
+ let issues=records.filter(r=>r.kind==='issue'&&r.data.priority==='Kritisch'&&!['Erledigt','Verworfen'].includes(r.data.state))
+ let open=planGW.flatMap(g=>g.items).filter(i=>!confirmed.has(i.key))
+ return [open.length+' Kriterien ohne Abnahme',issues.length+' offene kritische Fehler',!sys.accepted&&'Einladungsannahme offen',!sys.delivered&&'Testzustellung offen',!sys.imported&&'Posteingang offen',!sys.backups.length&&'Wiederherstellungsnachweis fehlt'].filter(Boolean)
+}

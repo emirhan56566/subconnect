@@ -1,5 +1,6 @@
 ;(()=>{
 const E=x=>esc(String(x??'')),money=c=>(Number(c||0)/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'}),each=(a,f)=>a.map(f).join(''),today=()=>berlinDate()
+const insights=(p_op,p_data={})=>rpc29('gw_insights',{p_op,p_data})
 const api=(p_op,p_data={})=>rpc29('gw_cockpit',{p_op,p_data})
 const btn=(a,t,id='')=>'<button type="button" data-cp="'+a+'" data-key="'+E(id)+'">'+E(t)+'</button>'
 const tag=(s,type='')=>'<span class="w-tag '+type+'">'+E(s)+'</span>'
@@ -38,7 +39,7 @@ class Cockpit extends HTMLElement{
  async load(msg='',silent=false){
  const ticket=this.ticket=Symbol();this.loading=true
  if(!silent&&!this.d)this.innerHTML='Unternehmensdaten werden geladen …'
- try{const d=await api('load')
+ try{const [d,metrics]=await Promise.all([api('load'),insights('overview')]);d.metrics=metrics
  if(!this.isConnected||this.actor!==token||this.ticket!==ticket||silent&&(this.page!=='overview'||this.querySelector('[data-editor] form')||this.querySelector('[name=ask]:focus')))return
  this.d=d;this.jobs=d.hub.cases;this.records=d.records;this.goals=new Map(this.of('goal').map(x=>[x.data.key,x]));this.draw(msg)
  }catch(e){this.error(e)}finally{this.loading=false}}
@@ -53,7 +54,7 @@ class Cockpit extends HTMLElement{
  entries(...kinds){
  return each(this.records.filter(r=>kinds.includes(r.kind)&&this.hits(r.data.title,r.data.note,r.data.topic,r.data.reference,r.data.reply,label(this.job(r.job)))),r=>{
  const v=r.data
- return row(v.title,[names[r.kind]||'Kundenportal',v.topic,v.channel,v.contact,v.reference,v.date,v.due,v.cents&&money(v.cents),r.job&&label(this.job(r.job)),v.note,v.reply].filter(Boolean).join(' · '),status(v.state)+btn('edit','Bearbeiten',r.item)+btn('history','Verlauf',r.item))
+ return row(v.title,[names[r.kind]||'Kundenportal',v.topic,v.channel,v.result,v.contact,v.reference,v.date,v.due,v.cents&&money(v.cents),r.job&&label(this.job(r.job)),v.note,v.reply].filter(Boolean).join(' · '),status(v.state)+btn('edit','Bearbeiten',r.item)+btn('history','Verlauf',r.item))
  })||empty}
  actions(...kinds){return '<div class="w-bar">'+each(kinds,k=>btn('new','+ '+names[k],k))+'</div>'}
  overview(){
@@ -74,19 +75,21 @@ class Cockpit extends HTMLElement{
  block('Fristen',each(d.tasks.slice(0,12),t=>row(t.title,label(this.job(t.job)),tag(t.due||'Ohne Frist',t.due&&t.due<today()?'red':'')+open(t.job)))||empty)
  }
  road(){
- let done=0,all=0,blocked=0,external=0
+ let done=0,all=0,blocked=0,external=0,implemented=0
  this.rows=[['Version','Bereich','Kriterium','Status','Nachweis']]
  let groups=each(planGW,g=>{
  let count=0,s=each(g.items,x=>{
- const r=this.goals.get(x.key),state=r?.data.state||'Prüfen'
- all++;if(state==='Abgenommen'){done++;count++}if(state==='Blockiert')blocked++;if(state==='Extern')external++
+ const r=this.goals.get(x.key),state=r?.data.state||gwMilestone(x.key)
+ all++;if(state==='Abgenommen'){done++;count++}if(state==='Blockiert')blocked++;if(state==='Extern')external++;if(state==='Umgesetzt')implemented++
  if(!this.hits(x.name,g.version,g.title,r?.data.note)||this.criteria&&state!==this.criteria)return ''
  this.rows.push([g.version,g.title,x.name,state,r?.data.proof||''])
  return row(x.name,r?.data.note||'Noch keine Einzelabnahme',status(state)+btn('goal','Prüfen',x.key)+(r?btn('history','Verlauf',r.item):''))
  })
  return s?'<details '+(this.q||this.criteria?'open':'')+'><summary>R'+g.version+' · '+E(g.title)+' · '+count+'/'+g.items.length+'</summary>'+s+'</details>':''})
- return grid(tile('Abgenommen',done+' / '+all,'Dokumentierte Einzelprüfungen')+tile('Blockiert',blocked)+tile('Externe Abhängigkeiten',external)+tile('Offene Fehler',this.of('issue').filter(active).length))+
- '<progress max="'+all+'" value="'+done+'" style="width:100%"></progress><p>Die Quote zählt bestätigte Nachweise. Bereits vorhandene Funktionen starten mit „Prüfen“. Die Produktivfreigabe bleibt separat.</p>'+
+ return grid(tile('Abgenommen',done+' / '+all,'Dokumentierte Einzelprüfungen')+tile('Umgesetzt',implemented,'Noch ohne Einzelabnahme')+tile('Blockiert',blocked)+tile('Externe Abhängigkeiten',external)+tile('Offene Fehler',this.of('issue').filter(active).length))+
+ '<progress max="'+all+'" value="'+done+'" style="width:100%"></progress><p>Die Quote zählt bestätigte Nachweise. „Umgesetzt“ bezeichnet verfügbare Testfunktionen. Teilfunktionen und ungeprüfte Kriterien bleiben zur Prüfung offen. Die Produktivfreigabe bleibt separat.</p>'+
+ block('Produktivfreigabe · ausstehend',each(gwStartChecks(this.records,this.d.system),x=>tag(x)))+
+ '<details><summary>Testprotokoll · 20.12.2026</summary><p>20 Standardaufträge · jeweils 35 Schritte in 10 Phasen. Finanzvorgänge simuliert. 80 gezielte Einzeltests zu Sonderfällen. Zusätzlich 100 Aufgabenzyklen und 17 Rollenprofile geprüft. Alle Testdaten zurückgerollt. Keine Live-Abnahme.</p><p>Die Sonderfälle prüfen einzelne Regeln, etwa Schutz vor Doppelversand, Archivierung und Wiederherstellung, Aktenwechsel und Aufgabenübergabe. Ein realer Ausfall, externe Zustellung, rechtliche Stornierung und Lasttests sind nicht erprobt.</p><p><a href="test-cockpit.html" target="_blank" rel="noopener">Oberflächentest wiederholen</a></p></details>'+
  this.actions('issue','release')+block('Fehler und Testberichte',this.entries('issue','release'))+block('Abnahme nach Version',groups||empty)
  }
  crm(){
@@ -126,9 +129,9 @@ class Cockpit extends HTMLElement{
  this.rows=[['Mitarbeiter','Team','Funktion','Zuweisungen','Kapazität','Frei'],...people.map(m=>[m.name,m.team,m.position,m.assigned,m.cap,m.free])]
  let seen=new Set()
  const branch=m=>{if(seen.has(m.uid))return '';seen.add(m.uid)
- return '<div style="border-left:3px solid #148179;padding-left:12px">'+row(m.name,[m.department,m.team,m.position,m.assigned+' Phasenzuweisungen',m.cap?'Kapazität '+m.cap:'Kapazität offen'].filter(Boolean).join(' · '),tag(!m.active?'Gesperrt':!m.released?'Freigabe fehlt':m.away?'Abwesend':m.free+' frei',m.free?'green':'')+(m.expires?tag('Nachweis '+m.expires,m.expires<=today()?'red':''):''))+each(people.filter(x=>x.boss===m.uid),branch)+'</div>'}
+ return '<div style="border-left:3px solid #148179;padding-left:12px">'+row(m.name,[m.department,m.team,m.position,m.assigned+' Phasenzuweisungen',((d.metrics?.hours||[]).find(x=>x.uid===m.uid)?.minutes||0)+' Min. im Monat',m.cap?'Kapazität '+m.cap:'Kapazität offen'].filter(Boolean).join(' · '),tag(!m.active?'Gesperrt':!m.released?'Freigabe fehlt':m.away?'Abwesend':m.free+' frei',m.free?'green':'')+(m.expires?tag('Nachweis '+m.expires,m.expires<=today()?'red':''):''))+each(people.filter(x=>x.boss===m.uid),branch)+'</div>'}
  let best=people.filter(x=>x.free&&x.position==='Auftragsmanagement').sort((a,b)=>b.free-a.free)[0]
- return this.actions('capacity','absence','training')+opButton('Team & Freigaben','erp_app','r26_team',true)+block('Berichtswege', (each(people.filter(m=>!people.some(x=>x.uid===m.boss)),branch)+each(people,branch))||empty)+block('Disposition',row(this.jobs.filter(j=>!j.assignee&&j.stage!=='done').length+' Akten ohne Gesamtzuweisung',best?'Vorschlag nach freier Kapazität · '+best.name+' · Einzelfallrechte vor Zuweisung prüfen':'Keine freigegebene Kapazität im Auftragsmanagement'))+block('Planung',this.entries('capacity','absence','training'))
+ return this.actions('capacity','absence','training')+opButton('Team & Freigaben','erp_app','r26_team',true)+block('Berichtswege', (each(people.filter(m=>!people.some(x=>x.uid===m.boss)),branch)+each(people,branch))||empty)+block('Berechtigungen prüfen',each(people,m=>{let alerts=gwRisks(m,d.metrics?.checks?.find(x=>x.uid===m.uid));return alerts.length?row(m.name,alerts.join(' · ')):''})||empty)+block('Disposition',row(this.jobs.filter(j=>!j.assignee&&j.stage!=='done').length+' Akten ohne Gesamtzuweisung',best?'Vorschlag nach freier Kapazität · '+best.name+' · Einzelfallrechte vor Zuweisung prüfen':'Keine freigegebene Kapazität im Auftragsmanagement'))+block('Planung',this.entries('capacity','absence','training'))
  }
  partners(){
  let profiles=this.of('partner').filter(x=>x.data.state!=='Verworfen')
@@ -141,16 +144,14 @@ class Cockpit extends HTMLElement{
  const d=this.d,m=d.marketing||{ads:[],costs:[],leads:[],channels:[]},ads=m.ads.filter(a=>this.hits(a.name,a.trade,a.region)),month=today().slice(0,7)
  const spend=gwGross(m.costs.filter(c=>c.date?.startsWith(month)),c=>Math.round(+c.amount*100))
  let left=Math.round((m.config?.[0]?.budget??500)*100)-spend
- this.rows=[['Anzeige','Kanal','Kosten Cent','Zugeordnete Akten','Testzahlungen Cent','Differenz Cent']]
- const items=each(ads,a=>{
- let channel=m.channels.find(c=>c.id===a.channel)?.name,ids=new Set(d.ads.filter(x=>x.ad===a.id).map(x=>x.job))
- for(let l of m.leads.filter(l=>l.job&&l.ad===a.id&&!d.ads.some(x=>x.job===l.job)))ids.add(l.job)
- let costs=gwGross(m.costs.filter(x=>x.ad===a.id),x=>Math.round(+x.amount*100)),paid=gwGross(d.hub.bills.filter(b=>ids.has(b.job)),b=>b.paid)
- this.rows.push([a.name,channel,costs,ids.size,paid,paid-costs])
- return row(a.name,channel+' · '+ids.size+' Akten · Kosten '+money(costs)+' · Testzahlungen '+money(paid),tag(money(paid-costs),paid>=costs?'green':'red')+tag(a.status)+(a.end?tag('Ende '+a.end,a.end<=today()?'red':''):''))
+ this.rows=[['Anzeige','Kanal','Kosten Cent','Zugeordnete Akten','Aufträge','Testzahlungen Cent','Differenz Cent']]
+ const items=each(gwCampaigns(d).filter(a=>ads.some(x=>x.id===a.id)),a=>{
+ let channel=m.channels.find(c=>c.id===a.channel)?.name
+ this.rows.push([a.name,channel,a.cost,a.count,a.wins,a.paid,a.net])
+ return row(a.name,channel+' · '+a.count+' Akten · '+a.wins+' Aufträge · '+(100*a.rate).toFixed(1)+' % · Kosten '+money(a.cost)+' · Testzahlungen '+money(a.paid),tag(money(a.net),a.net>=0?'green':'red')+tag(a.status)+(a.end?tag('Ende '+a.end,a.end<=today()?'red':''):'')+tag(a.count<10?'Zu wenig Daten':a.net<0?'Kosten prüfen':'Vergleich vertiefen'))
  })
  return grid(tile('Budgetrest · '+month,money(left),left<0?'Kosten überprüfen':'Nach erfassten Ausgaben')+tile('Offene Informationen',gwGross(d.sources,x=>x.available),'Datenbank · vor öffentlichen Filtern'))+
- opButton('Marketing öffnen','erp_app','erp_marketing',true)+block('Anzeigen · gesamte Laufzeit',items||empty)+block('Quellen und Fristen',each(d.sources,s=>row(s.source,s.available+' offen und nicht abgelaufen · '+s.expired+' Frist überschritten',tag(s.last_update?.slice(0,10)||'Keine Aktualisierung')))+this.actions('source')+this.entries('source'))
+ opButton('Marketing öffnen','erp_app','erp_marketing',true)+block('Anzeigen · gesamte Laufzeit',items||empty)+block('Öffentliche Informationen nach Land',each(d.metrics?.regions||[],x=>tag(x.country+' · '+x.total))+'<p>Mehrfachzuordnung möglich. Ohne Quellenlink · '+E(d.metrics?.unlinked)+'</p>')+block('Quellen und Fristen',each(d.sources,s=>row(s.source,s.available+' offen und nicht abgelaufen · '+s.expired+' Frist überschritten',tag(s.last_update?.slice(0,10)||'Keine Aktualisierung')))+this.actions('source')+this.entries('source'))
  }
  docs(){
  let docs=this.d.docs.filter(x=>this.hits(x.filename,x.category,label(this.job(x.job)))),seen=new Set(),dupes=0
@@ -158,11 +159,14 @@ class Cockpit extends HTMLElement{
  let files=each(docs,x=>{let dup=seen.has(x.sha256);if(dup)dupes++;seen.add(x.sha256)
  return row(x.filename,label(this.job(x.job))+' · '+x.category+' · '+Math.ceil(x.size/1024)+' KiB',tag(x.state)+(dup?tag('Gleicher Inhalt'):'')+open(x.job))})
  return grid(tile('Aktenanlagen',(gwGross(docs,x=>x.size)/1048576).toFixed(2)+' MiB')+tile('Gleicher Inhalt',dupes,'Keine automatische Löschung'))+this.actions('document')+
+ block('Volltextsuche','<form data-type="fulltext">'+input('query','Dokumentversionen und Post','search','',true,'minlength="2" maxlength="120"')+'<button>Text suchen</button></form><section data-snippets></section>')+
+ block('Aktuelle Dokumentversionen',each((this.d.metrics?.versions||[]).filter(x=>this.hits(x.title,x.kind)),x=>row(x.title,x.kind+' · '+x.state+' · '+x.versions+' Fassungen',btn('versions','Verlauf',x.doc)+open(x.job)))||empty)+
  block('Portal und Prüfungen',this.entries('customer','document'))+
  block('Postverlauf',each(this.d.post.filter(x=>this.hits(x.subject,x.state)),x=>row(x.subject,label(this.job(x.job)),tag(x.state)+open(x.job)))||empty)+block('Dateien',files||empty)
  }
  money(){
  const d=this.d,bank=this.of('bank').filter(active),matches=gwReconcile(bank,d.hub.bills),expenses=this.of('ledger').filter(x=>x.data.state!=='Verworfen')
+ let fees=(d.metrics?.fees||[]).filter(f=>!d.hub.bills.some(b=>b.job===f.job)&&this.jobs.some(j=>j.id===f.job&&j.stage!=='done'))
  let outstanding=0,late=0,expected=0,end=new Date(Date.parse(today())+30*86400000).toISOString().slice(0,10)
  this.rows=[['Testrechnung','Fällig','Brutto Cent','Bezahlt Cent','Rest Cent']]
  let bills=each(d.hub.bills.filter(b=>this.hits(b.num,label(this.job(b.job)))),b=>{
@@ -173,7 +177,7 @@ class Cockpit extends HTMLElement{
  this.rows.push([b.num,b.due,b.gross,b.paid,rest])
  return row(b.num,label(this.job(b.job))+' · fällig '+b.due,tag(money(rest)+' offen')+(rest>0&&b.due<today()?tag('Mahnung prüfen','red'):'')+open(b.job))})
  let outgoing=gwGross(expenses.filter(x=>x.data.date>=today()&&x.data.date<=end),x=>x.data.cents)
- return this.actions('ledger','bank')+grid(tile('Offene Testforderungen',money(outstanding))+tile('Überfällig',money(late))+tile('30 Tage · erwartete Differenz',money(expected-outgoing),'Fällige Beträge ab heute abzüglich geplanter Ausgaben'))+
+ return this.actions('ledger','bank')+grid(tile('Offene Vergütungspläne',money(gwGross(fees,f=>f.cents)),'Ohne verknüpfte Testrechnung · kein gesicherter Umsatz')+tile('Offene Testforderungen',money(outstanding))+tile('Überfällig',money(late))+tile('30 Tage · erwartete Differenz',money(expected-outgoing),'Fällige Beträge ab heute abzüglich geplanter Ausgaben'))+
  block('Testrechnungen',bills||empty)+block('Zahlungsabgleich · keine Buchung',each(bank,(x,i)=>row(x.data.reference,money(x.data.cents),matches[i]?tag('Eindeutiger Vorschlag','green')+open(matches[i].job):tag('Manuell prüfen')))||empty)+block('Ausgaben und Abgleichprotokolle',this.entries('ledger','bank'))
  }
  risk(){
@@ -204,13 +208,17 @@ class Cockpit extends HTMLElement{
  }
  if(['bank','ledger','service'].includes(k)){add('date','Datum','date');add('cents','Betrag in Cent','number',true,'min="1" max="99999999999"');add('reference',k==='bank'?'Testrechnungsnummer':'Referenz')}
  if(['incident','contact','issue','security','training','absence','dependency','document','source'].includes(k))add('due',k==='absence'?'Bis einschließlich':'Frist','date',k!=='contact')
- form+=input('state','Status',k==='goal'?states:k==='consent'?['Ungeklärt','Widerspruch','Erteilt','Widerrufen']:k==='customer'?['Offen','Erledigt']:['Offen','In Arbeit','Erledigt','Verworfen'],v.state||(k==='goal'?'Prüfen':''))
+ form+=input('state','Status',k==='goal'?states:k==='consent'?['Ungeklärt','Widerspruch','Erteilt','Widerrufen']:k==='customer'?['Offen','Erledigt']:['Offen','In Arbeit','Erledigt','Verworfen'],v.state||(k==='goal'?gwMilestone(goal.key):''))
  if(k!=='customer')add('note',k==='consent'?'Quelle, Zweck und Zeitpunkt':'Begründung / Ergebnis','area')
  this.querySelector('[data-editor]').innerHTML=block(names[k]||'Portalantwort','<form data-type="'+k+'" data-id="'+E(r?.item)+'">'+grid(form)+buttons+'</form>')
  this.querySelector('[data-editor]').scrollIntoView({block:'start'})
  }
  async save(f){
  let k=f.dataset.type,d=Object.fromEntries(new FormData(f)),r=this.records.find(x=>x.item===f.dataset.id)
+ if(k==='fulltext'){
+ let hits=await insights('search',{query:d.query})
+ this.querySelector('[data-snippets]').innerHTML=each(hits,x=>row(x.kind+' · '+x.title,x.excerpt,(x.doc?btn('versions','Fassungen',x.doc):'')+open(x.job)))||empty
+ return}
  if(k==='ask'){this.ask=d.ask;this.querySelector('[data-answer]').innerHTML=each(gwAdvice(this.d,d.ask,today()),x=>row(x.title,x.text,x.job?open(x.job):''))||'Keine Treffer. Stichwörter · Aufgaben, Rechnungen, Team, Angebote, Post, Dokumente, SOS.';return}
  if(k==='match'){this.trade=d.trade;this.region=d.region;this.list();return}
  let job=r?.job||d.job||null;delete d.job
@@ -220,7 +228,7 @@ class Cockpit extends HTMLElement{
  }
  async act(a,id){
  let r=this.records.find(x=>x.item===id)
- if(['tab','reload','unit','new','goal','edit','history','close'].includes(a)&&this.querySelector('[data-editor] form')&&!confirm('Eingaben verwerfen?'))return
+ if(['tab','reload','unit','new','goal','edit','history','versions','close'].includes(a)&&this.querySelector('[data-editor] form')&&!confirm('Eingaben verwerfen?'))return
  if(a==='tab'){this.page=id;this.q='';this.criteria='';this.draw()}
  if(a==='unit'){this.unit=id;this.draw()}
  if(a==='reload')await this.load()
@@ -228,6 +236,11 @@ class Cockpit extends HTMLElement{
  if(a==='goal')this.editor('goal',this.goals.get(id),planGW.flatMap(g=>g.items).find(x=>x.key===id))
  if(a==='new')this.editor(id)
  if(a==='edit')this.editor(r.kind,r)
+ if(a==='versions'){
+ let versions=await insights('history',{doc:id}),panel=this.querySelector('[data-editor]')
+ panel.innerHTML=block('Letzte 25 Fassungen',each(versions,v=>'<details><summary>'+E(v.title+' · '+v.state+' · '+v.created_at.slice(0,10))+'</summary><p style="white-space:pre-wrap">'+E(v.body)+'</p></details>')+btn('close','Schließen'))
+ panel.scrollIntoView()
+ }
  if(a==='history'){let history=await api('history',{item:id});let panel=this.querySelector('[data-editor]');panel.innerHTML=block('Änderungsverlauf',each(history,h=>row('Version '+h.ver+' · '+new Date(h.created).toLocaleString('de-DE'),JSON.stringify(h.data)))+btn('close','Schließen'));panel.scrollIntoView()}
  if(a==='record'){
  if(!confirm('Diese Testakte mit vertraulichen Daten als JSON auf diesem Gerät speichern?'))return

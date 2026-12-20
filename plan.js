@@ -59,3 +59,17 @@ function gwReconcile(rows,bills){
  return candidates.map(c=>c.length===1&&candidates.filter(o=>o.includes(c[0])).length===1?c[0]:null)
 }
 function gwCSV(rows){return '\uFEFF'+rows.map(row=>row.map(x=>{let s=String(x??'');return '"'+(typeof x==='string'&&/^[\s]*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'}).join(';')).join('\r\n')}
+// Review hints only. These cannot grant approval or change a stored decision.
+function gwMilestone(key){
+ const recorded={
+ '29.1':[0,1,2,4],'30.1':[0,1,3,4,5,6,9,11],'30.2':[0,1,2,5,6,7,8],'30.3':[3,6],
+ '30.4':[1,4,6,7],'31.1':[1,4],'31.3':[2,3],'32.1':[5,6],'32.2':[1,3],
+ '32.3':[0,1,2,6],'32.4':[1,2,3,5],'33':[0,3,4,5,9,11,12],
+ '35':[0,1,2,4,5,7],'36':[3,4,5],'37':[7,10,12,13,14],'38':[6,8],'40':[11,12]
+ }
+ const [version,n]=key.split('-')
+ if(recorded[version]?.includes(+n))return 'Umgesetzt'
+ if(['32.1-0','32.1-1','34-16','35-13','36-2','37-0','37-2','38-4','38-13','40-15','42-3','42-4','42-10'].includes(key))return 'Extern'
+ if(['36-0','36-8','38-2','38-3','38-10','39-12','40-14'].includes(key))return 'Geplant'
+ return 'Prüfen'
+}
