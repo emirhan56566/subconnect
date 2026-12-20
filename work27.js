@@ -54,7 +54,7 @@ class Hub extends HTMLElement{
  this.d=data;this.x=detail;this.layout=data.layout?.data||{};this.order=[...new Set([...(this.layout.order||[]),...Object.keys(cards)])].filter(k=>Object.hasOwn(cards,k))
  this.d.cases.forEach(j=>{j.reminder=data.reminders.filter(r=>r.job===j.id).map(r=>r.due).sort()[0];j.flags=status(j)})
  this.draw(msg)
- }catch(e){this.innerHTML='<p role="alert">'+E(e.message)+'</p>'+btn('reload','Neu laden')}}
+ }catch(e){this.innerHTML='<p role="alert">'+E(e.message)+'</p>'+btn('reload','Neu laden')+(this.hasAttribute('job')?'':btn('reset','Zur Übersicht'))}}
  find(id){return this.d.cases.find(j=>j.id===id)}
  draw(msg=''){
  const wrap=this.hasAttribute('job')
@@ -76,7 +76,7 @@ class Hub extends HTMLElement{
  move(key,pos){let i=this.order.indexOf(key);if(i<0||pos<0||pos>=this.order.length)return;this.order.splice(i,1);this.order.splice(pos,0,key);let root=this.querySelector('[data-sort]');this.order.forEach(k=>root.append(root.querySelector('[data-widget="'+k+'"]')))}
  bills(){return this.d.bills.map(b=>({...b,left:+b.gross-Number(b.paid)})).sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'))}
  cash(){let bills=this.bills(),openItems=bills.filter(b=>b.left>0),forecast=[['Überfällig','',date(-1)],['Heute bis Tag 7',date(0),date(7)],['Tag 8 bis 30',date(8),date(30)],['Später',date(31),'9999'],['Ohne Termin',null,null]]
- return '<h3>Offene Testforderungen</h3><p>Fälligkeiten aus nicht stornierten Testrechnungen abzüglich erfasster Teilzahlungen. Keine Bankbewegungen oder Zahlungsgarantie.</p>'+grid(all(forecast,([t,a,z])=>'<div class="w-tile">'+E(t)+'<strong>'+money(sum(openItems.filter(b=>a===null?!b.due:b.due&&b.due>=a&&b.due<=z),b=>b.left))+'</strong></div>'))+btn('csv','Testdaten als CSV')+app('finance_review','Finanzcockpit')+table(['Beleg','Fällig','Brutto','Bezahlt','Rest','Aktion'],bills.map(b=>[E(b.num),E(b.due||'–'),money(b.gross),money(b.paid),chip(money(b.left),b.left<0||b.left>0&&b.due&&b.due<date(0)?'red':'green'),this.find(b.job)?btn('detail','Prüfen',b.job):'Archiv']))}
+ return '<h3>Offene Testforderungen</h3><p>Fälligkeiten aus nicht stornierten Testrechnungen abzüglich erfasster Teilzahlungen. Keine Bankbewegungen oder Zahlungsgarantie.</p>'+grid(all(forecast,([t,a,z])=>'<div class="w-tile">'+E(t)+'<strong>'+money(sum(openItems.filter(b=>a===null?!b.due:b.due&&b.due>=a&&b.due<=z),b=>b.left))+'</strong></div>'))+group('Liquidität für 30 Tage planen','<div data-plan27><p>Lokale Szenariorechnung in Euro. Eingaben werden nicht gespeichert.</p>'+grid(input('opening','Anfangsbestand',0,'number')+input('costs','Geplante Ausgaben',0,'number')+input('reserve','Rückstellungen',0,'number'))+btn('cashplan','Szenarien berechnen')+'<div role="status" data-estimate></div></div>')+btn('csv','Testdaten als CSV')+app('finance_review','Finanzcockpit')+table(['Beleg','Fällig','Brutto','Bezahlt','Rest','Aktion'],bills.map(b=>[E(b.num),E(b.due||'–'),money(b.gross),money(b.paid),chip(money(b.left),b.left<0||b.left>0&&b.due&&b.due<date(0)?'red':'green'),this.find(b.job)?btn('detail','Prüfen',b.job):'Archiv']))}
  team(){return app('r26_people','Rechte')+app('r26_team','Teamstruktur')+all(this.d.team,m=>group(m.name+' · '+(m.position||'Rolle offen')+' · '+(m.active?'Aktiv':'Gesperrt'),chip(m.lessons+' / 8 Praxisübungen')+chip(m.assigned+' Zuweisungen')+chip(m.open_tasks+' offene Aufgaben')+(m.active?form('handover',select('target','Übergabe an',[['','Bitte wählen'],...this.d.team.filter(t=>t.active&&t.released&&t.uid!==m.uid).map(t=>[t.uid,t.name])])+'<p>Alle Akten, Phasen und offenen Aufgaben übergeben. Persönliche Unterlagen bleiben getrennt. Das alte Konto verliert den Teamzugang. Zielrechte bitte vorab prüfen.</p>','Übergabe und Sperre prüfen',{id:m.uid}):'')))}
  mail(){return '<h3>Referenzen zuordnen</h3><p>Füge einen Testnachrichtentext oder aus einer Datei kopierten Text ein. Die Suche läuft im Browser. Vor dem Speichern die Zuordnung und den Absender prüfen.</p><label>Lokale Textdatei · UTF-8, max. 6.000 Zeichen<input type="file" accept=".txt,.eml,text/plain,message/rfc822" data-import27></label>'+area('Text mit Anfrage- oder Auftragsnummer','', 'paste')+btn('match','Akte finden')+'<div data-matches></div><h3>Offene Wiedervorlagen</h3>'+all(this.d.reminders.sort((a,b)=>a.due.localeCompare(b.due)),r=>this.find(r.job)?row(r.title,chip(r.due,r.due<=date(0)?'red':'')+E(label(this.find(r.job))),btn('detail','Öffnen',r.job)):'')}
 
@@ -124,6 +124,7 @@ class Hub extends HTMLElement{
  if(a==='collapse'){this.connectedCallback();return}
  if(a==='page'){this.page=id;this.job='';this.q='';this.filter='all';this.draw();return}
  if(a==='reload')return this.load()
+ if(a==='reset'){this.job='';this.page='today';this.q='';this.filter='all';return this.load()}
  if(a==='filter'){this.filter=id;this.draw();return}
  if(a==='detail'){this.job=id;return this.load()}
  if(a==='up'||a==='down'){this.move(id,this.order.indexOf(id)+(a==='up'?-1:1));return}
@@ -134,7 +135,10 @@ class Hub extends HTMLElement{
  this.querySelector('[data-matches]').innerHTML=all([h.subject,h.mail,h.amount,h.deadline].filter(Boolean),v=>chip(v))+(all(hits,j=>row(label(j),chip('Unbestätigter Treffer'),btn('route','Zuordnung prüfen',j.id)))||'Keine vollständige Referenz in den aktiven Akten gefunden.');return}
  if(a==='route'){
  let val=this.querySelector('[name=paste]').value;if(!confirm('Testnachricht in der Akte „'+label(this.find(id))+'“ als Vermerk speichern?'))return
- await work27('save',{kind:'record',job:id,data:{email:hints27(val).mail,title:hints27(val).subject||val.split('\n')[0].trim().slice(0,140)||'Posteingang',text:val,state:'Offen',due:date(1)}});this.job=id;return this.load('Zuordnung gespeichert.')}
+ b.disabled=true;await work27('save',{kind:'record',job:id,data:{email:hints27(val).mail,title:hints27(val).subject||val.split('\n')[0].trim().slice(0,140)||'Posteingang',text:val,state:'Offen',due:date(1)}});this.job=id;return this.load('Zuordnung gespeichert.')}
+ if(a==='cashplan'){let f=this.querySelector('[data-plan27]'),values=['opening','costs','reserve'].map(k=>Number(f.querySelector('[name="'+k+'"]').value));if(values.some(x=>!Number.isFinite(x)||x<0))throw Error('Bitte positive Beträge angeben.')
+ const [opening,costs,reserve]=values.map(x=>Math.round(x*100)),due=sum(this.bills().filter(b=>b.left>0&&b.due>=date(0)&&b.due<=date(30)),b=>b.left),safe=opening-costs-reserve
+ f.querySelector('[data-estimate]').innerHTML=chip('Ohne weitere Eingänge '+money(safe),safe<0?'red':'green')+chip('Mit fristgerechten Eingängen '+money(safe+due),safe+due<0?'red':'green')+'<p>Forderungen mit Termin heute bis Tag 30 · '+money(due)+'. Überfällige Posten und unbestätigte künftige Aufträge bleiben außen vor.</p>';return}
  if(a==='csv'){download('Testforderungen-'+date(0)+'.csv',csv([['Beleg','Datum','Fälligkeit','Bruttocent','Bezahlt in Cent','Rest in Cent'],...this.bills().map(b=>[b.num,b.issued,b.due,b.gross,b.paid,b.left])]),'text/csv');return}
  if(a==='export'){let j=this.find(this.job);download('Aktenstand-'+(j.ord||j.ref||j.id)+'.json',JSON.stringify({erstellt:new Date(),vorgang:j,verlauf:this.x.history,einträge:this.x.records,angebote:this.x.offers,schritte:this.x.progress.map(s=>({schritt:s.title,erledigt:s.done,zeit:s.recorded_at}))},null,2));return}
  if(a==='cancel'){if(confirm('Reguläres Rollenrecht wiederherstellen?')){await work27('cancel_access',{job:this.job,id});return this.load('Zurückgesetzt.')}return}
@@ -143,14 +147,14 @@ class Hub extends HTMLElement{
  if(a==='generate'||a==='supplier'){
  let j=this.find(this.job),next=this.x.progress.find(x=>!x.done),body=a==='supplier'?'Können Sie für das Vorhaben „'+j.title+'“ in '+j.region+' einen Ausführungszeitraum nennen? Bitte teilen Sie uns mit, welche Unterlagen Sie für ein Angebot benötigen.':'wir möchten die nächsten Schritte für „'+j.title+'“ mit Ihnen abstimmen. Wann sind Sie für einen kurzen Rückruf erreichbar?'
  this.querySelector('[data-draft]').innerHTML=form('draft',input('title','Betreff',(j.ord||j.ref||'Projekt')+' · '+(a==='generate'?'Rückfrage':'Verfügbarkeit'),'text',true)+input('email','Empfänger','','email')+input('due','Nachfassen',date(3),'date')+area('Entwurf · vor Verwendung prüfen','Guten Tag,\n\n'+body+'\n\nFreundliche Grüße\nGewerkora')+'<p>Interner Hinweis · '+E(next?.guide||'Abschluss prüfen')+'</p>','Entwurf speichern');return}
- }catch(err){this.error(err)}}
+ }catch(err){b.disabled=false;this.error(err)}}
  async submit27(e){let f=e.target;if(!f.dataset.kind)return;e.preventDefault();e.stopPropagation();if(this.pending)return
  let raw=new FormData(f),data=Object.fromEntries(raw),{kind,id,rev}=f.dataset
  let payload={kind,id,rev,job:this.job,data},op='save'
  if(kind==='layout')payload.data={title:'Ansicht',order:this.order,hide:this.order.filter(k=>!raw.getAll('show').includes(k)),fav:raw.getAll('fav')}
  if(kind==='profile')data.title='Kundenprofil'
  if(kind==='handover'){
- let m=this.d.team.find(x=>x.uid===id),to=this.d.team.find(x=>x.uid===data.target)
+ let m=this.d.team.find(x=>x.uid===id),to=this.d.team.find(x=>x.uid===data.target);if(!to){this.error(Error('Zuerst ein freigegebenes Zielkonto auswählen.'));return}
  if(!to||!confirm(m.name+' für das Team sperren und '+m.assigned+' Zuweisungen und '+m.open_tasks+' offene Aufgaben an '+to.name+' übergeben?'))return
  op='handover';payload={id,target:data.target,count:m.assigned}}
  this.pending=true
@@ -159,5 +163,6 @@ class Hub extends HTMLElement{
 }
 customElements.define('gw-hub',Hub)
 })();
+
 
 
