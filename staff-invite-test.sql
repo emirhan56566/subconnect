@@ -1,0 +1,27 @@
+begin;
+set local search_path=pg_catalog,gewerkora_erp;
+do $$ declare a uuid; u uuid:=gen_random_uuid(); mail text:=u::text||'@example.invalid'; h text:=repeat('b',64); i uuid; j uuid; d jsonb;
+begin
+ select user_id into strict a from gewerkora_v2.owner_identity;
+ d:=jsonb_build_object('name','Test Rolle','email',mail,'cfg',jsonb_build_object('role','Vertrieb','type','Angestellt','team','West','department','Service','rights',to_jsonb(array_fill('read'::text,array[35]))));
+ begin perform invite_manage(u,'send',d);raise exception 'non owner';exception when others then if sqlerrm<>'Kein Inhaberzugang' then raise;end if;end;
+ i:=(invite_manage(a,'send',d)->>'id')::uuid;
+ perform public.gw_staff_dispatch('prepare',h,i);
+ perform public.gw_staff_dispatch('sent',h,i);
+ update staff_invites set created_at=now()-interval '2 minutes' where id=i;
+ j:=(invite_manage(a,'resend',jsonb_build_object('id',i))->>'id')::uuid;
+ begin perform public.gw_staff_dispatch('resolve',h);raise exception 'old token';exception when no_data_found then null;end;
+ perform public.gw_staff_dispatch('prepare',h,j);
+ perform public.gw_staff_dispatch('sent',h,j);
+ update staff_invites set expires_at=now()-interval '1 minute' where id=j;
+ begin perform public.gw_staff_dispatch('resolve',h);raise exception 'expired';exception when no_data_found then null;end;
+ update staff_invites set expires_at=now()+interval '1 day' where id=j;
+ perform public.gw_staff_dispatch('resolve',h);
+ insert into auth.users(id,email,email_confirmed_at,created_at,raw_app_meta_data) values(u,mail,now(),now(),jsonb_build_object('gw_invite',j));
+ perform public.gw_staff_dispatch('finish',h,null,u);
+ if not exists(select from team26 where uid=u and cfg->>'role'='Vertrieb' and not released) then raise exception 'team missing';end if;
+ begin perform public.gw_staff_dispatch('finish',h,null,u);raise exception 'reuse';exception when no_data_found then null;end;
+ begin perform invite_manage(a,'send',d);raise exception 'duplicate';exception when others then if sqlerrm<>'Konto vorhanden' then raise;end if;end;
+ perform invite_manage(a,'list','{}');
+end $$;
+select 'ok' result;rollback;
