@@ -36,7 +36,7 @@ const api=async(op,d={})=>{
  const res=await fetch(base+'/rest/v1/rpc/gw_team_26',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({p_op:op,p_data:d})})
  const v=await res.json();if(!res.ok)throw Error(v.message||'Keine Berechtigung');return v}
 class Team extends HTMLElement{
- connectedCallback(){this.page=this.getAttribute('page');this.part=0;this.onclick=e=>this.click26(e);this.onsubmit=e=>this.submit26(e);this.onchange=e=>this.change26(e);this.oninput=e=>{if(e.target.name==='search')this.search(e.target.value)};this.load()}
+ connectedCallback(){this.page=this.getAttribute('page');this.accountSection=0;this.onclick=e=>this.click26(e);this.onsubmit=e=>this.submit26(e);this.onchange=e=>this.change26(e);this.oninput=e=>{if(e.target.name==='search')this.search(e.target.value)};this.load()}
  async load(msg=''){this.innerHTML='<p>Teambereich wird geladen …</p>';try{this.o=await api('overview');this.knowledge=await work27('knowledge').catch(()=>null);this.me=this.o.people.find(p=>p.uid===this.o.actor);this.names=Object.fromEntries(this.o.people.map(p=>[p.uid,p.name]));if(this.job&&this.page==='r26_jobs')this.case=await api('case',{job:this.job});this.draw(msg)}catch(e){this.innerHTML='<p>'+E(e.message)+'</p>'+btn('reload','Neu laden')}}
  draw(msg=''){let o=this.o
  this.innerHTML='<style>gw-team{display:block;color:#19354a;max-width:1180px;margin:18px auto}gw-team article,gw-team details{background:white;border:1px solid #d5e0e6;border-radius:14px;padding:16px;margin:10px 0;overflow-wrap:anywhere}gw-team .rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;align-items:end}gw-team label{display:block;font-size:14px;margin:5px 0}gw-team input:not([type=checkbox]),gw-team select,gw-team textarea{width:100%;padding:10px;background:#f7fafb;color:#15394a;border:1px solid #bccfd8;border-radius:8px}gw-team button{background:#125d68;color:white;border:0;border-radius:9px;padding:10px 14px;margin:4px;cursor:pointer}gw-team button:hover{background:#16354f}gw-team summary{cursor:pointer;font-weight:650}gw-team .b{display:inline-block;font-size:13px;border-radius:8px;padding:5px 9px;margin:4px;background:#e6eefb;color:#194988}gw-team .b1{color:#146045;background:#d9f6e8}gw-team .b2{background:#fff0c8;color:#825300}gw-team .b3{background:#ffe5e4;color:#9e2926}gw-team pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f4f8fa;padding:12px}gw-team .tree{border-left:3px solid #47969a;padding-left:14px;margin-left:10px}gw-team h2{margin-top:20px}</style><nav>'+each(keys(tabs).filter(i=>o.owner?i!=='r26_profile'&&i!=='r26_learn':i!=='r26_people'&&(o.leader||i!=='r26_team')),i=>this.page===i?badge(tabs[i],1):btn('page',tabs[i],i))+'</nav><h2>'+E(tabs[this.page])+'</h2><p role="status">'+E(msg)+'</p>'+this[this.page.slice(4)]()
@@ -67,7 +67,7 @@ class Team extends HTMLElement{
  delegate(){return this.o.jobs.length?form('assign',sel('job','Akte',Object.fromEntries(this.o.jobs.map(j=>[j.id,j.title+' · '+j.region])),this.job)+sel('phase','Einzelphase geht vor Gesamtakte',phases)+sel('uid','Zuständig',Object.fromEntries(this.o.people.filter(p=>p.cfg&&p.active).map(p=>[p.uid,p.name])),'',true)+field('due','Frist','date')+(this.o.owner?field('remove','Zuweisung entfernen','checkbox'):''),'Zuweisung speichern'):''}
  queue(){return each(this.o.queue,q=>'<details><summary>'+E((this.o.jobs.find(j=>j.id===q.job)?.title||'Akte')+' · '+steps[q.body.ord-1][4]+' · '+this.names[q.person])+'</summary>'+pretty(q.body.data)+(q.person===this.o.actor?'In Prüfung':form('decide',this.decision(),'Entscheiden',q.id))+'</details>')}
  files(){return each(this.o.files,f=>'<p>'+E(this.names[f.person]+' · '+f.kind)+badge(f.state,f.state==='geprüft'?1:2)+(f.expires?badge('Bis '+f.expires,f.expires<=new Date(Date.now()+2592e6).toISOString().slice(0,10)?3:0):'')+E(f.note)+btn('download','Herunterladen',f.id)+'</p>'+(this.o.owner&&f.state==='offen'?form('document',field('note','Hinweis')+this.decision(),'Prüfung abschließen',f.id):''))||'Noch keine Dokumente'}
- profile(){let p=this.o.personal||{},d=p.data||{},i=this.part
+ profile(){let p=this.o.personal||{},d=p.data||{},i=this.accountSection
  return each(account,(t,n)=>btn('part',t,n))+box(account[i],i===0?form('personal',field('name','Vollständiger Name','text',d.name||this.me.name,true)+field('address','Anschrift','text',d.address)+field('phone','Telefon','tel',d.phone)+field('intro','Einführung gelesen','checkbox',d.intro)):i===1?(p.bank?'Bestätigt · …'+E(p.bank.iban.slice(-4)):'Noch keine bestätigte Verbindung')+(p.pending?badge('Prüfung offen',2):'')+form('bank',field('name','Kontoinhaber','text','',true)+field('iban','IBAN','text','',true),'Zur Prüfung einreichen'):i===2?form('personal',field('company','Firma','text',d.company)+field('companyAddress','Geschäftsanschrift','text',d.companyAddress)+field('register','Registernummer','text',d.register)+field('vat','USt-IdNr.','text',d.vat)):i===3?this.files()+form('upload',field('kind','Nachweis','text',this.me.cfg?.required,true)+field('expires','Gültig bis','date')+field('file','PDF, JPG oder PNG · max. 1 MB','file','',true),'Vertraulich einreichen'):form('auth',field('email','Neue E-Mail','email','',true),'E-Mail ändern')+form('auth',field('password','Neues Passwort','password','',true)+field('repeat','Passwort wiederholen','password','',true),'Passwort ändern')+form('personal',field('alias','Anzeigename im Profil','text',d.alias)+field('alerts','Fristhinweise im Konto','checkbox',d.alerts??true)))}
  learn(){let m=this.me,c=m.cfg||{},d=this.o.personal?.data||{}
  if(!c.role)return 'Der Inhaber muss zunächst deine Position festlegen.'
@@ -120,7 +120,7 @@ class Team extends HTMLElement{
  }
  article(r={},q=''){let d=r.data||{};return form('article',field('category','Kategorie','text',d.category||'Intern',true)+field('title','Frage','text',d.title||q,true)+'<label>Antwort<textarea name="text" required minlength="5" maxlength="6000">'+E(d.text)+'</textarea></label>','Für das Team veröffentlichen',r.id||'')}
  help(){let rows=this.knowledge||[],unanswered=rows.filter(q=>q.kind==='question'&&!rows.some(x=>x.kind==='article'&&x.data.title.toLowerCase()===q.data.title.toLowerCase()))
- return (this.knowledge===null?'<p>Nur integrierte Artikel verfügbar. Bitte Sitzung prüfen.</p>':'')+field('search','Frage, Stichwort oder Statuscode suchen','search',this.query)+
+ return (this.resumeJob?btn('backToJob','Zurück zur Akte'):'')+(this.knowledge===null?'<p>Nur integrierte Artikel verfügbar. Bitte Sitzung prüfen.</p>':'')+field('search','Frage, Stichwort oder Statuscode suchen','search',this.query)+
  (this.o?.owner?'<details><summary>Artikel schreiben und offene Fragen · '+unanswered.length+'</summary>'+this.article()+each([...new Set(unanswered.map(x=>x.data.title))],q=>'<details><summary>'+E(q)+'</summary>'+this.article({},q)+'</details>')+'</details>':'<details><summary>Antwort fehlt? Frage einreichen</summary><p>Bitte keine personenbezogenen Daten eintragen.</p>'+form('question',field('title','Frage','text',this.query,true),'An Inhaber übermitteln')+each(unanswered,x=>'<p>'+E(x.data.title)+'</p>')+'</details>')+'<div id="results26"></div>'}
  search(q){this.query=q
  const clean=s=>s.toLowerCase().replaceAll('ß','ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(w=>w&&!['wie','muss','das','der','die','ich','und','was','eine','ein','wo','kann','mein','meine','ist'].includes(w))
@@ -135,13 +135,19 @@ class Team extends HTMLElement{
  try{
  if(a==='hits'){this.showHits(+v);return}
  if(a==='helpful'||a==='unclear'){let r=await work27('save',{kind:'vote',data:{title:this.hits[+v][1],good:a==='helpful'}});this.knowledge=[r,...(this.knowledge||[]).filter(x=>x.id!==r.id)];el.parentElement.insertAdjacentHTML('beforeend',badge('Bewertung gespeichert',1));return}
- if(a==='certificate'){window.print();return}
+ if(a==='certificate'){
+ const cert=document.createElement('section')
+ const rows=(this.knowledge||[]).filter(r=>r.kind==='lesson'&&r.actor===this.o.actor&&Date.parse(r.changed)>Date.now()-365*864e5)
+ if(rows.length!==8)return
+ cert.innerHTML='<style>@media print{body>*:not(#gw-proof27){display:none!important}#gw-proof27{display:block!important;background:white;color:#19354a;padding:20px}#gw-proof27 p{padding:10px;border-bottom:1px solid #ccc}}</style><h2>Gewerkora Akademie</h2><h1>Interner Lernnachweis</h1><h3>'+E(this.me.name)+' · '+E(this.me.cfg.role)+'</h3>'+each(rows,r=>'<p>✓ '+E(r.data.title)+' · '+E(r.changed.slice(0,10))+'</p>')+'<p>Stand '+E(berlinDate())+' · Acht Praxisübungen bestanden. Operative Freigabe und Wissenstest sind separat dokumentiert.</p>'
+ cert.id='gw-proof27';document.body.append(cert);try{window.print()}finally{cert.remove()}return}
  if(a==='preview'){this.querySelector('#view26').innerHTML=this.preview(steps.map(([n])=>el.form.elements['r'+n].value));return}
  if(a==='doc'){let doc=this.case[v],x=this.case.steps.find(t=>t.key===v),res=await api('write',{job:this.job,body:{key:v,mode:'preview',hash:x.hash,data:{confirmed:true,document:doc.document,revision:doc.id}}});el.outerHTML='<h4>'+E(res.title)+'</h4><pre>'+E(res.body)+'</pre>';return}
  if(a==='download'){let f=await api('download',{id:v}),link=document.createElement('a');link.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))],{type:'application/octet-stream'}));link.download='Nachweis.'+f.mime.split('/')[1];link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);return}
- if(a==='part'){this.part=+v;this.draw();return}
- if(a==='page'){this.page=v;this.job='';this.query=''}
- if(a==='help'){this.page='r26_help';this.query='S'+v.padStart(2,'0')}
+ if(a==='part'){this.accountSection=+v;this.draw();return}
+ if(a==='page'){this.page=v;this.job='';this.query='';this.resumeJob=''}
+ if(a==='backToJob'){this.job=this.resumeJob;this.page='r26_jobs';this.resumeJob='';this.query='';return this.load()}
+ if(a==='help'){this.resumeJob=this.job;this.page='r26_help';this.query='S'+v.padStart(2,'0')}
  if(a==='job')this.job=v
  await this.load()}catch(err){this.error(err)}}
  error(e){let p=this.querySelector('[role=status]');if(p){p.textContent=e.message;p.scrollIntoView({block:'center'})}}
@@ -241,6 +247,7 @@ Rollen|Warum kann ich nicht selbst freigeben?|Eingereichte Änderungen benötige
 gwInviteProfiles={roles:Object.keys(roles),types,recommend}
 customElements.define('gw-team',Team)
 })();
+
 
 
 
