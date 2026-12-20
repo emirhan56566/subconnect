@@ -46,9 +46,9 @@ class Team extends HTMLElement{
  if(this.page==='r26_help')this.search(this.query||'')}
  people(){let o=this.o;if(!o.owner)return ''
  let m=o.people.find(p=>p.uid===this.uid)||o.people[0]
- if(!m)return box('Noch kein Mitarbeiterkonto','Unter Mitarbeiter zuerst ein bestätigtes Benutzerkonto zuordnen. Danach hier die Position und die Zugriffe festlegen.')+'<h3>Rollen vorab ansehen</h3>'+each(keys(roles),r=>'<details><summary>'+E(r)+'</summary>'+this.preview(recommend(r))+'</details>')
+ if(!m)return '<gw-invites></gw-invites>'+'<h3>Rollen vorab ansehen</h3>'+each(keys(roles),r=>'<details><summary>'+E(r)+'</summary>'+this.preview(recommend(r))+'</details>')
  this.uid=m.uid;let c=m.cfg||{},role=c.role||'Assistenz',rights=c.rights||recommend(role),others={'':'Keine Zuordnung',...this.names};delete others[m.uid]
- return sel('person','Konto',this.names,m.uid)+badge(m.active?'Aktiv':'Im Mitarbeiterbereich deaktiviert',m.active?1:3)+badge(m.released?'Freigegeben':'Freigabe ausstehend',m.released?1:2)+badge(m.passed?'Schulung bestanden':'Schulung offen',m.passed?1:2)+
+ return '<gw-invites></gw-invites>'+sel('person','Konto',this.names,m.uid)+badge(m.active?'Aktiv':'Im Mitarbeiterbereich deaktiviert',m.active?1:3)+badge(m.released?'Freigegeben':'Freigabe ausstehend',m.released?1:2)+badge(m.passed?'Schulung bestanden':'Schulung offen',m.passed?1:2)+
  box('Rollenprofil',form('configure',sel('role','Position · setzt die Empfehlungen neu',opts(keys(roles)),role)+sel('type','Beschäftigung',opts(types),c.type)+field('department','Abteilung','text',c.department,true)+field('team','Team','text',c.team,true)+sel('boss','Berichtet an',others,c.boss)+sel('scope','Sichtbereich',opts(['Eigene','Team','Abteilung','Alle']),c.scope)+field('leader','Teamleitung','checkbox',c.leader)+field('enabled','Aktiv · Abwahl sperrt auch den Mitarbeiterzugang','checkbox',c.enabled??true)+field('limit','Betragsgrenze in Cent · leer ohne Grenze','number',c.limit)+sel('required','Erforderlicher Nachweis',{'':'Keiner',Ausweis:'Identitätsnachweis',Gewerbeanmeldung:'Gewerbeanmeldung',Vertrag:'Vertrag'},c.required)+sel('deputy','Vertretung mit eigenen Rechten',others,c.deputy)+field('start','Vertretung ab','date',c.start)+field('end','Vertretung bis','date',c.end)+sel('template','Vorlage laden',{'':'Rollenempfehlung',...opts(o.presets.map(t=>t.name))})+field('preset','Auch als Vorlage speichern')+'<div style="grid-column:1/-1">Änderungen erfordern eine erneute Freigabe. Finanzaktionen 27–30 bleiben dem Inhaber vorbehalten. Die bisherigen Aufgabenrechte bleiben separat bestehen.</div>'+each(steps,([n,p,t,k,l])=>sel('r'+n,n+' · '+l,+n>=27&&+n<=30?{none:levels.none,read:levels.read}:levels,rights[n-1]))+'<div style="grid-column:1/-1">'+btn('preview','Sicht simulieren')+'<div id="view26"></div></div>','Profil speichern',m.uid))+form('release','','Operativen Zugriff freigeben',m.uid)}
  preview(rights){return each(steps.filter(s=>rights[s[0]-1]!=='none'),s=>'<p>'+E(s[4])+badge(levels[rights[s[0]-1]])+'</p>')||'Kein Aktenzugriff'}
  change26(e){let f=e.target.form,n=e.target.name,v=e.target.value
@@ -204,7 +204,9 @@ Sicherheit|Ich sehe eine fremde Akte. Was mache ich?|Keine Daten kopieren. Ansic
 Support|Warum fehlt ein Auftrag im Portal?|Prüfe Freigabestatus, Nachweise, Team und Zuweisung. Bitte die Leitung um Prüfung der Einzelphase und einer möglichen Vertretung.
 Tools|Wie erfasse ich Arbeitszeit?|Arbeitszeit öffnen, passende Aufgabe wählen, Beginn und Ende prüfen. Fehler mit Datum und korrektem Zeitraum an die Leitung melden.
 Rollen|Warum kann ich nicht selbst freigeben?|Eingereichte Änderungen benötigen eine zweite Person mit Prüfzugriff. Bei Rückfragen die konkrete Akte und den Schritt nennen.`.split('\n'))faq.push(line.split('|'))
+gwInviteProfiles={roles:Object.keys(roles),types,recommend}
 customElements.define('gw-team',Team)
 })();
+
 
 
