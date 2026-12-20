@@ -72,7 +72,8 @@ class Cockpit extends HTMLElement{
  return '<div class="w-bar">'+each(['Tag','Woche','Monat','Jahr'],u=>u===this.unit?tag(u):btn('unit',u,u))+'</div><p>Laufender Zeitraum ab '+E(a.from)+' · Vergleich mit vollständigem Vorzeitraum ab '+E(b.from)+'</p>'+grid(each(defs,([k,t],i)=>tile(t,i>1?money(a[k]):a[k],'Zuvor '+(i>1?money(b[k]):b[k]))))+
  block('Fragen zum Tagesgeschäft','<form data-type="ask">'+input('ask','Lokale Auswertung nach Stichwort · etwa „Welche Rechnungen sind überfällig?“','search',this.ask||'Probleme heute')+'<button>Auswerten</button></form><div data-answer></div>')+
  block('Heute prüfen',each(alerts,([t,v,k])=>row(t,v,btn('tab',tabs[k],k)))||'Keine aktuellen Hinweise.')+
- block('Fristen',each(d.tasks.slice(0,12),t=>row(t.title,label(this.job(t.job)),tag(t.due||'Ohne Frist',t.due&&t.due<today()?'red':'')+open(t.job)))||empty)
+ block('Fristen und Prüfungen · nächste 7 Tage und überfällig',each(gwDeadlines(d,today()),x=>row(x.title,x.detail,tag(x.date,x.days<0?'red':'')+(x.job?open(x.job):'')))||empty)+
+ block('Pflichtaufgaben',each(d.tasks.slice(0,12),t=>row(t.title,label(this.job(t.job)),tag(t.due||'Ohne Frist',t.due&&t.due<today()?'red':'')+open(t.job)))||empty)
  }
  road(){
  let done=0,all=0,blocked=0,external=0,implemented=0
@@ -178,7 +179,8 @@ class Cockpit extends HTMLElement{
  return row(b.num,label(this.job(b.job))+' · fällig '+b.due,tag(money(rest)+' offen')+(rest>0&&b.due<today()?tag('Mahnung prüfen','red'):'')+open(b.job))})
  let outgoing=gwGross(expenses.filter(x=>x.data.date>=today()&&x.data.date<=end),x=>x.data.cents)
  return this.actions('ledger','bank')+grid(tile('Offene Vergütungspläne',money(gwGross(fees,f=>f.cents)),'Ohne verknüpfte Testrechnung · kein gesicherter Umsatz')+tile('Offene Testforderungen',money(outstanding))+tile('Überfällig',money(late))+tile('30 Tage · erwartete Differenz',money(expected-outgoing),'Fällige Beträge ab heute abzüglich geplanter Ausgaben'))+
- block('Testrechnungen',bills||empty)+block('Zahlungsabgleich · keine Buchung',each(bank,(x,i)=>row(x.data.reference,money(x.data.cents),matches[i]?tag('Eindeutiger Vorschlag','green')+open(matches[i].job):tag('Manuell prüfen')))||empty)+block('Ausgaben und Abgleichprotokolle',this.entries('ledger','bank'))
+ block('Testrechnungen',bills||empty)+block('Zahlungen lokal prüfen','<p>CSV mit Datum, Rechnungsnummer und Eurobetrag. Nur Testdaten. Die Datei bleibt im Browser. Es wird nichts verbucht.</p><form data-type="cash">'+input('cashfile','CSV auswählen · bis 256 KiB','file','',true,'accept=".csv,text/csv"')+'<button>Abgleich starten</button>'+btn('template','CSV-Muster')+'</form><section data-cash></section>')+
+ block('Zahlungsabgleich · keine Buchung',each(bank,(x,i)=>row(x.data.reference,money(x.data.cents),matches[i]?tag('Eindeutiger Vorschlag','green')+open(matches[i].job):tag('Manuell prüfen')))||empty)+block('Ausgaben und Abgleichprotokolle',this.entries('ledger','bank'))
  }
  risk(){
  let s=this.d.system,checks=[['Mitarbeiter aktiv',s.people],['Einladungen angenommen',s.accepted],['Zoho-Importe',s.imported],['Zustellungen mit Status delivered',s.delivered],['Backup-Nachweise',s.backups.length]]
@@ -189,7 +191,7 @@ class Cockpit extends HTMLElement{
  let v=r?.data||{},form='',job=r?.job||'',buttons='<button type="submit">Speichern</button>'+btn('close','Abbrechen')
  const add=(n,t,type='text',req=true,extra='')=>{form+=input(n,t,type,v[n],req,extra)}
  if(['contact','consent','incident','link','dependency','document'].includes(k))form+=input('job','Testakte',select(this.jobs.map(j=>[j.id,label(j)])),job,true,r?'disabled':'')
- if(k==='goal'){form+=input('title','Abnahmepunkt','text',goal.name,true,'readonly')+input('key','Kennung','text',goal.key,true,'readonly');add('proof','Testnachweis / Referenz','text',false)}
+ if(k==='goal'){add('due','Prüffrist','date',false);form+=input('title','Abnahmepunkt','text',goal.name,true,'readonly')+input('key','Kennung','text',goal.key,true,'readonly');add('proof','Testnachweis / Referenz','text',false)}
  else if(k==='customer'){form+='<p>'+E(v.topic)+' · '+E(v.title)+'</p><p>'+E(v.note)+'</p>';add('reply','Antwort im Testportal','area')}
  else add('title','Bezeichnung','text',true,'maxlength="150"')
  if(k==='issue')add('priority','Priorität',['Kritisch','Hoch','Normal','Niedrig'])
@@ -215,6 +217,14 @@ class Cockpit extends HTMLElement{
  }
  async save(f){
  let k=f.dataset.type,d=Object.fromEntries(new FormData(f)),r=this.records.find(x=>x.item===f.dataset.id)
+ if(k==='cash'){
+ const panel=this.querySelector('[data-cash]');panel.innerHTML='';this.preview=null
+ if(d.cashfile.size>262144)throw Error('Datei größer als 256 KiB.')
+ const list=gwCashFile(await d.cashfile.text(),this.d.hub.bills,this.of('bank').filter(active))
+ if(!panel.isConnected)return
+ this.preview=[['Datum','Referenz','Betrag Cent','Offen Cent','Prüfergebnis'],...list.map(x=>[x.date,x.reference,x.cents,x.rest,x.result])]
+ panel.innerHTML='<p>'+list.length+' Buchungen · '+list.filter(x=>x.result==='Eindeutiger Vorschlag').length+' eindeutige Vorschläge</p>'+btn('cashout','Prüfliste Excel')+btn('cashclear','Vorschau entfernen')+each(list,x=>row(x.reference+' · '+money(x.cents),x.date+' · '+x.result,x.job?open(x.job):''))
+ f.reset();return}
  if(k==='fulltext'){
  let hits=await insights('search',{query:d.query})
  this.querySelector('[data-snippets]').innerHTML=each(hits,x=>row(x.kind+' · '+x.title,x.excerpt,(x.doc?btn('versions','Fassungen',x.doc):'')+open(x.job)))||empty
@@ -229,9 +239,9 @@ class Cockpit extends HTMLElement{
  async act(a,id){
  let r=this.records.find(x=>x.item===id)
  if(['tab','reload','unit','new','goal','edit','history','versions','close'].includes(a)&&this.querySelector('[data-editor] form')&&!confirm('Eingaben verwerfen?'))return
- if(a==='tab'){this.page=id;this.q='';this.criteria='';this.draw()}
+ if(a==='tab'){this.preview=null;this.page=id;this.q='';this.criteria='';this.draw()}
  if(a==='unit'){this.unit=id;this.draw()}
- if(a==='reload')await this.load()
+ if(a==='reload'){this.preview=null;await this.load()}
  if(a==='close')this.querySelector('[data-editor]').innerHTML=''
  if(a==='goal')this.editor('goal',this.goals.get(id),planGW.flatMap(g=>g.items).find(x=>x.key===id))
  if(a==='new')this.editor(id)
@@ -247,6 +257,9 @@ class Cockpit extends HTMLElement{
  const report=await api('case',{job:id})
  save29(new Blob([JSON.stringify({report,records:this.records.filter(x=>x.job===id),files:this.d.docs.filter(x=>x.job===id)},null,2)],{type:'application/json'}),'Gewerkora-'+id+'.json')
  }
+ if(a==='template')save29(new Blob(['Datum;Referenz;Betrag\r\n'+today()+';TEST-001;350,00\r\n'],{type:'text/csv;charset=utf-8'}),'Gewerkora-Muster.csv')
+ if(a==='cashclear'){this.preview=null;this.querySelector('[data-cash]').innerHTML=''}
+ if(a==='cashout'&&this.preview)save29(gwWorkbook(this.preview),'Gewerkora-Abgleich.xlsx')
  if(a==='excel')save29(gwWorkbook(this.rows),'Gewerkora-'+this.page+'.xlsx')
  if(a==='export')save29(new Blob([gwCSV(this.rows)],{type:'text/csv;charset=utf-8'}),'Gewerkora-'+this.page+'.csv')
  if(a==='print')window.print()

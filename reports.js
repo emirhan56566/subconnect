@@ -74,3 +74,36 @@ function gwStartChecks(records,sys){
  let open=planGW.flatMap(g=>g.items).filter(i=>!confirmed.has(i.key))
  return [open.length+' Kriterien ohne Abnahme',issues.length+' offene kritische Fehler',!sys.accepted&&'Einladungsannahme offen',!sys.delivered&&'Testzustellung offen',!sys.imported&&'Posteingang offen',!sys.backups.length&&'Wiederherstellungsnachweis fehlt'].filter(Boolean)
 }
+function gwCashFile(text,bills,known=[]){
+ const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/)
+ if(lines.length<2||lines.length>1001||lines.shift().trim().toLowerCase()!=='datum;referenz;betrag')throw Error('Erwartet werden Datum;Referenz;Betrag und 1 bis 1.000 Buchungen.')
+ const data=lines.map((l,i)=>{
+ const parts=l.split(';').map(s=>s.trim())
+ const [date,reference,amount]=parts
+ if(parts.length!==3||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||!/^[a-zA-Z0-9._/-]{1,100}$/.test(reference)||!/^\d{1,9}([,.]\d{1,2})?$/.test(amount)||+amount.replace(',','.')<=0)throw Error('Formatfehler in Zeile '+(i+2)+'. Datum JJJJ-MM-TT, Rechnungsnummer, positiver Eurobetrag.')
+ let [euros,cents='']=amount.split(/[,.]/)
+ return {data:{date,reference,cents:Number(euros)*100+Number(cents.padEnd(2,'0'))}}
+ })
+ const matches=gwReconcile(data,bills),counts=new Map()
+ for(let {data:r} of [...data,...known])counts.set(r.reference,(counts.get(r.reference)||0)+1)
+ return data.map(({data:r},i)=>{
+ let candidates=bills.filter(b=>b.num===r.reference),bill=candidates[0],rest=bill?Number(bill.gross)-Number(bill.paid):null
+ let result=counts.get(r.reference)>1?'Referenz mehrfach erfasst':!bill?'Rechnung unbekannt':candidates.length>1?'Mehrdeutige Rechnung':rest<=0?'Bereits ausgeglichen':r.cents<rest?'Mögliche Teilzahlung':r.cents>rest?'Überzahlung prüfen':matches[i]?'Eindeutiger Vorschlag':'Manuell prüfen'
+ return {...r,rest,result,job:candidates.length===1?bill.job:null}
+ })
+}
+function gwDeadlines(d,day){
+ const at=Date.parse(day),alerts=[]
+ function push(date,title,detail,job){
+ if(!date||!Number.isFinite(Date.parse(date)))return
+ let days=Math.round((Date.parse(date)-at)/86400000)
+ if(days<=7)alerts.push({days,date,title,detail,job})
+ }
+ for(const x of d.records)if(!['Verworfen','Erledigt','Abgenommen'].includes(x.data.state)&&x.kind!=='absence')push(x.data.due,x.data.title,x.data.topic||x.data.note,x.job)
+ for(const x of d.members)if(x.active)push(x.expires,'Nachweis prüfen',x.name)
+ for(const x of d.hub.checks||[])push(x.due,x.name,x.title)
+ for(const x of d.hub.cases)if(x.stage!=='done')push(x.followup_on,'Wiedervorlage',x.title,x.id)
+ for(const x of d.marketing?.ads||[])if(x.status==='Online')push(x.end,'Anzeigenlaufzeit',x.name)
+ for(const x of d.offers)if(d.hub.cases.some(j=>j.id===x.job&&!j.ord&&j.stage!=='done'))push(x.valid_until,'Angebotsfrist',x.name+' · '+x.reference,x.job)
+ return alerts.sort((a,b)=>a.days-b.days)
+}
