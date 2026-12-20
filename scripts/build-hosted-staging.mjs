@@ -27,10 +27,15 @@ const script = Buffer.from(processR25(readFileSync(join(root,'marketplace-stagin
 .replace("if(opsTab==='erp_chat'&&!opsCase)",`if(opsTab.startsWith('r26_')&&!opsCase){a.innerHTML=opTabs()+'<gw-team page="'+esc(opsTab)+'"></gw-team>';return;}if(opsTab==='erp_chat'&&!opsCase)`)
 .replace("const allRows=await team('my_tasks');",`const allRows=await team('my_tasks');if(erpStaffPage.startsWith('r26_')){a.innerHTML=erpStaffNav(allRows)+'<gw-team page="'+esc(erpStaffPage)+'"></gw-team>';return;}`)
 .replaceAll('Nur eigene Zuweisungen','Zugriff gemäß Rollenprofil')
-.replace("render().catch(()=>msg('error',true));",()=>readFileSync(join(root,'marketing.js'),'utf8')+"\n;"+readFileSync(join(root,'team-r26.js'),'utf8')+"\nrender().catch(()=>msg('error',true));"));
+.replace("let gwPrivateAccess='';","let gwPrivateAccess='',gwInviteCode='',gwInviteProfiles;")
+.replace("if(location.hash==='#track')", "if(params.has('team_invite')){gwInviteCode=params.get('team_invite');view='staff_set_password'}if(location.hash==='#track')")
+.replace("if(!ready){a.innerHTML=hero()", "if(view==='staff_set_password'&&!token){a.innerHTML='<gw-accept></gw-accept>';return}if(!ready){a.innerHTML=hero()")
+.replace("let html=card('Mitarbeiter und Recherchekräfte'", "let html='<gw-invites></gw-invites>'+card('Bestehendes Konto zuordnen'")
+.replace("Freigabe nur für bereits angelegte, bestätigte separate Testkonten. Keine Einladung oder Passwortvergabe über diese Oberfläche.", "Für bereits bestätigte separate Testkonten. Position und Zugriffe unter Benutzer & Rechte festlegen.")
+.replace("render().catch(()=>msg('error',true));",()=>readFileSync(join(root,'marketing.js'),'utf8')+"\n;"+readFileSync(join(root,'team-r26.js'),'utf8')+"\n;"+readFileSync(join(root,'staff-invite.js'),'utf8')+"\nrender().catch(()=>msg('error',true));"));
 if(!script.includes('gw-marketing>')||!script.includes('gw_marketing_source')||!script.includes('gwMarketingSeed'))throw Error('Missing marketing module');
 const revision = createHash('sha256').update(html).update(script).digest('hex').slice(0,16);
-const release = '2026-12-20-R26.12';
+const release = '2026-12-20-R26.13';
 const scriptFile = 'marketplace-staging-' + revision + '.js';
 if (!html.includes('src="marketplace-staging.js"')) throw new Error('Missing staging script tag');
 const page = html.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">').replace('src="marketplace-staging.js"','src="'+scriptFile+'"').replace('</head>','<meta name="gw-release" content="'+release+'-'+revision+'"></head>');
@@ -64,7 +69,9 @@ writeFileSync(join(out,'erp-20261217-r23.html'),page);
 writeFileSync(join(out,'erp-20261218-r24.html'),page);
 writeFileSync(join(out,'erp-20261220-r25.html'),page);
 writeFileSync(join(out,'erp-20261220-r26.html'),page);
+writeFileSync(join(out,'erp-20261220-r26-13.html'),page);
 writeFileSync(join(out,'marketplace-staging-config.js'),'window.GW_V2_CONFIG=Object.freeze('+JSON.stringify({enabled:true,url:project,publishableKey:key,cloud:true,hosted:true})+');\n');
 writeFileSync(join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
 console.log('Built dedicated Gewerkora staging frontend (versioned assets and independent release entry).');
+
 
