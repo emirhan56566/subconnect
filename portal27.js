@@ -36,20 +36,20 @@ class Call27 extends HTMLElement{
  this.addEventListener('input',e=>e.stopPropagation());this.addEventListener('change',e=>e.stopPropagation())
  }}
 customElements.define('gw-trade-questions',Call27)
-const draftKey27='gw-project-draft-r27'
-function clear27(){try{sessionStorage.removeItem(draftKey27)}catch{}}
-function read27(){try{let d=JSON.parse(sessionStorage.getItem(draftKey27));if(d&&d.until>Date.now()&&d.kind===requestKind)return d;if(d?.until<Date.now())clear27()}catch{}}
+let expiry27;const draftKey27='gw-project-draft-r27'
+function clear27(){clearTimeout(expiry27);try{sessionStorage.removeItem(draftKey27)}catch{}}
+function read27(){try{let d=JSON.parse(sessionStorage.getItem(draftKey27));if(d&&d.until>Date.now()&&d.kind===requestKind&&d.data&&typeof d.data==='object')return d;if(d?.until<Date.now())clear27()}catch{}}
 customElements.define('gw-project-draft',class extends HTMLElement{
  connectedCallback(){
  if(token||gwPrivateAccess)return
  const f=this.closest('form'),saved=read27()
  if(!f)return
- this.innerHTML='<div class="w-draft"><label><input type="checkbox" '+(saved?'checked':'')+'> Projektentwurf für 2 Stunden in diesem Tab behalten</label><small>Nur Projektdaten. Keine Kontaktdaten oder Codes in den Freitext eingeben. Gespeichert wird bis zum Versand oder Schließen des Tabs, höchstens bis zum nächsten Aufruf nach Ablauf der Frist.</small><p role="status"></p>'+(saved?'<button type="button" class="alt">Entwurf wiederherstellen</button>':'')+'</div>'
- const cb=this.querySelector('input'),msg=this.querySelector('p')
+ this.innerHTML='<div class="w-draft"><label><input type="checkbox" '+(saved?'checked':'')+'> Projektentwurf für 2 Stunden in diesem Tab behalten</label><small>Nur Projektdaten. Keine Kontaktdaten oder Codes in den Freitext eingeben. Nach zwei Stunden ohne Änderung verfällt der Entwurf. Beim Versand oder Abwählen wird er entfernt.</small><p role="status"></p>'+(saved?'<button type="button" class="alt">Entwurf wiederherstellen</button>':'')+'</div>'
+ const cb=this.querySelector('input'),msg=this.querySelector('p');if(saved){clearTimeout(expiry27);expiry27=setTimeout(clear27,Math.max(0,saved.until-Date.now()))}
  const save=()=>{if(!cb.checked){clear27();msg.textContent='';return}
  let raw={...projectDraft,...Object.fromEntries(new FormData(f))},data={}
  for(let k of ['trade','zip','title','customer_type','description','start','budget','urgency','deadline'])if(typeof raw[k]==='string')data[k]=raw[k]
- try{sessionStorage.setItem(draftKey27,JSON.stringify({kind:requestKind,until:Date.now()+7200000,data}));msg.textContent='Entwurf im Tab gespeichert.'}catch{msg.textContent='Lokale Speicherung nicht verfügbar.'}}
+ try{sessionStorage.setItem(draftKey27,JSON.stringify({kind:requestKind,until:Date.now()+7200000,data}));clearTimeout(expiry27);expiry27=setTimeout(clear27,7200000);msg.textContent='Entwurf im Tab gespeichert.'}catch{msg.textContent='Lokale Speicherung nicht verfügbar.'}}
  cb.onchange=()=>{if(!cb.checked)this.querySelector('button')?.remove();save()}
  f.addEventListener('input',e=>{if(!this.contains(e.target)&&cb.checked&&['trade','zip','title','customer_type','description','start','budget','urgency','deadline'].includes(e.target.name))save()})
  const b=this.querySelector('button');if(b)b.onclick=()=>{let d=read27();if(!d)return;projectDraft=d.data;projectStep=0;restoredRequest()}
@@ -119,3 +119,4 @@ function checkIban27(raw){
  if(!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)||s.startsWith('DE')&&!/^DE\d{20}$/.test(s))return false
  let n=0;for(let ch of s.slice(4)+s.slice(0,4)){let x=parseInt(ch,36);n=(n*(x>9?100:10)+x)%97}return n===1
 }
+
