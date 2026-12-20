@@ -48,12 +48,18 @@ const script = Buffer.from(processR25(readFileSync(join(root,'marketplace-stagin
 .replace('accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required></label>', 'accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required></label><p data-file27 role="status"></p>')
 .replace("sha256:await gwFileHash(bytes)};","sha256:await gwFileHash(bytes)};if(gwFileData?.rows?.some(r=>r.sha256===data.sha256))throw Error('fileInvalid');")
 .replace("erpSection('communication',gwCallHistoryPanel(callData)", `erpSection('communication','<gw-post job="'+esc(j.id)+'"></gw-post>'+gwCallHistoryPanel(callData)`)
-.replace("render().catch(()=>msg('error',true));",()=>readFileSync(join(root,'marketing.js'),'utf8')+"\n;"+readFileSync(join(root,'team-r26.js'),'utf8')+"\n;"+readFileSync(join(root,'staff-invite.js'),'utf8')+"\n;"+readFileSync(join(root,'work27.js'),'utf8')+"\n;"+readFileSync(join(root,'portal27.js'),'utf8')+"\n;"+readFileSync(join(root,'post29.js'),'utf8')+"\nrender().catch(()=>msg('error',true));"));
+.replace("const erpApps=[","const erpApps=[['erp_cp','Unternehmenssteuerung','▥','Tagesgeschäft'],['erp_dev','Entwicklungszentrale','⚙','Organisation'],")
+.replace("const erpCoreApps=[","const erpCoreApps=[['erp_cp','Unternehmenssteuerung','▥'],['erp_dev','Entwicklungszentrale','⚙'],")
+.replace("if(opsTab==='erp_hub27'",`if(['erp_cp','erp_dev'].includes(opsTab)&&!opsCase){a.innerHTML=opTabs()+'<gw-cockpit '+(opsTab==='erp_dev'?'dev':'')+'></gw-cockpit>';return}if(opsTab==='erp_hub27'`)
+.replace("await gwPortalCustomerDocs(j.id);return",`await gwPortalCustomerDocs(j.id)+'<gw-supplement job="'+esc(j.id)+'"></gw-supplement>';return`)
+.replaceAll('<gw-project-draft></gw-project-draft>','<gw-project-draft></gw-project-draft><gw-preflight></gw-preflight>')
+.replace("render().catch(()=>msg('error',true));",()=>readFileSync(join(root,'marketing.js'),'utf8')+"\n;"+readFileSync(join(root,'team-r26.js'),'utf8')+"\n;"+readFileSync(join(root,'staff-invite.js'),'utf8')+"\n;"+readFileSync(join(root,'work27.js'),'utf8')+"\n;"+readFileSync(join(root,'portal27.js'),'utf8')+"\n;"+readFileSync(join(root,'post29.js'),'utf8')+"\n;"+readFileSync(join(root,'reports.js'),'utf8')+"\n;"+readFileSync(join(root,'plan.js'),'utf8')+"\n;"+readFileSync(join(root,'cockpit.js'),'utf8')+"\nrender().catch(()=>msg('error',true));"));
 if(!script.includes('gw-marketing>')||!script.includes('gw_marketing_source')||!script.includes('gwMarketingSeed'))throw Error('Missing marketing module');
 for(const anchor of ['<gw-hub job=', 'gw-project-draft></gw-project-draft>','gw-trade-questions></gw-trade-questions>','data-results27 class=',"customElements.define('gw-hub'",'fileSummary27(x.rows)'])if(!script.includes(anchor))throw Error('Missing R27 integration: '+anchor);
 if(!script.includes("customElements.define('gw-post'")||!script.includes("gw_staff28")||script.toString().split('<gw-post job=').length!==3)throw Error('Missing R28/R29');
+for(const anchor of ['<gw-cockpit ','<gw-supplement job=','<gw-preflight>',"customElements.define('gw-cockpit'"])if(!script.includes(anchor))throw Error('Missing integration '+anchor)
 const revision = createHash('sha256').update(html).update(script).digest('hex').slice(0,16);
-const release = '2026-12-20-R29';
+const release = '2026-12-20-R29.1';
 const scriptFile = 'marketplace-staging-' + revision + '.js';
 if (!html.includes('src="marketplace-staging.js"')) throw new Error('Missing staging script tag');
 const page = html.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">').replace('src="marketplace-staging.js"','src="'+scriptFile+'"').replace('</head>','<meta name="gw-release" content="'+release+'-'+revision+'"></head>');
@@ -92,6 +98,7 @@ writeFileSync(join(out,'erp-20261220-r26-14.html'),page);
 writeFileSync(join(out,'erp-20261220-r27.html'),page);
 writeFileSync(join(out,'erp-20261220-r28.html'),page);
 writeFileSync(join(out,'erp-20261220-r29.html'),page);
+writeFileSync(join(out,'erp-20261220-r29-1.html'),page);
 writeFileSync(join(out,'marketplace-staging-config.js'),'window.GW_V2_CONFIG=Object.freeze('+JSON.stringify({enabled:true,url:project,publishableKey:key,cloud:true,hosted:true})+');\n');
 writeFileSync(join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
 console.log('Built dedicated Gewerkora staging frontend (versioned assets and independent release entry).');
@@ -104,3 +111,7 @@ import {qa29} from './qa29.mjs'
 const qa=qa29(['team-r26.js','post29.js'].map(x=>readFileSync(join(root,x),'utf8')).join('\n;'),revision)
 writeFileSync(join(out,'test-r29.html'),qa.html)
 writeFileSync(join(out,'qa-'+revision+'.js'),qa.js)
+import {smoke} from './qa-cockpit.mjs'
+const checks=smoke(['reports.js','plan.js','cockpit.js'].map(x=>readFileSync(join(root,x),'utf8')).join('\n;'),revision)
+writeFileSync(join(out,'test-cockpit.html'),checks.html)
+writeFileSync(join(out,'checks-'+revision+'.js'),checks.js)

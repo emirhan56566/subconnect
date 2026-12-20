@@ -90,7 +90,7 @@ class Team extends HTMLElement{
  if(x.ord===28&&s.invoice?.simulation)out+=btn('simPDF','Testrechnung als PDF-Entwurf prüfen')
  if(doc?.body)out+=btn('pdf28','PDF-Entwurf herunterladen',k)
  if(!x.done&&!s.closed&&!s.pilot&&x.right==='direct'){
- if(x.ord===32)out+=each(this.tasks28,t=>form('action28',E(t.title)+' · '+E(t.due||'Ohne Frist')+field('note','Ergebnis','text','',true)+field('confirmed','Aufgabe geprüft','checkbox',false,true),'Aufgabe erledigen','32:'+t.id))
+ if(x.ord===32)out+=each(this.tasks28,t=>t.linked&&t.linked!=='incident'?'<p>'+E(t.title)+' · Prüfung durch Inhaber in der Unternehmenssteuerung erforderlich.</p>':form('action28',E(t.title)+' · '+E(t.due||'Ohne Frist')+field('note','Ergebnis','text','',true)+field('confirmed','Aufgabe geprüft','checkbox',false,true),'Aufgabe erledigen','32:'+t.id))
  if(x.ord>=27&&x.ord<=30){
  let label=['Testrechnung erzeugen','Simulierte Rechnung bestätigen','Versand simulieren','Testzahlung erfassen'][x.ord-27]
  out+=badge('Nur Simulation · kein Versand oder Geldfluss',2)

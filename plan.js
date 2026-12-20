@@ -1,0 +1,61 @@
+const planGW=[
+['29.1','Entwicklungszentrale','Roadmap und Status|Fehlerregister|Testnachweise|Kosten und Integrationen|Abnahmeprotokoll'],
+['30.1','Geschäftsführung','Karten anordnen|Layout speichern|Kennzahlen aktualisieren|Tagesvergleich|Wochenvergleich|Monatsvergleich|Jahresvergleich|Umsatzprognose|Provisionsprognose|Warnungen und Maßnahmen|PDF-Bericht|Excel-Export'],
+['30.2','Kundenportal','Eigene Anfragen|Dateien nachreichen|Informationen ergänzen|Angebotsentscheidung|Terminbestätigung|Statusverfolgung|Nachrichten|Reklamation|Bewertung'],
+['30.3','Webseite','Mobile Formulare|Ladezeiten|Suchmaschinenoptimierung|Vollständigkeit|Spamabwehr|Conversion-Messung|Entwürfe'],
+['30.4','Kundenverwaltung','Kundenakte|Dubletten erkennen|Geprüfte Zusammenführung|Ansprechpartner|Klassifizierung|Kundenwert|Wiedervorlagen|Einwilligungen|Auskunft und Export|Löschung'],
+['31.1','Auftragsakte','Teilaufträge|Abhängigkeiten|Nachträge|Finanzauswirkung|Fristüberwachung|Eskalation|Archiv|Aktenexport|Wiedereröffnung'],
+['31.2','Sonderfälle','Kunde antwortet nicht|Budget überschritten|Betrieb fällt aus|Angebot abgelaufen|Vertretung|Reklamation|Zahlungsverzug|Storno|Unterlagen fehlen|SOS'],
+['31.3','Qualität','Fehlererkennung|Plausibilität|Pflichtnachweise|Abweichungen|Ursachenanalyse|Auswertung'],
+['32.1','Personal','Einladung zustellen|Passwort zurücksetzen|Eintritt|Wechsel|Austritt|Übergabe|Dokumentenfristen|Historie'],
+['32.2','Berechtigungen','Feldrechte|Rollenempfehlungen|Ansicht simulieren|Temporärer Zugriff|Vier-Augen-Prinzip|Konflikte|17 Rollen im Praxistest'],
+['32.3','Team','Organigramm|Kapazitäten|Auslastung|Aufgabenverteilung|Urlaub|Vertretung|Teamkennzahlen|Arbeitszeit'],
+['32.4','Akademie','Lernpfade|Einarbeitung|Prüfungen|Nachweise|Nachschulung|Kontexthilfe|Offene Fragen'],
+['33','Fachbetriebe','Unternehmen|Ansprechpartner|Niederlassungen|Spezialisierungen|Regionen|Kapazitäten|Zertifikate|Versicherung|Preisentwicklung|Angebote|Reklamationen|Zuverlässigkeit|Matching|Partnerportal'],
+['34','Auftragsbörse','Deutschland|Österreich|Schweiz|Frankreich|Niederlande|Belgien|Luxemburg|Polen|Tschechien|Dänemark|Aktualisierung|Dubletten|Umkreis|Karte|Suchaufträge|Benachrichtigungen|Quellenrechte|100.000 Treffer|1 Mio. Treffer'],
+['35','Marketing','Werbekanäle|Anzeigen|Kalender|KI-Texte|Kampagnen|Kostenimport|Conversion|Herkunft|Provision|Rentabilität|Budgetempfehlung|A/B-Auswertung|Verlängerung|Plattformen'],
+['36','Dokumente','OCR|Klassifizierung|E-Signatur|Versionierung|Vorlagen|Freigaben|Volltext|Zuordnung|Schadsoftwareprüfung|Aufbewahrung|Speicher|Archivierung'],
+['37','Kommunikation','Zoho verbinden|Synchronisierung|Produktiver Versand|Auftragszuordnung|Kundenzuordnung|Fachbetriebszuordnung|Team-Postfach|Anhänge|Zustellung|Rückläufer|Vorlagen|KI-Antworten|Historie|Telefonnotizen|Wiedervorlagen|Kontaktsperren'],
+['38','Finanzen','Ausgangsrechnungen|Eingangsrechnungen|XRechnung|ZUGFeRD|Bankanbindung|Zahlungsabgleich|Provisionen|Mahnwesen|Betriebskosten|Steuerkonfiguration|DATEV|Liquidität|Deckungsbeiträge|Steuerliche Prüfung'],
+['39','Assistenz','Geschäftsführung|Kundenservice|Vertrieb|Recherche|Leistungsverzeichnis|Angebote|Kommunikation|Prozesse|Personal|Marketing|Finanzen|Qualität|Rechte und Kosten'],
+['40','Betrieb','MFA|Datenbankrechte|Sitzungen|Protokollierung|Backups|Wiederherstellung|Datenschutz|Löschung|Aufbewahrung|Überwachung|Fehlermeldungen|Kapazität|Kosten|Notfallplan|Lasttest|Unabhängige Prüfung'],
+['41','Praxistest','20 Standardfälle|5 SOS|5 Ablehnungen|5 Absagen|5 Dokumentenlücken|10 Reklamationen|5 Stornierungen|10 Zahlungsverzüge|5 Übergaben|10 Mehrgewerkefälle|5 Nachträge|5 Kommunikationsfehler|5 Berechtigungen|5 Unterbrechungen'],
+['42','Freigabe','Kritische Fehler beseitigt|Pflichtfunktionen abgenommen|Schnittstellen geprüft|Rechtliche Prüfung|Finanzprüfung|Wiederherstellung belegt|Mitarbeiterzugänge|Produktivumgebung|Daten getrennt|Rückfallplan|Geschäftsführungsfreigabe']
+].map(([version,title,items])=>({version,title,items:items.split('|').map((name,i)=>({name,key:version+'-'+i}))}))
+const gwReasons={
+'Kunde antwortet nicht':'Letzten Kontakt und erlaubten Kanal prüfen, Rückmeldefrist setzen.',
+'Budget überschritten':'Betrag und Differenz festhalten. Vor Weiterarbeit Zustimmung dokumentieren.',
+'Betrieb fällt aus':'Termine prüfen, geeigneten Ersatz auswählen und Übergabe abstimmen.',
+'Angebot abgelaufen':'Gültigkeit und Konditionen erneut anfragen. Keine automatische Annahme.',
+'Vertretung':'Berechtigungen prüfen und Teamübergabe mit Fristen dokumentieren.',
+'Reklamation':'Mangel und Nachweis erfassen. Zuständigkeit und Rückmeldefrist vereinbaren.',
+'Zahlungsverzug':'Zahlung, Fälligkeit, Einwände und bisherige Erinnerungen prüfen.',
+'Storno':'Grund, Vertragsstand und offene Leistungen prüfen. Abrechnung separat klären.',
+'Unterlagen fehlen':'Erforderlichen Nachweis benennen, Frist setzen, Eingang kontrollieren.',
+'SOS':'Dringlichkeit sofort prüfen. Bei akuter Gefahr an den Notruf verweisen.'}
+function gwPeriod(day,unit,prev=false){
+ const d=new Date(day+'T00:00:00Z'),iso=x=>x.toISOString().slice(0,10)
+ if(unit==='Woche')d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7)
+ if(unit==='Monat'||unit==='Jahr')d.setUTCDate(1)
+ if(unit==='Jahr')d.setUTCMonth(0)
+ const move=n=>unit==='Jahr'?d.setUTCFullYear(d.getUTCFullYear()+n):unit==='Monat'?d.setUTCMonth(d.getUTCMonth()+n):d.setUTCDate(d.getUTCDate()+n*(unit==='Woche'?7:1))
+ if(prev)move(-1)
+ let from=iso(d);move(1);return [from,iso(d)]
+}
+function gwGross(list,fn){return list.reduce((s,x)=>s+Number(fn(x)||0),0)}
+function gwMetrics(d,day,unit,prev){
+ const [from,end]=gwPeriod(day,unit,prev),inRange=x=>x>=from&&x<end,local=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(t))
+ let cases=d.hub.cases.filter(j=>inRange(local(j.created_at))),bills=d.hub.bills.filter(b=>inRange(b.issued))
+ return {from,end,requests:cases.length,sos:cases.filter(j=>j.kind==='sos').length,invoiced:gwGross(bills,b=>b.gross),paid:gwGross(d.cash,x=>inRange(x.date)?x.cents:0),expenses:gwGross(d.records,x=>x.kind==='ledger'&&x.data.state!=='Verworfen'&&inRange(x.data.date)?x.data.cents:0)}
+}
+function gwMatch(p,region,trade,today){
+ let a=p.rating||{},ok=a.verified==='Ja'&&a.blocked!=='Ja'&&a.expires>=today&&!p.expired&&Number(a.slots)>0
+ let fit=!!trade&&String(a.trades||'').toLowerCase().split(',').some(t=>t.trim()===trade.trim().toLowerCase())
+ let score=25*Number(fit)+20*Number(+a.slots>0)+15*(+a.reliability||0)/5+15*Number(!!region&&String(a.region||'').toLowerCase()===region.toLowerCase())+10*(+a.price||0)/5+10*(+a.satisfaction||0)/5+Math.min(5,p.uses)
+ return {ok:!!(ok&&fit),score:Math.round(score)}
+}
+function gwReconcile(rows,bills){
+ let candidates=rows.map(({data:v})=>bills.filter(b=>b.num===v.reference&&+v.cents===+b.gross-Number(b.paid)&&+v.cents>0))
+ return candidates.map(c=>c.length===1&&candidates.filter(o=>o.includes(c[0])).length===1?c[0]:null)
+}
+function gwCSV(rows){return '\uFEFF'+rows.map(row=>row.map(x=>{let s=String(x??'');return '"'+(typeof x==='string'&&/^[\s]*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'}).join(';')).join('\r\n')}
