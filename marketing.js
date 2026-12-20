@@ -3,6 +3,24 @@ const gwAdSource=new URLSearchParams(location.search).get('gw_ad');
 function gwMarketingConsent(){
  return gwAdSource && ownerUuid(gwAdSource)?'<label><input id="gw-source-ok" type="checkbox"> Freiwillig die Anzeigenkennung mit meiner Anfrage speichern, damit Gewerkora den Werbeerfolg auswerten kann.</label>':'';
 }
+function parseCosts27(raw,state){
+ const lines=raw.trim().split(/\r?\n/).filter(x=>x.trim())
+ if(!lines.length||lines.length>250)throw Error('Bitte 1 bis 250 Kostenzeilen einfügen.')
+ const seen=new Set(state.costs.map(c=>[c.ad,c.date,String(c.bill||'').trim().toLowerCase()].join('|')))
+ return lines.map((line,i)=>{
+ const parts=line.split(';').map(x=>x.trim()),[date,code,value,bill]=parts
+ const ads=state.ads.filter(a=>a.id===code||a.external&&a.external===code)
+ const error=t=>{throw Error('Zeile '+(i+1)+' · '+t)}
+ if(parts.length!==4||!bill||bill.length>100)error('Datum, Anzeigen-ID, Betrag und eindeutige Belegposition erforderlich.')
+ if(ads.length!==1)error('Unbekannte oder mehrdeutige Anzeigen-ID.')
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)error('Datum prüfen.')
+ if(!/^\d{1,8}([.,]\d{1,2})?$/.test(value)||!(Number(value.replace(',','.'))>0))error('Positiven Eurobetrag angeben.')
+ const ad=ads[0].id,key=[ad,date,bill.toLowerCase()].join('|')
+ if(seen.has(key))error('Diese Belegposition ist für Anzeige und Tag bereits erfasst.')
+ seen.add(key)
+ return {ad,name:'Kosten · '+bill,date,bill,amount:Number(value.replace(',','.'))}
+ })
+}
 function gwMarketingSeed(){
  const channels=['Google Ads','Kleinanzeigen','Quoka','markt.de','Locanto','Facebook','Instagram','TikTok','YouTube','LinkedIn','XING','Microsoft Advertising','nebenan.de','Google Unternehmensprofil','Gelbe Seiten','Das Örtliche','11880','Google SEO','Bing SEO','Gewerkora','Auftragsbörse','Blog','Newsletter','Empfehlungen','Flyer','Partner','Fahrzeugwerbung','Zeitungsanzeigen'].map((name,i)=>({name,id:'c'+i,type:[1,2,3,4].includes(i)?'Marktplatz':i===0||i===11?'Suchanzeigen':i<11?'Social Media':i<17?'Lokal':i<19?'SEO':i<24?'Eigener Kanal':'Offline & Partner',status:i<2?'Geplant':'Zu prüfen',budget:[250,150][i]||0}));
  const plans=[{name:'Kundengewinnung · Monat 1',id:'start',target:'Private Bauherren, Unternehmen und Hausverwaltungen',note:'30 Tage testen. Kleinanzeigen zunächst kostenlos. Bezahlte Sichtbarkeit erst nach qualifizierten Anfragen prüfen.'}];
@@ -111,8 +129,26 @@ customElements.define('gw-marketing',class extends HTMLElement{
  case 4:out+=add('assets')+list('assets')+'<h3>Textentwürfe</h3>'+list('ads',s.ads.filter(a=>a.status==='Entwurf'));break;
  case 5:out+=add('tasks')+notices+table(['Datum','Termin','Eintrag'],[...s.tasks,...s.ads,...s.plans].flatMap(x=>['date','start','end'].filter(k=>x[k]).map(k=>[E(x[k]),{date:'Aufgabe',start:'Start',end:'Ende'}[k],row(s.ads.includes(x)?'ads':s.tasks.includes(x)?'tasks':'plans',x)])).sort((a,b)=>a[0].localeCompare(b[0])))+list('tasks');break;
  case 6:out+=add('leads')+list('leads')+'<p>ERP-Auftragsnummern zählen als Abschlüsse, sofern der Eintrag nicht als verloren markiert ist. Erlöse und Kosten manuell erfassen.</p>';break;
- case 7:out+=button('Budgetplan bearbeiten',()=>open('config',config))+add('costs')+notices+table(['Plan','Kanalbudgets','Weitere Marktplätze','Reserve','Verfügbar'],[[config.name&&E(config.name),eur(sum(s.channels,'budget')),eur(config.pool),eur(config.reserve),eur(rest)]])+channelTable()+list('costs');break;
- case 8:{
+ case 7:{
+ let preview=null
+ out+='<details><summary>Werbekosten aus Tabelle importieren</summary><p>Eine Zeile pro Belegposition ohne Kopfzeile. Format YYYY-MM-TT;Anzeigen-ID;Euro;Belegposition. Interne oder externe Anzeigen-ID verwenden.</p>'+table(['Anzeige','Interne ID','Externe ID'],s.ads.map(x=>[E(x.name),E(x.id),E(x.external||'–')]))+'<textarea data-costlines rows="5" aria-label="Kostenzeilen" placeholder="2026-12-20;ABC;24,90;RG-1001-1"></textarea>'+button('Vorschau prüfen',()=>{
+ const box=this.querySelector('[data-costpreview]'),raw=this.querySelector('[data-costlines]').value
+ preview=null
+ try{let items=parseCosts27(raw,s),total=sum(items,'amount');preview={raw,items}
+ box.innerHTML=table(['Tag','Anzeige','Kosten','Beleg'],items.map(i=>[E(i.date),E(name('ads',i.ad)),eur(i.amount),E(i.bill)]))+'<strong>Summe '+eur(total)+' · Restbudget danach '+eur(rest-total)+'</strong>'+(total>rest?'<p class="warn">Der Plan wird überschritten.</p>':'')
+ }catch(e){box.textContent=e.message}
+ })+'<div role="status" data-costpreview></div>'+button('Geprüfte Kosten übernehmen',async()=>{
+ const box=this.querySelector('[data-costpreview]');if(!preview||preview.raw!==this.querySelector('[data-costlines]').value){box.textContent='Bitte aktuelle Eingabe erneut prüfen.';preview=null;return}
+ this.pending=true
+ try{let next=structuredClone(s);for(let item of preview.items)next.costs.push({...item,id:crypto.randomUUID()})
+ await ownerSessionCheck();const r=await ownerActionRpc('gw_marketing_board',{p_rev:this.rev,p_state:next});this.use(r);this.draw()
+ }catch{box.textContent='Speicherung ungeklärt. Vor erneutem Import den aktuellen Stand laden.';preview=null}finally{this.pending=false}
+ })+'</details>';out+=button('Budgetplan bearbeiten',()=>open('config',config))+add('costs')+notices+table(['Plan','Kanalbudgets','Weitere Marktplätze','Reserve','Verfügbar'],[[config.name&&E(config.name),eur(sum(s.channels,'budget')),eur(config.pool),eur(config.reserve),eur(rest)]])+channelTable()+list('costs');break;
+ }case 8:{
+ const variants=new Map
+ for(let ad of s.ads.filter(a=>a.variant?.trim())){let key=[ad.plan,ad.channel,ad.variant.trim()].join('|');if(!variants.has(key))variants.set(key,[]);variants.get(key).push(ad)}
+ const pct=(n,d)=>d?(n*100/d).toLocaleString('de-DE',{maximumFractionDigits:1})+' %':'–'
+ out+='<h3>Variantenvergleich</h3><p>Je Kampagne und Kanal. Vergleich nur bei ähnlicher Laufzeit und Zielgruppe. Fehlende Klicks und Erlöse bitte nachtragen.</p>'+table(['Kampagne / Kanal','Variante','Klickrate','Anfragen je Klick','Aufträge','Kosten je Auftrag','Erlös je Werbe-Euro'],[...variants.values()].map(ads=>{let v=metrics(ads),a=ads[0];return [E(name('plans',a.plan)+' / '+name('channels',a.channel)),E(a.variant),pct(v.clicks,v.views),pct(v.n,v.clicks),v.w,ratio(v.spent,v.w),v.spent?(v.rev/v.spent).toFixed(2):'–']}))+(variants.size?'':'<p>Trage bei zwei Anzeigen derselben Kampagne und desselben Kanals die Varianten A und B ein.</p>')
  out+=button('Bericht drucken / PDF',()=>window.print())+button('Textvorschlag erstellen',()=>{this.draw('assets');const f=this.querySelector('form').elements;f.namedItem('name').value='Projektanfrage · '+(s.plans[0].region||'Gewerkora');f.namedItem('type').value='Text';f.namedItem('note').value='Planen Sie ein Bauvorhaben'+(s.plans[0].region?' in '+s.plans[0].region:'')+'? Gewerkora unterstützt Sie bei der Suche nach passenden Fachbetrieben. Teilen Sie uns Gewerk, Ort und Wunschtermin mit.'});
  out+='<h3>Auswertung und regelbasierte Hinweise</h3>'+notices+table(['Je Anfrage','Je qualifizierter Anfrage','Je Auftrag','Abschlussquote','Aufrufe','Klicks'],[[ratio(m.spent,m.n),ratio(m.spent,m.q),ratio(m.spent,m.w),m.n?(100*m.w/m.n).toFixed(1)+' %':'–',m.views,m.clicks]]);
  for(const [k,key] of [['plans','plan'],['ads','id']])out+=table([titles[k],...heads],s[k].map(a=>[row(k,a),...stats(metrics(s.ads.filter(x=>x[key]===a.id)))]));
@@ -162,3 +198,4 @@ function gwMarketingQR(text){
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="270" height="270" viewBox="-4 -4 45 45"><rect x="-4" y="-4" width="45" height="45" fill="white"/><path d="'+path+'"/></svg>';
  return '<a download="Gewerkora-QR.svg" href="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'">'+svg+' QR-Code speichern</a>';
 }
+
