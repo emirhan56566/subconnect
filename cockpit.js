@@ -82,7 +82,7 @@ class Cockpit extends HTMLElement{
  if(this.of('issue').some(active))alerts.push(['Fehler offen','Prüfprotokoll bearbeiten','road'])
  this.alerts=alerts
  return '<div class="w-bar">'+btn('sort',this.sorting?'Layout speichern':'Karten anordnen')+each(['Tag','Woche','Monat','Jahr'],u=>u===this.unit?tag(u):btn('unit',u,u))+'</div><p>Laufender Zeitraum ab '+E(a.from)+' · Vergleich mit vollständigem Vorzeitraum ab '+E(b.from)+'</p>'+grid(cards)+outlook+
- advisors40(this)+block('Fragen zum Tagesgeschäft','<form data-type="ask">'+input('ask','Lokale Auswertung nach Stichwort · etwa „Welche Rechnungen sind überfällig?“','search',this.ask||'Probleme heute')+'<button>Auswerten</button></form><div data-answer></div>')+
+ priority40(this)+advisors40(this)+block('Fragen zum Tagesgeschäft','<form data-type="ask">'+input('ask','Lokale Auswertung nach Stichwort · etwa „Welche Rechnungen sind überfällig?“','search',this.ask||'Probleme heute')+'<button>Auswerten</button></form><div data-answer></div>')+
  block('Heute prüfen',each(alerts,([t,v,k])=>row(t,v,btn('tab',tabs[k],k)))||'Keine aktuellen Hinweise.')+
  block('Fristen und Prüfungen · nächste 7 Tage und überfällig',each(gwDeadlines(d,today()),x=>row(x.title,x.detail,tag(x.date,x.days<0?'red':'')+(x.job?open(x.job):'')))||empty)+
  block('Pflichtaufgaben',each(d.tasks.slice(0,12),t=>row(t.title,label(this.job(t.job)),tag(t.due||'Ohne Frist',t.due&&t.due<today()?'red':'')+open(t.job)))||empty)
@@ -183,7 +183,8 @@ class Cockpit extends HTMLElement{
  }
  money(){
  const d=this.d,bank=this.of('bank').filter(active),matches=gwReconcile(bank,d.hub.bills),expenses=this.of('ledger').filter(x=>x.data.state!=='Verworfen')
- let fees=(d.metrics?.fees||[]).filter(f=>!d.hub.bills.some(b=>b.job===f.job)&&this.jobs.some(j=>j.id===f.job&&j.stage!=='done'))
+ const invoiced=new Set(d.hub.bills.map(b=>b.job)),ongoing=new Set(this.jobs.filter(j=>j.stage!=='done').map(j=>j.id))
+ let fees=(d.metrics?.fees||[]).filter(f=>!invoiced.has(f.job)&&ongoing.has(f.job))
  let outstanding=0,late=0,expected=0,end=new Date(Date.parse(today())+30*86400000).toISOString().slice(0,10)
  this.rows=[['Testrechnung','Fällig','Brutto Cent','Bezahlt Cent','Rest Cent']]
  let bills=each(d.hub.bills.filter(b=>this.hits(b.num,label(this.job(b.job)))),b=>{
@@ -400,6 +401,11 @@ async function action40(c,a,id){
  let panel=c.querySelector('[data-editor]'),r=c.records.find(x=>x.item===id)
  if(panel.querySelector('form')&&!confirm('Eingaben verwerfen?'))return
  let html=''
+ if(a==='focus40'){
+ c.page=flows40[r.kind][0];c.q=r.data.title;c.criteria='';c.draw()
+ const list=c.querySelector('.suite40>details:last-child')
+ if(list){list.open=true;list.scrollIntoView({block:'start'})}
+ return}
  if(a==='new40')html=editor40(c,id)
  if(a==='finish40')html=block(r.data.title,'<form data-type="finish40" data-id="'+E(id)+'">'+input('state','Entscheidung',r.kind==='change40'?['Verworfen']:select(['Erledigt','Verworfen']))+input('proof',r.kind==='expense40'?'Zahlungsnachweis oder Verwerfungsgrund':'Ergebnis und Nachweis','area','',true,'minlength="5"')+'<button>Entscheidung speichern</button></form>')
  if(a==='search40'){
@@ -473,11 +479,20 @@ function draft40(c){
  const service=x.trade||'Ihr Projekt',place=x.region?' in '+x.region:''
  return row(x.name,'A · '+service+place+' geplant? Beschreiben Sie Umfang und Wunschtermin. Gewerkora unterstützt Sie bei der Suche nach einem Fachbetrieb.')+row('Variante B','Sie suchen Unterstützung für '+service+place+'? Senden Sie uns Ihre Projektanfrage mit Ort und Leistungsumfang. Wir prüfen die Vermittlungsmöglichkeiten.')})||empty)
 }
+function priority40(c){
+ const day=today(),rows=c.records.filter(x=>flows40[x.kind]&&progress40(x)).sort((a,b)=>a.data.due.localeCompare(b.data.due))
+ const late=rows.filter(x=>x.data.due<day).length,due=rows.filter(x=>x.data.due===day).length
+ const tasks=each(rows.slice(0,8),x=>{
+ const [key,name]=flows40[x.kind]
+ return row(x.data.title,name+' · '+x.data.due,badges40(x)+btn('focus40',tabs[key],x.item))})
+ return rows.length?block('Nächste Prüfungen',tag(late+' überfällig',late?'red':'green')+tag(due+' heute')+tag(rows.length+' insgesamt')+tasks+(rows.length>8?'<small>Die acht nächsten Termine. Alle Prüfungen stehen im jeweiligen Bereich.</small>':'')):''
+}
 function advisors40(c){
  const d=c.d,day=today(),openJobs=c.jobs.filter(j=>j.stage!=='done'),records=k=>c.of(k).filter(active)
  const alerts=gwQuality40(d,day),cash=gwFinance40(d,day),budget=gwBudget40(d,day)
  const blocked=new Set(c.of('consent').filter(x=>['Widerspruch','Widerrufen'].includes(x.data.state)).map(x=>x.job))
- const missing=openJobs.filter(j=>!d.offers.some(x=>x.job===j.id&&x.valid_until>=day))
+ const withOffer=new Set(d.offers.filter(x=>x.valid_until>=day).map(x=>x.job))
+ const missing=openJobs.filter(j=>!withOffer.has(j.id))
  const unassigned=openJobs.filter(j=>!j.assignee)
  const service=records('customer'),training=records('learn40'),feedback=records('quality40')
  const rows=[

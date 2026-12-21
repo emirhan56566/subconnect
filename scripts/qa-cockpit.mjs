@@ -8,6 +8,7 @@ async function rpc29(n,{p_op,p_data}){
  if(p_op==='admin')return {jobs:['j'],offers:[],rows:[]}
  if(p_op==='list')return [{id:'test',kind:'Termin',detail:{title:'Testtermin',summary:'Aufmaß'},until_day:'2030-01-01'}]
  if(p_op==='customer')return []
+ if(p_op==='review'||p_op==='submit_learning'){fixture[p_op]=p_data;return {}}
  if(['queue','learn'].includes(p_op))return [{item:'r',title:'Muster',ver:1,due:'2026-12-30',note:'Test',cents:100}]
  if(p_op==='create'){fixture.records.push({...p_data,item:'p',ver:1,data:{...p_data.data,state:'Offen'}});return {}}
  if(p_op==='finish'){fixture.records.find(x=>x.item==='p').data.state=p_data.state;return {}}
@@ -53,6 +54,11 @@ async function test(){
  check(get('[data-results]').textContent.includes('1 / 241'),w+' px · Abnahme und Fortschritt')
  root.innerHTML='<gw-review40></gw-review40><gw-learning40></gw-learning40>';await wait()
  check(get('gw-review40 form').elements.state.options.length===3&&!!get('gw-learning40 form').elements.proof,w+' px · Mitarbeiterprüfung und Akademie')
+ const review=get('gw-review40 form'),learning=get('gw-learning40 form')
+ review.elements.state.value='Freigegeben';review.elements.proof.value='Test geprüft';review.requestSubmit(review.querySelector('button'))
+ learning.elements.proof.value='Aufgabe gelöst';learning.requestSubmit();await wait()
+ check(fixture.review?.state==='Freigegeben'&&fixture.submit_learning?.proof==='Aufgabe gelöst',w+' px · Freigabe und Lernnachweis übermittelt')
+ fixture.review=fixture.submit_learning=null
  root.innerHTML='<gw-supplement job="j"></gw-supplement>';await wait()
  get('[data-choice]')
  const topic=get('[name=topic]');topic.value='Bewertung';topic.dispatchEvent(new Event('change',{bubbles:true}));get('[name=stars]')

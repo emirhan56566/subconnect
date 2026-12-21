@@ -44,7 +44,7 @@ function gwPeriod(day,unit,prev=false){
 }
 function gwGross(list,fn){return list.reduce((s,x)=>s+Number(fn(x)||0),0)}
 function gwMetrics(d,day,unit,prev){
- const [from,end]=gwPeriod(day,unit,prev),inRange=x=>x>=from&&x<end,local=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(t))
+ const [from,end]=gwPeriod(day,unit,prev),inRange=x=>x>=from&&x<end,formatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}),local=t=>formatter.format(new Date(t))
  let cases=d.hub.cases.filter(j=>inRange(local(j.created_at))),bills=d.hub.bills.filter(b=>inRange(b.issued))
  return {from,end,requests:cases.length,sos:cases.filter(j=>j.kind==='sos').length,invoiced:gwGross(bills,b=>b.gross),paid:gwGross(d.cash,x=>inRange(x.date)?x.cents:0),expenses:gwGross(d.records,x=>x.kind==='ledger'&&x.data.state!=='Verworfen'&&inRange(x.data.date)?x.data.cents:0)}
 }

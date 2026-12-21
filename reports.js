@@ -41,19 +41,21 @@ function gwAdvice(d,query,day){
 function gwCampaigns(d){
  const m=d.marketing
  if(!Array.isArray(m?.ads)||!Array.isArray(m?.costs)||!Array.isArray(m?.leads))return []
- const jobs=new Map((d.ads||[]).map(a=>[a.job,a.ad])),ambiguous=new Set()
- for(const l of m.leads.filter(x=>x.job&&!(d.ads||[]).some(a=>a.job===x.job))){
+ const jobs=new Map(),fixed=new Set(),ambiguous=new Set()
+ for(const x of d.ads||[]){jobs.set(x.job,x.ad);fixed.add(x.job)}
+ for(const l of m.leads){
+ if(!l.job||fixed.has(l.job))continue
  if(jobs.has(l.job)&&jobs.get(l.job)!==l.ad)ambiguous.add(l.job)
  else jobs.set(l.job,l.ad)
  }
  for(const j of ambiguous)jobs.delete(j)
- const result=m.ads.map(a=>{
- const cost=gwGross(m.costs.filter(c=>c.ad===a.id),x=>Math.round(Number(x.amount)*100))
- const ids=[...jobs].filter(([j,id])=>id===a.id).map(([j])=>j)
- const paid=gwGross(d.hub.bills.filter(b=>ids.includes(b.job)),x=>x.paid)
- const wins=d.hub.cases.filter(j=>ids.includes(j.id)&&j.ord).length
- return {...a,cost,paid,wins,count:ids.length,net:paid-cost,rate:ids.length?wins/ids.length:0}
- })
+ const result=m.ads.map(a=>({...a,cost:0,paid:0,count:0,wins:0}))
+ const index=new Map(result.map(a=>[a.id,a]))
+ for(const c of m.costs){const x=index.get(c.ad);if(x)x.cost+=Math.round(Number(c.amount)*100)}
+ for(const ad of jobs.values()){const x=index.get(ad);if(x)x.count++}
+ for(const b of d.hub.bills){const x=index.get(jobs.get(b.job));if(x)x.paid+=Number(b.paid||0)}
+ for(const j of d.hub.cases){const x=index.get(jobs.get(j.id));if(x&&j.ord)x.wins++}
+ for(const x of result){x.net=x.paid-x.cost;x.rate=x.count?x.wins/x.count:0}
  return result.sort((a,b)=>b.net-a.net)
 }
 function gwRisks(m,r){
