@@ -47,11 +47,11 @@ async function test(){
  }
  check(true,w+' px · Zehn Ansichten ohne Überbreite')
  get('[data-key=road]').click();await wait()
- get('[data-cp=goal]').click();await wait()
+ get('[data-cp=goal][data-key="29.1-0"]').click();await wait()
  let form=get('[data-type=goal]')
  form.elements.note.value='Testfall';form.elements.state.value='Abgenommen';form.elements.proof.value='Dokumentierter Test';form.requestSubmit()
  await wait()
- check(get('[data-results]').textContent.includes('1 / 241'),w+' px · Abnahme und Fortschritt')
+ check(get('[data-results]').textContent.includes('1 / '+planGW.flatMap(g=>g.items).length),w+' px · Abnahme und Fortschritt')
  root.innerHTML='<gw-review40></gw-review40><gw-learning40></gw-learning40>';await wait()
  check(get('gw-review40 form').elements.state.options.length===3&&!!get('gw-learning40 form').elements.proof,w+' px · Mitarbeiterprüfung und Akademie')
  const review=get('gw-review40 form'),learning=get('gw-learning40 form')
@@ -68,5 +68,5 @@ async function test(){
  }catch(err){out.textContent+='\nFehler · '+err.message}
  root.remove()
 }
-return {html:`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gewerkora · Entwicklungszentrale</title><style>*{box-sizing:border-box}body{font:16px/1.6 system-ui;color:#113c43;background:#f3f7fa;margin:4vw}output{white-space:pre-line}main{position:absolute;left:-5000px}</style><h2>Gewerkora · R40</h2><output>Oberflächentest · lokale Beispiele · ${rev}</output><main inert></main><script src="checks-${rev}.js"></script></html>`,js:setup+'\n;'+source+'\n;('+test.toString()+')()'}
+return {html:`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gewerkora · Entwicklungszentrale</title><style>*{box-sizing:border-box}body{font:16px/1.6 system-ui;color:#113c43;background:#f3f7fa;margin:4vw}output{white-space:pre-line}main{position:absolute;left:-5000px}</style><h2>Gewerkora · R55</h2><output>Oberflächentest · lokale Beispiele · ${rev}</output><main inert></main><script src="checks-${rev}.js"></script></html>`,js:setup+'\n;'+source+'\n;('+test.toString()+')()'}
 }

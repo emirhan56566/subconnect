@@ -88,6 +88,7 @@ class Cockpit extends HTMLElement{
  block('Pflichtaufgaben',each(d.tasks.slice(0,12),t=>row(t.title,label(this.job(t.job)),tag(t.due||'Ohne Frist',t.due&&t.due<today()?'red':'')+open(t.job)))||empty)
  }
  road(){
+ const check42=gwReadiness42(this.records)
  let done=0,all=0,blocked=0,external=0,implemented=0
  this.rows=[['Version','Bereich','Kriterium','Status','Nachweis']]
  let groups=each(planGW,g=>{
@@ -101,6 +102,8 @@ class Cockpit extends HTMLElement{
  return s?'<details '+(this.q||this.criteria?'open':'')+'><summary>R'+g.version+' · '+E(g.title)+' · '+count+'/'+g.items.length+'</summary>'+s+'</details>':''})
  return grid(tile('Abgenommen',done+' / '+all,'Dokumentierte Einzelprüfungen')+tile('Umgesetzt',implemented,'Noch ohne Einzelabnahme')+tile('Blockiert',blocked)+tile('Externe Abhängigkeiten',external)+tile('Offene Fehler',this.of('issue').filter(active).length))+
  '<progress max="'+all+'" value="'+done+'" style="width:100%"></progress><p>Die Quote zählt bestätigte Nachweise. „Umgesetzt“ bezeichnet verfügbare Testfunktionen. Teilfunktionen und ungeprüfte Kriterien bleiben zur Prüfung offen. Die Produktivfreigabe bleibt separat.</p>'+
+ block('R41 · Praxistest vom 21.12.2026','<p>20 synthetische Standardaufträge mit jeweils 35 Schritten in zehn Phasen, 80 Sonderfallprüfungen und 17 Rollenprofile bestanden. Getrennte Datenbanktests mit Rollback. Keine unabhängige Abnahme.</p>')+
+ block('R42 · Testbetrieb bleibt aktiv',row(check42.pending.length+' von 11 Freigaben offen',check42.critical+' kritische Fehler im Register')+each(check42.pending,x=>row(x.name,'Nachweis ausstehend',btn('goal','Nachweis prüfen',x.key))))+
  block('Produktivfreigabe · ausstehend',each(gwStartChecks(this.records,this.d.system),x=>tag(x)))+
  '<details><summary>R31 bis R40 · Testbetrieb und Grenzen</summary><p>Aufträge bündelt Teilaufträge, Nachträge und Qualitätsprüfungen. Nachträge prüft eine zweite berechtigte Person unter Auftragsakten. Lernziele erscheinen in der Akademie. Fachbetriebe erfasst Standorte und Prüffristen.</p><p>Reichweite enthält Suchaufträge, Anzeigenkalender und A/B-Vergleiche. Post &amp; Dateien bündelt Gesprächsnotizen und Dateiprüfungen. Finanzen zeigt Eingangsbelege. Unter Betrieb lassen sich Serverwerte kontrollieren. Die Assistenz arbeitet mit lokalen Regeln.</p><p>Keine echte Zahlungsabwicklung, Signatur oder Malwareprüfung. Keine automatische Veröffentlichung, automatische Löschung oder Wiederherstellung. Es gelten weiterhin die jeweiligen Einzelabnahmen.</p></details>'+
  '<details><summary>Testprotokoll · 20.12.2026</summary><p>20 Standardaufträge · jeweils 35 Schritte in 10 Phasen. Finanzvorgänge simuliert. 80 gezielte Einzeltests zu Sonderfällen. Zusätzlich 100 Aufgabenzyklen und 17 Rollenprofile geprüft. Alle Testdaten zurückgerollt. Keine Live-Abnahme.</p><p>Die Sonderfälle prüfen einzelne Regeln, etwa Schutz vor Doppelversand, Archivierung und Wiederherstellung, Aktenwechsel und Aufgabenübergabe. Ein realer Ausfall, externe Zustellung, rechtliche Stornierung und Lasttests sind nicht erprobt.</p><p><a href="test-cockpit.html" target="_blank" rel="noopener">Oberflächentest wiederholen</a></p></details>'+

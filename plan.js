@@ -20,7 +20,20 @@ const planGW=[
 ['39','Assistenz','Geschäftsführung|Kundenservice|Vertrieb|Recherche|Leistungsverzeichnis|Angebote|Kommunikation|Prozesse|Personal|Marketing|Finanzen|Qualität|Rechte und Kosten'],
 ['40','Betrieb','MFA|Datenbankrechte|Sitzungen|Protokollierung|Backups|Wiederherstellung|Datenschutz|Löschung|Aufbewahrung|Überwachung|Fehlermeldungen|Kapazität|Kosten|Notfallplan|Lasttest|Unabhängige Prüfung'],
 ['41','Praxistest','20 Standardfälle|5 SOS|5 Ablehnungen|5 Absagen|5 Dokumentenlücken|10 Reklamationen|5 Stornierungen|10 Zahlungsverzüge|5 Übergaben|10 Mehrgewerkefälle|5 Nachträge|5 Kommunikationsfehler|5 Berechtigungen|5 Unterbrechungen'],
-['42','Freigabe','Kritische Fehler beseitigt|Pflichtfunktionen abgenommen|Schnittstellen geprüft|Rechtliche Prüfung|Finanzprüfung|Wiederherstellung belegt|Mitarbeiterzugänge|Produktivumgebung|Daten getrennt|Rückfallplan|Geschäftsführungsfreigabe']
+['42','Freigabe','Kritische Fehler beseitigt|Pflichtfunktionen abgenommen|Schnittstellen geprüft|Rechtliche Prüfung|Finanzprüfung|Wiederherstellung belegt|Mitarbeiterzugänge|Produktivumgebung|Daten getrennt|Rückfallplan|Geschäftsführungsfreigabe'],
+['43','Fachbetriebsdatenbank','Einzelanlage|Quellenangabe|CSV-Vorschau|Import|Bestandsverknüpfung'],
+['44','Betriebsrecherche','Eigene Akten durchsuchen|Dubletten nach Name und Domain|Externe Quellenanbindung'],
+['45','Bieterportal','Zugang beantragen|Identität und Freigabe|Angebot oder Absage|Kontosperre'],
+['46','KI-Verwaltung','Gerätemodell prüfen|Lokale Ausführung|Modellqualität prüfen'],
+['47','Anfrageanalyse','Mengenhinweise|Gewerkehinweise|Gesprächsfragen'],
+['48','Leistungsverzeichnis','Gewerkevorlagen|Bearbeitbare Positionen|KI-Entwurf|Plananalyse'],
+['49','Bietersuche','Eignung und Sperren|Ortspriorität|Entfernung und KI-Ranking'],
+['50','Ausschreibungszentrale','Projektbezug|Vorschau|Interne Einladungen|Rücknahme'],
+['51','Preisspiegel','Positionsvergleich|Vollständigkeit|Angebotsfrist|Auftragsakte'],
+['52','Preisdatenbank','Einzelpreise|Median pro Einheit|Kostenschätzung|Repräsentative Marktdaten'],
+['53','Datenaustausch','X83-Teilimport|Excel-Export|PDF-Erstellung|GAEB-Rundlauf'],
+['54','Benachrichtigungen','Portalhinweise|Lesestatus|Externer Versand'],
+['55','Netzwerksteuerung','Kennzahlen|Gewerkeauswertung|Bericht|Cosuno-Abgleich']
 ].map(([version,title,items])=>({version,title,items:items.split('|').map((name,i)=>({name,key:version+'-'+i}))}))
 const gwReasons={
 'Kunde antwortet nicht':'Letzten Kontakt und erlaubten Kanal prüfen, Rückmeldefrist setzen.',
@@ -62,6 +75,7 @@ function gwCSV(rows){return '\uFEFF'+rows.map(row=>row.map(x=>{let s=String(x??'
 // Review hints only. These cannot grant approval or change a stored decision.
 function gwMilestone(key){
  const recorded={
+ '43':[0,1,2,3,4],'44':[0,1],'45':[0,1,2,3],'46':[0],'47':[0,1,2],'48':[0,1],'49':[0,1],'50':[0,1,2,3],'51':[0,1,2,3],'52':[0,1,2],'53':[0,1,2],'54':[0,1],'55':[0,1,2,3],
  '29.1':[0,1,2,4],'30.1':[0,1,2,3,4,5,6,7,8,9,10,11],'30.2':[0,1,2,3,4,5,6,7,8],'30.3':[3,6],
  '30.4':[1,2,3,4,6,7],'31.1':[0,1,2,3,4,7],'31.3':[0,1,2,3,5],'32.1':[5,6],'32.2':[1,3],
  '32.3':[0,1,2,6],'32.4':[0,1,2,3,5],'33':[0,2,3,4,5,9,10,11,12],'34':[12,14],
@@ -159,4 +173,10 @@ function gwFile40(filename){
  if(/vertrag|contract/.test(n))return 'Vertrag'
  if(/protokoll|abnahme/.test(n))return 'Protokoll'
  return 'Manuell zuordnen'
+}
+
+function gwReadiness42(records){
+ const accepted=new Set(records.filter(r=>r.kind==='goal'&&r.data.state==='Abgenommen'&&r.data.proof?.trim().length>=10).map(r=>r.data.key))
+ const required=planGW.find(g=>g.version==='42').items
+ return {pending:required.filter(x=>!accepted.has(x.key)),critical:records.filter(r=>r.kind==='issue'&&r.data.priority==='Kritisch'&&!['Erledigt','Verworfen'].includes(r.data.state)).length}
 }
