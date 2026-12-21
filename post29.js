@@ -29,10 +29,22 @@ async function encode(f){
  if(!gwFileCheck(b,f.type,f.name))throw Error('Dateityp, Inhalt oder Endung prüfen')
  return {filename:f.name,mime:f.type,data:gwFileBase64(b),sha256:await gwFileHash(b)}
 }
+const drafts40={
+ 'Unterlagen anfordern':'Guten Tag,\n\nfür die weitere Bearbeitung fehlen uns noch folgende Unterlagen: [Unterlagen]. Bitte reichen Sie diese bis [Datum] über das Portal nach.',
+ 'Termin abstimmen':'Guten Tag,\n\nfür [Anlass] schlagen wir den [Datum] um [Uhrzeit] vor. Bitte bestätigen Sie den Termin oder nennen Sie uns eine Alternative.',
+ 'Rückmeldung zum Angebot':'Guten Tag,\n\nbitte prüfen Sie das Angebot [Referenz] einschließlich der Leistungsbeschreibung. Welche Fragen dürfen wir für Sie klären?',
+ 'Reklamation aufnehmen':'Guten Tag,\n\nwir haben Ihre Rückmeldung zu [Thema] erhalten. Wir prüfen den Vorgang und melden uns bis [Datum] zum weiteren Vorgehen.'
+}
 class Post extends HTMLElement{
  connectedCallback(){
  this.job=this.getAttribute('job')
- this.addEventListener('change',e=>e.stopPropagation())
+ this.addEventListener('change',e=>{
+ e.stopPropagation()
+ const el=e.target
+ if(el.name==='draft40'&&el.value){
+ const body=el.form.elements.body
+ if(!body.value.trim()||confirm('Bisherigen Entwurf ersetzen?')){body.value=drafts40[el.value];body.focus()}
+ el.value=''}})
  this.onclick=e=>{e.stopPropagation();let b=e.target.closest('button[data-post]');if(b)this.run(b,()=>this.act(b.dataset.post,b.dataset.id))}
  this.onsubmit=e=>{e.preventDefault();e.stopPropagation();this.run(e.submitter,()=>this.submit29(e.target))}
  this.load()
@@ -94,6 +106,7 @@ class Post extends HTMLElement{
  let incoming=['in','import'].includes(k)
  area.innerHTML='<article><h3>'+(incoming?'Eingang prüfen':k==='upload'?'Anlage archivieren':'Interner Entwurf')+'</h3><form data-kind="'+(incoming?'in':k==='upload'?'upload':'out')+'" data-parent="'+(k==='reply'?id:'')+'">'+
  (k==='upload'?file+note:(incoming?'<label>Nachrichten-ID<input name="ref" required minlength="3" maxlength="254" value="'+E(m?.ref||'')+'"></label>':'')+
+ (incoming?'':'<label>Lokale Vorlage · Platzhalter vor Freigabe prüfen<select name="draft40">'+choose([['','Vorlage wählen'],...Object.keys(drafts40).map(x=>[x,x])])+'</select></label>')+
  '<label>'+(incoming?'Von':'An')+'<input type="email" name="address" required value="'+E(m?.address)+'"></label><label>Betreff<input name="subject" required maxlength="200" value="'+E((k==='reply'?'AW: ':'')+(m?.subject||''))+'"></label><label>Nachricht<textarea name="body" required rows="7" maxlength="30000">'+E(k==='reply'?'Guten Tag,\n\nvielen Dank für Ihre Nachricht.\n\nFreundliche Grüße\nGewerkora':m?.body)+'</textarea></label><label>Wiedervorlage als Pflichtaufgabe<input type="date" name="due" min="'+berlinDate()+'"></label>'+
  (incoming?(this.remote?'<label>Eine Anlage übernehmen<select name="remote">'+choose([['','Ohne Anlage'],...this.remote.map(t=>[t.id,t.name])])+'</select></label>':file):'<label>Geprüfte Anlage<select name="attachment">'+choose([['','Ohne Anlage'],...this.d.files.filter(f=>f.state==='reviewed').map(t=>[t.id,t.filename])])+'</select></label>'))+
  check+'<button>Intern speichern</button>'+button('cancel','Abbrechen')+'</form></article>'
@@ -101,6 +114,8 @@ class Post extends HTMLElement{
  }
  async submit29(f){
  let k=f.dataset.kind,id=f.dataset.id,d=Object.fromEntries(new FormData(f)),upload=d.file
+ delete d.draft40
+ if(k==='out'&&/\[(Unterlagen|Datum|Uhrzeit|Anlass|Referenz|Thema)\]/.test(d.body))throw Error('Bitte die Platzhalter der Vorlage ausfüllen.')
  delete d.file;d.confirmed=true
  if(d.remote){
  let meta=this.remote.find(x=>x.id===d.remote)

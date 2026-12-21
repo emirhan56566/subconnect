@@ -42,7 +42,7 @@ class Cockpit extends HTMLElement{
  const ticket=this.ticket=Symbol();this.loading=true
  if(!silent&&!this.d)this.innerHTML='Unternehmensdaten werden geladen …'
  try{const [d,metrics]=await Promise.all([api('load'),insights('overview')]);d.metrics=metrics
- if(!this.isConnected||this.actor!==token||this.ticket!==ticket||silent&&(this.page!=='overview'||this.querySelector('[data-editor] form')||this.querySelector('[name=ask]:focus')))return
+ if(!this.isConnected||this.actor!==token||this.ticket!==ticket||silent&&(this.page!=='overview'||this.sorting||this.querySelector('details[open]')||this.querySelector('[data-editor] form')||this.querySelector('[name=ask]:focus')))return
  this.d=d;this.jobs=d.hub.cases;this.records=d.records;this.goals=new Map(this.of('goal').map(x=>[x.data.key,x]));this.draw(msg)
  }catch(e){this.error(e)}finally{this.loading=false}}
  of(kind){return this.records.filter(x=>x.kind===kind)}
@@ -52,7 +52,7 @@ class Cockpit extends HTMLElement{
  this.innerHTML=shell('<div class="w-head"><div><small>GEWERKORA · INTERN · TESTDATEN</small><h2>'+E(this.page==='road'?'Entwicklungszentrale':'Unternehmenssteuerung')+'</h2><small>Stand '+E(new Date(this.d.system.time).toLocaleString('de-DE'))+' · Übersicht aktualisiert sich minütlich</small></div>'+btn('reload','Aktualisieren')+'</div><nav>'+each(Object.entries(tabs),([k,v])=>k===this.page?tag(v,'green'):btn('tab',v,k))+'</nav><p role="status">'+E(msg)+'</p><section data-editor></section><div class="w-bar">'+(!['overview','risk'].includes(this.page)?input('lookup','Suchen','search',this.q,false):'')+(this.page==='road'?input('criteria','Status',[['','Alle'],...states],this.criteria,false):'')+btn('excel','Excel')+btn('export','Tabelle · CSV')+btn('print','Drucken / PDF')+'</div><section data-results></section>')
  this.list()
  }
- list(){this.rows=[];this.querySelector('[data-results]').innerHTML=this[this.page]();if(this.page==='overview'&&this.ask)this.querySelector('[data-answer]').innerHTML=each(gwAdvice(this.d,this.ask,today()),x=>row(x.title,x.text,x.job?open(x.job):''))||empty}
+ list(){this.rows=[];this.querySelector('[data-results]').innerHTML=list40(this)+this[this.page]();if(this.page==='overview'&&this.ask)this.querySelector('[data-answer]').innerHTML=each(gwAdvice(this.d,this.ask,today()),x=>row(x.title,x.text,x.job?open(x.job):''))||empty}
  entries(...kinds){
  return each(this.records.filter(r=>kinds.includes(r.kind)&&this.hits(r.data.title,r.data.note,r.data.topic,r.data.reference,r.data.reply,label(this.job(r.job)))),r=>{
  const v=r.data
@@ -82,7 +82,7 @@ class Cockpit extends HTMLElement{
  if(this.of('issue').some(active))alerts.push(['Fehler offen','Prüfprotokoll bearbeiten','road'])
  this.alerts=alerts
  return '<div class="w-bar">'+btn('sort',this.sorting?'Layout speichern':'Karten anordnen')+each(['Tag','Woche','Monat','Jahr'],u=>u===this.unit?tag(u):btn('unit',u,u))+'</div><p>Laufender Zeitraum ab '+E(a.from)+' · Vergleich mit vollständigem Vorzeitraum ab '+E(b.from)+'</p>'+grid(cards)+outlook+
- block('Fragen zum Tagesgeschäft','<form data-type="ask">'+input('ask','Lokale Auswertung nach Stichwort · etwa „Welche Rechnungen sind überfällig?“','search',this.ask||'Probleme heute')+'<button>Auswerten</button></form><div data-answer></div>')+
+ advisors40(this)+block('Fragen zum Tagesgeschäft','<form data-type="ask">'+input('ask','Lokale Auswertung nach Stichwort · etwa „Welche Rechnungen sind überfällig?“','search',this.ask||'Probleme heute')+'<button>Auswerten</button></form><div data-answer></div>')+
  block('Heute prüfen',each(alerts,([t,v,k])=>row(t,v,btn('tab',tabs[k],k)))||'Keine aktuellen Hinweise.')+
  block('Fristen und Prüfungen · nächste 7 Tage und überfällig',each(gwDeadlines(d,today()),x=>row(x.title,x.detail,tag(x.date,x.days<0?'red':'')+(x.job?open(x.job):'')))||empty)+
  block('Pflichtaufgaben',each(d.tasks.slice(0,12),t=>row(t.title,label(this.job(t.job)),tag(t.due||'Ohne Frist',t.due&&t.due<today()?'red':'')+open(t.job)))||empty)
@@ -102,6 +102,7 @@ class Cockpit extends HTMLElement{
  return grid(tile('Abgenommen',done+' / '+all,'Dokumentierte Einzelprüfungen')+tile('Umgesetzt',implemented,'Noch ohne Einzelabnahme')+tile('Blockiert',blocked)+tile('Externe Abhängigkeiten',external)+tile('Offene Fehler',this.of('issue').filter(active).length))+
  '<progress max="'+all+'" value="'+done+'" style="width:100%"></progress><p>Die Quote zählt bestätigte Nachweise. „Umgesetzt“ bezeichnet verfügbare Testfunktionen. Teilfunktionen und ungeprüfte Kriterien bleiben zur Prüfung offen. Die Produktivfreigabe bleibt separat.</p>'+
  block('Produktivfreigabe · ausstehend',each(gwStartChecks(this.records,this.d.system),x=>tag(x)))+
+ '<details><summary>R31 bis R40 · Testbetrieb und Grenzen</summary><p>Aufträge bündelt Teilaufträge, Nachträge und Qualitätsprüfungen. Nachträge prüft eine zweite berechtigte Person unter Auftragsakten. Lernziele erscheinen in der Akademie. Fachbetriebe erfasst Standorte und Prüffristen.</p><p>Reichweite enthält Suchaufträge, Anzeigenkalender und A/B-Vergleiche. Post &amp; Dateien bündelt Gesprächsnotizen und Dateiprüfungen. Finanzen zeigt Eingangsbelege. Unter Betrieb lassen sich Serverwerte kontrollieren. Die Assistenz arbeitet mit lokalen Regeln.</p><p>Keine echte Zahlungsabwicklung, Signatur oder Malwareprüfung. Keine automatische Veröffentlichung, automatische Löschung oder Wiederherstellung. Es gelten weiterhin die jeweiligen Einzelabnahmen.</p></details>'+
  '<details><summary>Testprotokoll · 20.12.2026</summary><p>20 Standardaufträge · jeweils 35 Schritte in 10 Phasen. Finanzvorgänge simuliert. 80 gezielte Einzeltests zu Sonderfällen. Zusätzlich 100 Aufgabenzyklen und 17 Rollenprofile geprüft. Alle Testdaten zurückgerollt. Keine Live-Abnahme.</p><p>Die Sonderfälle prüfen einzelne Regeln, etwa Schutz vor Doppelversand, Archivierung und Wiederherstellung, Aktenwechsel und Aufgabenübergabe. Ein realer Ausfall, externe Zustellung, rechtliche Stornierung und Lasttests sind nicht erprobt.</p><p><a href="test-cockpit.html" target="_blank" rel="noopener">Oberflächentest wiederholen</a></p></details>'+
  this.actions('issue','release')+block('Fehler und Testberichte',this.entries('issue','release'))+block('Abnahme nach Version',groups||empty)
  }
@@ -148,13 +149,16 @@ class Cockpit extends HTMLElement{
  }
  partners(){
  let profiles=this.of('partner').filter(x=>x.data.state!=='Verworfen')
- let rows=this.d.partners.map(p=>{let rating=profiles.find(x=>x.data.partner===p.id)?.data;return {...p,rating,...gwMatch({...p,rating},this.region||'',this.trade||'',today())}}).filter(p=>this.hits(p.name,p.rating?.trades,p.website)).sort((a,b)=>Number(b.ok)-Number(a.ok)||b.score-a.score)
+ let rows=this.d.partners.map(p=>{let rating=profiles.find(x=>x.data.partner===p.id)?.data
+ const hold=this.of('branch40').some(x=>x.data.partner===p.id&&progress40(x)&&(x.data.topic==='Reklamation'||x.data.due<today()&&['Versicherung','Zertifikat'].includes(x.data.topic)))
+ if(hold)rating={...rating,blocked:'Ja'}
+ return {...p,rating,...gwMatch({...p,rating},this.region||'',this.trade||'',today())}}).filter(p=>this.hits(p.name,p.rating?.trades,p.website)).sort((a,b)=>Number(b.ok)-Number(a.ok)||b.score-a.score)
  this.rows=[['Betrieb','Gewerke','Region','Geeignet','Punkte'],...rows.map(p=>[p.name,p.rating?.trades,p.rating?.region,p.ok?'Ja':'Prüfen',p.ok?p.score:''])]
- return this.actions('partner')+block('Betriebe vergleichen','<form data-type="match">'+grid(input('trade','Gewerk','text',this.trade)+input('region','Ort','text',this.region))+'<button>Bewerten</button></form><p>Nur mit bestätigter Eignung, gültigem Nachweis, passendem Gewerk und freier Kapazität. Punkte für Gewerke, Kapazität, Zuverlässigkeit, Ort, Preis, Zufriedenheit und Zusammenarbeit.</p>'+each(rows,p=>row(p.name,[p.rating?.trades,p.rating?.region,p.uses+' gemeinsame Akten'].filter(Boolean).join(' · '),p.ok?tag(p.score+' / 100','green'):tag('Keine Empfehlung')) ) )+
+ return this.actions('partner')+block('Betriebe vergleichen','<form data-type="match">'+grid(input('trade','Gewerk','text',this.trade)+input('region','Ort','text',this.region))+'<button>Bewerten</button></form><p>Offene Reklamationen und überfällige Versicherungs- oder Zertifikatsprüfungen sperren Empfehlungen. Nur mit bestätigter Eignung, gültigem Nachweis, passendem Gewerk und freier Kapazität. Punkte für Gewerke, Kapazität, Zuverlässigkeit, Ort, Preis, Zufriedenheit und Zusammenarbeit.</p>'+each(rows,p=>row(p.name,[p.rating?.trades,p.rating?.region,p.uses+' gemeinsame Akten'].filter(Boolean).join(' · '),p.ok?tag(p.score+' / 100','green'):tag('Keine Empfehlung')) ) )+
  block('Angebotshistorie',each(this.d.offers.filter(o=>this.hits(o.name,o.reference)),o=>row(o.name+' · '+o.reference,o.description+' · '+o.received_on,tag(money(o.amount)+' · '+o.basis)+(o.valid_until&&o.valid_until<today()?tag('Abgelaufen','red'):'')+open(o.job)))||empty)+block('Eignungsprofile',this.entries('partner'))
  }
  market(){
- const d=this.d,m=d.marketing||{ads:[],costs:[],leads:[],channels:[]},ads=m.ads.filter(a=>this.hits(a.name,a.trade,a.region)),month=today().slice(0,7)
+ const d=this.d,m={ads:[],costs:[],leads:[],channels:[],...d.marketing},ads=m.ads.filter(a=>this.hits(a.name,a.trade,a.region)),month=today().slice(0,7)
  const spend=gwGross(m.costs.filter(c=>c.date?.startsWith(month)),c=>Math.round(+c.amount*100))
  let left=Math.round((m.config?.[0]?.budget??500)*100)-spend
  this.rows=[['Anzeige','Kanal','Kosten Cent','Zugeordnete Akten','Aufträge','Testzahlungen Cent','Differenz Cent']]
@@ -229,6 +233,7 @@ class Cockpit extends HTMLElement{
  }
  async save(f){
  let k=f.dataset.type,d=Object.fromEntries(new FormData(f)),r=this.records.find(x=>x.item===f.dataset.id)
+ if(k==='create40'||k==='finish40')return save40(this,f,d)
  if(k==='publish'){
  if(d.summary.trim().length>500)throw Error('Beschreibung auf 500 Zeichen kürzen.')
  if(!confirm('Vorschlag für diese Testakte freigeben?'))return
@@ -257,6 +262,7 @@ class Cockpit extends HTMLElement{
  await this.load('Eintrag gespeichert. Die vorherige Version bleibt im Verlauf.')
  }
  async act(a,id){
+ if(a.endsWith('40'))return action40(this,a,id)
  if(a==='revoke'){let x=this.proposals.rows.find(x=>x.id===id);if(!confirm('Vorschlag zurückziehen?'))return
  await choice('cancel',{job:x.job,id});this.proposalJob=x.job;return this.act('proposals')}
  if(a==='proposals'){this.proposals=await choice('admin');if(this.isConnected&&this.page==='cases')this.list();return}
@@ -324,6 +330,219 @@ function proposalForm(data,jobs,id){
  publish('Termin',grid(input('day','Tag ab morgen','date')+input('time','Uhrzeit in Berlin','time')))+
  (offers.length?publish('Angebot',input('offer','Referenz, Preis und Frist',offers.map(o=>[o.id,o.reference+' · '+offerText(o)+' · '+o.until]))):'<p>Kein gültiges Fachbetriebsangebot erfasst.</p>')
 }
+const suite40=(p_op,p_data={})=>rpc29('gw_suite40',{p_op,p_data})
+const flows40={
+ part40:['cases','Teilauftrag','Leistungsumfang und Abnahmekriterien'],
+ change40:['cases','Nachtrag','Auswirkung auf Leistung und Termin. Nur Testdaten für die zweite Person.'],
+ quality40:['cases','Abweichung','Ursache, Abhilfe und geforderter Nachweis'],
+ staff40:['team','Personalvorgang','Zugriffe und Übergabe prüfen. Änderungen separat in Benutzer & Rechte speichern.'],
+ learn40:['team','Lernpfad','Lernziel, Übung und erforderlicher Nachweis'],
+ branch40:['partners','Standort & Prüfung','Ansprechpartner und Spezialisierung. Versicherungsfrist als Prüftermin verwenden.'],
+ watch40:['market','Suchauftrag','Suchziel und Kriterien für die Quellenprüfung'],
+ campaign40:['market','A/B-Test planen','Hypothese und Erfolgskriterium. Das Testbudget wird nicht gebucht.'],
+ file40:['docs','Dateiprüfung','Prüfgrund, Aufbewahrung und Referenz. Kein automatischer Dateiscan.'],
+ call40:['docs','Gesprächsnotiz','Gesprächsergebnis und nächste Schritte. Keine Kontaktfreigabe.'],
+ expense40:['money','Eingangsrechnung','Testbeleg und Kostenart. Beim Abschluss Zahlungsnachweis dokumentieren.'],
+ drill40:['risk','Betriebsprüfung','Prüfumfang und Ziel. Nur Testdaten und keine Zugangsdaten erfassen.']
+}
+const countries40={DEU:'Deutschland',AUT:'Österreich',CHE:'Schweiz',FRA:'Frankreich',NLD:'Niederlande',BEL:'Belgien',LUX:'Luxemburg',POL:'Polen',CZE:'Tschechien',DNK:'Dänemark'}
+const linked40=['part40','change40','quality40','call40','file40']
+const amounts40=['part40','change40','campaign40','expense40']
+const progress40=r=>r.data.state==='Offen'
+const badges40=r=>tag(progress40(r)&&r.data.due<today()?'Überfällig':r.data.state,progress40(r)?r.data.due<today()?'red':'':r.data.state==='Erledigt'||r.data.state==='Freigegeben'?'green':'red')
+function editor40(c,k){
+ if(k==='campaign40'&&(c.d.marketing?.ads||[]).length<2)return block('A/B-Test planen','Zuerst zwei Anzeigen im Marketingbereich anlegen und anschließend aktualisieren.')
+ const d=c.d,fields=[],add=(...args)=>fields.push(input(...args)),choice=(key,title,values)=>add(key,title,select(values))
+ if(linked40.includes(k)&&k!=='file40'||k==='expense40')add('job','Auftragsakte',select(c.jobs.map(j=>[j.id,label(j)])),'',k!=='expense40')
+ if(k==='file40')choice('file','Datei und Akte',d.docs.map(x=>[x.id,x.filename+' · '+label(c.job(x.job))]))
+ if(['staff40','learn40','change40'].includes(k))choice('person',k==='change40'?'Zweite Person · Finanzrecht und Schritte 1 und 32':'Mitarbeiter',d.members.map(m=>[m.uid,m.name+' · '+m.position]))
+ const topics={
+ part40:['Vorbereitung','Ausführung','Abnahme'],quality40:Object.keys(gwReasons),staff40:['Eintritt','Rollenwechsel','Vertretung','Austritt','Dokumentenfrist'],
+ learn40:['Einarbeitung','Kundenservice','Auftragsakte','Angebotsvergleich','Finanzen','Datenschutz','Nachschulung','Offene Frage'],
+ branch40:['Niederlassung','Versicherung','Zertifikat','Reklamation'],
+ file40:['Zuordnung','Freigabe prüfen','Aufbewahrung','Archivierung','Löschung prüfen'],
+ call40:['Eingehend','Rückruf erbeten','Beschwerde','Widerspruch dokumentieren'],
+ drill40:['Datensicherung','Wiederherstellung','Sicherheitsvorfall','Datenlöschung','Lasttest','Fehleranalyse']}
+ if(topics[k])choice('topic','Anlass',topics[k])
+ if(k==='staff40')add('handover','Übergabe an',select(d.members.map(m=>[m.uid,m.name])),'',false)
+ if(k==='branch40'){
+ choice('partner','Fachbetrieb',d.partners.map(p=>[p.id,p.name]))
+ add('region','Standort');add('reference','Versicherung oder Nachweis')}
+ if(k==='watch40'){
+ choice('country','Land',Object.entries(countries40));add('term','Suchwort in Titel oder Ort','text','',true,'minlength="2" maxlength="80"')
+ add('km','Umkreis in km · optional','number','',false,'min="1" max="500"')
+ add('lat','Breitengrad','number','',false,'step="any" min="-90" max="90"')
+ add('lon','Längengrad','number','',false,'step="any" min="-180" max="180"')}
+ if(k==='campaign40')for(const v of ['A','B'])choice('ad'+v,'Anzeige '+v,(d.marketing?.ads||[]).map(x=>[x.id,x.name]))
+ if(k==='expense40')add('reference','Lieferant und Belegnummer')
+ if(amounts40.includes(k))add('cents',k==='campaign40'?'Geplantes Testbudget in Cent':k==='change40'?'Änderung brutto in Cent · auch negativ':'Brutto in Cent','number','',true,k==='change40'?'step="1"':'min="0"')
+ add('title','Bezeichnung','text','',true,'minlength="2" maxlength="120"')
+ add('due',k==='expense40'?'Fälligkeit':'Prüffrist','date')
+ add('note',flows40[k][2],'area','',true,'minlength="4"')
+ return block(flows40[k][1],'<form data-type="create40" data-kind="'+k+'">'+grid(fields.join(''))+'<button>Speichern</button>'+btn('close','Abbrechen')+'</form>')
+}
+function list40(c){
+ const kinds=Object.keys(flows40).filter(k=>flows40[k][0]===c.page)
+ if(!kinds.length)return ''
+ const rows=c.records.filter(x=>kinds.includes(x.kind)).sort((a,b)=>Number(progress40(b))-Number(progress40(a))||a.data.due.localeCompare(b.data.due))
+ const pending=rows.filter(progress40)
+ const content=each(rows,x=>{
+ const v=x.data,k=x.kind,j=c.job(x.job),person=id=>c.d.members.find(m=>m.uid===id)?.name
+ const details=[flows40[k][1],j&&label(j),v.topic,v.term,countries40[v.country],v.km&&v.km+' km',v.region,c.d.partners.find(p=>p.id===v.partner)?.name,person(v.person),person(v.handover),v.reference,c.d.docs.find(f=>f.id===v.file)?.filename,amounts40.includes(k)&&money(v.cents),v.due,v.note,v.submission&&'Eingereicht · '+v.submission,v.proof].filter(Boolean).join(' · ')
+ if(!c.hits(v.title,details))return ''
+ const tools=btn('history','Verlauf',x.item)+(j?open(x.job):'')+(k==='campaign40'?btn('compare40','Vergleich',x.item):'')+
+ (progress40(x)?(k==='watch40'?btn('search40','Treffer',x.item):'')+btn('finish40',k==='change40'?'Zurückziehen':'Abschließen',x.item):'')
+ return row(v.title,details,badges40(x)+tools)
+ })
+ return '<section class="suite40"><div class="w-bar">'+each(kinds,k=>btn('new40','+ '+flows40[k][1],k))+'</div>'+insight40(c)+(rows.length?'<details><summary>Prüfliste · '+pending.length+' offen · '+pending.filter(x=>x.data.due<today()).length+' überfällig</summary>'+content+'</details>':'')+'</section>'
+}
+async function action40(c,a,id){
+ let panel=c.querySelector('[data-editor]'),r=c.records.find(x=>x.item===id)
+ if(panel.querySelector('form')&&!confirm('Eingaben verwerfen?'))return
+ let html=''
+ if(a==='new40')html=editor40(c,id)
+ if(a==='finish40')html=block(r.data.title,'<form data-type="finish40" data-id="'+E(id)+'">'+input('state','Entscheidung',r.kind==='change40'?['Verworfen']:select(['Erledigt','Verworfen']))+input('proof',r.kind==='expense40'?'Zahlungsnachweis oder Verwerfungsgrund':'Ergebnis und Nachweis','area','',true,'minlength="5"')+'<button>Entscheidung speichern</button></form>')
+ if(a==='search40'){
+ const rows=await suite40('search',{item:id})
+ html=block(r.data.title,'<p>Bis zu 100 offene Treffer mit HTTPS-Quelle. Gleiche Quelladressen werden zusammengefasst. Bei Umkreissuche nur mit Koordinaten. Markiert sind seit dem Speichern aktualisierte Einträge.</p>'+geo40(rows)+each(rows,x=>row((rows.indexOf(x)+1)+' · '+x.title,[x.region,x.deadline,x.distance!=null?Math.round(x.distance)+' km':''].filter(Boolean).join(' · '),(x.fresh?tag('Aktualisiert','green'):'')+(/^https:\/\//.test(x.source_url)?'<a rel="noopener noreferrer" target="_blank" href="'+E(x.source_url)+'">Quelle öffnen</a>':'')))||empty)
+ if(!rows.length)html+=empty}
+ if(a==='compare40')html=compare40(c,r.data)
+ if(a==='health40'){
+ const x=await suite40('health')
+ html=block('Serverprüfung · '+new Date(x.time).toLocaleString('de-DE'),grid(tile('ERP-Tabellen',x.tables)+tile('Ohne Zeilenschutz',x.without_rls,'Zugriffsrechte separat prüfen')+tile('Direkte Tabellenrechte',x.direct,'Anonym oder angemeldet')+tile('Journalereignisse',x.journal)+tile('Datenbankverbindungen',x.sessions)+tile('Offene Quellenlinks',x.sources,'Deutschland und Nachbarländer · eindeutige URLs')))}
+ if(a==='draft40')html=draft40(c)
+ if(a==='export40'){
+ const rows=[['Lieferant / Beleg','Brutto Cent','Fällig','Status','Akte'],...c.of('expense40').map(x=>[x.data.reference,x.data.cents,x.data.due,x.data.state,label(c.job(x.job))])]
+ save29(gwWorkbook(rows),'Gewerkora-Eingangsrechnungen.xlsx');return}
+ if(!panel.isConnected)return
+ panel.innerHTML=html+btn('close','Schließen');panel.scrollIntoView({block:'start'})
+}
+async function save40(c,f,d){
+ if(f.dataset.type==='create40'){
+ const kind=f.dataset.kind,job=d.file?c.d.docs.find(x=>x.id===d.file)?.job:d.job
+ delete d.job
+ if(kind==='campaign40'&&d.adA===d.adB)throw Error('Zwei unterschiedliche Anzeigen wählen.')
+ if(d.handover===d.person&&d.person)throw Error('Andere Person zur Übergabe auswählen.')
+ if(d.km&&(!d.lat||!d.lon))throw Error('Für den Umkreis beide Koordinaten angeben.')
+ await suite40('create',{kind,job:job||null,data:d})
+ }else{
+ const x=c.records.find(x=>x.item===f.dataset.id)
+ await suite40('finish',{item:x.item,ver:x.ver,...d})}
+ await c.load('Prüfliste gespeichert. Änderungen sind im Verlauf dokumentiert.')
+}
+function compare40(c,v){
+ const ads=gwCampaigns(c.d),pair=[v.adA,v.adB].map(id=>ads.find(x=>String(x.id)===id))
+ if(!pair.every(Boolean))return block('A/B-Vergleich','Anzeige fehlt.')
+ const [a,b]=pair
+ return block('A/B-Vergleich · bisherige Laufzeit',grid(each(pair,(x,i)=>tile((i?'B':'A')+' · '+x.name,(100*x.rate).toFixed(1)+' %',x.wins+' Aufträge aus '+x.count+' Akten · '+(x.wins?money(Math.round(x.cost/x.wins))+' je Auftrag':'Kosten '+money(x.cost)))))+
+ '<p>'+E(Math.min(a.count,b.count)<10?'Unter zehn Akten pro Variante. Für eine Bewertung liegen zu wenige Daten vor.':'Differenz A minus B · '+((a.rate-b.rate)*100).toFixed(1)+' Prozentpunkte. Zielgruppen und Laufzeiten vor einer Entscheidung abgleichen.')+'</p><p>Beobachteter Vergleich ohne zufällige Zuweisung. Kein statistischer Wirksamkeitsnachweis.</p>')
+}
+function insight40(c){
+ const d=c.d,day=today(),of=k=>c.of(k).filter(x=>x.data.state!=='Verworfen')
+ if(c.page==='cases'){
+ const delta=of('change40'),alerts=gwQuality40(d,day),causes=new Map()
+ for(const x of [...of('quality40'),...of('incident')])causes.set(x.data.topic,(causes.get(x.data.topic)||0)+1)
+ return grid(tile('Geplante Teilaufträge',money(gwGross(of('part40'),x=>x.data.cents)))+tile('Nachträge zur Prüfung',money(gwGross(delta.filter(progress40),x=>x.data.cents)))+tile('Freigegebene Änderung',money(gwGross(delta.filter(x=>x.data.state==='Freigegeben'),x=>x.data.cents)),'Testwerte · keine Buchung'))+
+ '<details><summary>Qualität · '+alerts.length+' Hinweise</summary>'+each([...causes],([name,n])=>tag(name+' · '+n))+each(alerts.filter(x=>c.hits(x.reason,x.action)),x=>row(x.reason,x.action,x.job?open(x.job):''))+'</details>'}
+ if(c.page==='team'){
+ return '<details><summary>Rechte je Person und offene Übergaben</summary>'+each(d.members,m=>{
+ const check=d.metrics?.checks?.find(x=>x.uid===m.uid),rights=check?.rights||[]
+ return row(m.name,[m.position,check?.scope,'Direkt '+rights.filter(x=>x==='direct').length+' / 35',check?.finance==='true'?'Testfinanzen':'Keine Testfinanzen',check?.mail==='true'?'Postrecht':'Kein Postrecht',of('learn40').filter(x=>x.data.person===m.uid&&progress40(x)).length+' offene Lernziele',of('staff40').filter(x=>x.data.handover===m.uid&&progress40(x)).length+' Übergaben'].join(' · '),tag(m.active&&m.released&&m.passed?'Profil freigegeben':'Gesperrt oder unvollständig'))})+'<p>Die tatsächlichen Rechte hängen zusätzlich von Akte, Phase und gültigen Nachweisen ab.</p></details>'}
+ if(c.page==='partners'){
+ const rows=gwPrices40(d.offers)
+ return '<details><summary>Entwicklung der Angebotswerte · '+rows.length+' Gruppen</summary><p>Gruppiert nach Firmenname und Preisbasis. Leistungsumfang und Namensgleichheit prüfen.</p>'+each(rows,x=>row(x.name+' · '+x.basis,money(x.first)+' bis '+money(x.last)+' · '+x.count+' Angebote',tag(x.change==null?'Prüfen':x.change+' %')))+'</details>'}
+ if(c.page==='market'){
+ const b=gwBudget40(d,day),suggest=b.left<=0?'Kein freies Monatsbudget.':!b.best?'Keine belastbare Empfehlung. Zuerst Anfragen und Kosten zuordnen.':'Bis '+money(b.proposal)+' für einen weiteren Test mit „'+b.best.name+'“ prüfen.'
+ const dates=(d.marketing?.ads||[]).filter(x=>x.end).sort((a,b)=>a.end.localeCompare(b.end))
+ return '<details><summary>Anzeigenkalender · '+dates.length+' Laufzeiten</summary>'+each(dates,x=>row(x.name,[x.start,x.end,x.status].filter(Boolean).join(' · '),tag(x.end<day?'Abgelaufen':x.end<=new Date(Date.parse(day)+7*86400000).toISOString().slice(0,10)?'Verlängerung prüfen':'Frist läuft',x.end<day?'red':'')))+'</details>'+row('Budgetempfehlung',suggest,btn('draft40','Textentwürfe'))+'<small>Höchstens 20 % des freien Monatsbudgets nach Abzug der Reserve. Grundlage sind mindestens zehn Akten, zwei Aufträge und positive Testzahlungen nach Werbekosten. Keine Buchung.</small>'}
+ if(c.page==='docs'){
+ const grouped=new Map()
+ for(const f of d.docs){let g=grouped.get(f.job)||{size:0,seen:new Set(),duplicate:0};g.size+=Number(f.size);if(f.sha256&&g.seen.has(f.sha256))g.duplicate+=Number(f.size);g.seen.add(f.sha256);grouped.set(f.job,g)}
+ return '<details><summary>Speicher je Akte und Klassifizierung · '+grouped.size+' Akten</summary>'+each([...grouped].sort((a,b)=>b[1].size-a[1].size),([id,g])=>row(label(c.job(id)),(g.size/1048576).toFixed(2)+' MiB · davon '+(g.duplicate/1048576).toFixed(2)+' MiB mit gleichem Inhalt',tag(g.size>10485760?'Über 10 MiB':'Im Rahmen',g.size>10485760?'red':'green')))+each(d.docs.filter(x=>c.hits(x.filename)),x=>row(x.filename,'Vorschlag nach Dateiname',tag(gwFile40(x.filename))))+'</details>'+
+ '<details><summary>Kontakthinweise und Rückläufer</summary>'+each(c.of('consent').filter(x=>['Widerspruch','Widerrufen'].includes(x.data.state)),x=>row(label(c.job(x.job)),x.data.channel,tag(x.data.state,'red')))+each(d.post.filter(x=>/bounce|fail|reject|fehl|zurück/i.test(x.state)),x=>row(x.subject,x.state,open(x.job)))+'<p>Vor jedem Kontakt Kanal und Berechtigung prüfen. Gesprächsnotizen ändern keine Einwilligung.</p></details>'}
+ if(c.page==='money'){
+ const f=gwFinance40(d,day)
+ return grid(tile('Eingangsrechnungen · 30 Tage',money(f.payments),'Davon überfällig '+money(f.overdue))+tile('Forderungen abzüglich Eingangsrechnungen',money(f.gap),'Bis in 30 Tagen einschließlich Rückständen · ohne sonstige Kosten'))+
+ '<details><summary>Bruttodifferenz pro Akte</summary><p>Testrechnungen abzüglich zugeordneter Eingangsbelege. Keine steuerliche Auswertung. Eingangsbelege nicht zusätzlich als Betriebskosten erfassen.</p>'+each(f.byJob,x=>row(label(c.job(x.job)),money(x.gross)+' abzüglich '+money(x.cost),tag(money(x.gross-x.cost),x.gross<x.cost?'red':'green')))+'</details>'+btn('export40','Eingangsrechnungen · Excel')}
+ if(c.page==='risk')return btn('health40','Serverstatus prüfen')+'<details><summary>Notfallplan und Wiederanlauf</summary><ol><li>Betroffene Funktion sperren, Zeitpunkt und letzte Änderung protokollieren.</li><li>Betroffene Akten und Nachweise sichern. Keine Wiederherstellung über laufende Daten.</li><li>In isolierter Umgebung Sicherung einspielen, Datensätze, Anhänge und Rollen prüfen.</li><li>Verlustzeit und Wiederanlaufdauer erfassen. Erst nach Freigabe den Betrieb aufnehmen.</li></ol></details>'
+ return ''
+}
+function draft40(c){
+ const ads=c.d.marketing?.ads||[]
+ return block('Anzeigenentwürfe · lokale Vorlagen',each(ads.filter(x=>c.hits(x.name,x.trade,x.region)),x=>{
+ const service=x.trade||'Ihr Projekt',place=x.region?' in '+x.region:''
+ return row(x.name,'A · '+service+place+' geplant? Beschreiben Sie Umfang und Wunschtermin. Gewerkora unterstützt Sie bei der Suche nach einem Fachbetrieb.')+row('Variante B','Sie suchen Unterstützung für '+service+place+'? Senden Sie uns Ihre Projektanfrage mit Ort und Leistungsumfang. Wir prüfen die Vermittlungsmöglichkeiten.')})||empty)
+}
+function advisors40(c){
+ const d=c.d,day=today(),openJobs=c.jobs.filter(j=>j.stage!=='done'),records=k=>c.of(k).filter(active)
+ const alerts=gwQuality40(d,day),cash=gwFinance40(d,day),budget=gwBudget40(d,day)
+ const blocked=new Set(c.of('consent').filter(x=>['Widerspruch','Widerrufen'].includes(x.data.state)).map(x=>x.job))
+ const missing=openJobs.filter(j=>!d.offers.some(x=>x.job===j.id&&x.valid_until>=day))
+ const unassigned=openJobs.filter(j=>!j.assignee)
+ const service=records('customer'),training=records('learn40'),feedback=records('quality40')
+ const rows=[
+ ['Geschäftsführung','cases',unassigned.length+' offene Akten ohne Gesamtzuweisung','Verantwortung für die nächste Phase festlegen.',unassigned[0]?.id],
+ ['Kundenservice','docs',service.length+' offene Portalvorgänge','Eingang und Frist prüfen. Antwort in der Akte dokumentieren.',service[0]?.job],
+ ['Vertrieb','crm',openJobs.filter(j=>!j.ord&&!blocked.has(j.id)).length+' Anfragen ohne Auftragsnummer und ohne erfassten Widerspruch','Vor Kontakt den konkreten Kanal und Nachweis prüfen.'],
+ ['Recherche','market',records('watch40').length+' aktive Suchaufträge','Aktualisierte Quellen öffnen und Nutzungsrechte prüfen.'],
+ ['Leistungsverzeichnis','cases',records('part40').length+' Teilaufträge offen','Mengen, Einheit, Material, Zugang und Abnahmekriterien abgleichen.',records('part40')[0]?.job],
+ ['Angebote','partners',missing.length+' offene Akten ohne gültiges Angebot mit Frist','Leistungsumfang und Preisbasis vergleichen.',missing[0]?.id],
+ ['Kommunikation','docs',blocked.size+' Akten mit Kontaktbeschränkung','Kanal prüfen und Sperren beachten.'],
+ ['Prozesse','cases',d.tasks.filter(t=>t.due&&t.due<=day).length+' heute fällige oder überfällige Aufgaben','Offene Pflichtnachweise dokumentieren.'],
+ ['Personal','team',training.length+' offene Lernziele','Einarbeitung und Nachschulung abgleichen.'],
+ ['Marketing','market',money(budget.left)+' Monatsbudget verfügbar',budget.best?'Anzeigenkosten je Auftrag vergleichen.':'Erst Zuordnung und Fallzahlen prüfen.'],
+ ['Finanzen','money',money(cash.overdue)+' überfällige Eingangsbelege','Belege und Zahlungsnachweise abstimmen.'],
+ ['Qualität','cases',alerts.length+' Hinweise · '+feedback.length+' offene Abweichungen','Ursachen und wirksame Gegenmaßnahmen erfassen.',feedback[0]?.job],
+ ['Rechte und Kosten','risk',d.members.filter(m=>gwRisks(m,d.metrics?.checks?.find(x=>x.uid===m.uid)).length).length+' Profile mit Prüfhinweisen','Lokale Regeln in der Inhaberansicht. Keine externen KI-Aufrufe oder automatischen Aktionen.']]
+ return '<details><summary>Assistenz · 13 Bereiche</summary>'+each(rows,([name,page,signal,tip,job])=>row(name+' · '+signal,tip,btn('tab',tabs[page],page)+(job?open(job):'')))+'</details>'
+}
+class Learning40 extends HTMLElement{
+ connectedCallback(){
+ this.onsubmit=async e=>{
+ e.preventDefault();e.stopPropagation()
+ let f=e.target,b=f.querySelector('button');b.disabled=true
+ try{
+ await suite40('submit_learning',{item:f.dataset.item,ver:Number(f.dataset.version),proof:f.elements.proof.value})
+ await this.load()
+ }catch(err){b.disabled=false;f.querySelector('[role=status]').textContent=err.message}}
+ this.load()}
+ async load(){
+ try{
+ const list=await suite40('learn')
+ if(!this.isConnected)return
+ this.innerHTML=list.length?block('Meine Lernziele',each(list,x=>'<details><summary>'+E(x.title)+' · '+E(x.due)+'</summary><p>'+E(x.topic)+' · '+E(x.note)+'</p>'+(x.submission?row('Zur Prüfung eingereicht',x.submission):'<form data-item="'+E(x.item)+'" data-version="'+E(x.ver)+'">'+input('proof','Lösung und Nachweis · keine Zugangsdaten','area','',true,'minlength="5"')+'<button>Zur Prüfung einreichen</button><p role="status"></p></form>')+'</details>')):''
+ }catch{this.textContent='Persönliche Lernziele sind derzeit nicht verfügbar.'}}
+}
+customElements.define('gw-learning40',Learning40)
+function geo40(rows){
+ const points=rows.filter(x=>x.lat!=null&&x.lon!=null&&Math.abs(+x.lat)<=90&&Math.abs(+x.lon)<=180)
+ if(!points.length)return '<p>Keine Koordinaten für diese Treffer.</p>'
+ const bounds=key=>[Math.min(...points.map(x=>+x[key])),Math.max(...points.map(x=>+x[key]))]
+ const [south,north]=bounds('lat'),[west,east]=bounds('lon'),mid=(north+south)/2,scale=Math.max((east-west)*Math.cos(mid*Math.PI/180)/94,(north-south)/50,.0001)
+ return '<details><summary>Lage der Treffer · '+points.length+' mit Koordinaten</summary><p>Norden oben · relative Lage ohne Straßenkarte. Nummern entsprechen der Trefferliste.</p><div style="position:relative;aspect-ratio:1.75;background:repeating-linear-gradient(0deg,#e1efec 0 1px,transparent 1px 32px),repeating-linear-gradient(90deg,#e1efec 0 1px,#f6faf9 1px 32px);border:1px solid #cce3df;margin:12px 0">'+each(points,x=>{
+ const left=50+(+x.lon-(west+east)/2)*Math.cos(mid*Math.PI/180)/scale,top=50-(+x.lat-mid)*1.75/scale
+ return '<span title="'+E(x.title)+'" style="position:absolute;transform:translate(-50%,-50%);background:#125d58;color:white;border-radius:20px;padding:2px 4px;font-size:10px;left:'+left+'%;top:'+top+'%">'+(rows.indexOf(x)+1)+'</span>'})+'</div></details>'
+}
+class Review40 extends HTMLElement{
+ connectedCallback(){
+ this.onsubmit=async e=>{
+ e.preventDefault();e.stopPropagation()
+ const f=e.target,b=e.submitter
+ if(!b||b.disabled)return
+ b.disabled=true
+ try{
+ await suite40('review',{item:f.dataset.item,ver:Number(f.dataset.version),...Object.fromEntries(new FormData(f))})
+ await this.load('Entscheidung gespeichert. Die Auftragsakte bei Bedarf neu laden.')
+ }catch(err){f.querySelector('[role=status]').textContent=err.message;b.disabled=false}}
+ this.load()}
+ async load(msg=''){
+ try{
+ const list=await suite40('queue')
+ if(!this.isConnected)return
+ this.innerHTML=(msg?'<p role="status">'+E(msg)+'</p>':'')+(list.length?block('Nachtragsprüfung · zweite Person',each(list,x=>'<details><summary>'+E(x.title)+' · '+E(money(x.cents))+'</summary><p>'+E(x.note)+' · Frist '+E(x.due)+'</p><p>Testakte '+E(x.job)+'</p><form data-item="'+E(x.item)+'" data-version="'+E(x.ver)+'">'+input('state','Entscheidung',select(['Freigegeben','Abgelehnt']))+input('proof','Prüfbegründung','area','',true,'minlength="5"')+'<button>Prüfung abschließen</button><p role="status"></p></form></details>')):'')
+ }catch{this.textContent='Nachtragsprüfungen konnten nicht geladen werden.'}}
+}
+customElements.define('gw-review40',Review40)
 class Supplement extends HTMLElement{
  connectedCallback(){
  this.job=this.getAttribute('job')
@@ -390,6 +609,12 @@ customElements.define('gw-preflight',class extends HTMLElement{
 })
 const css=document.createElement('style')
 css.textContent=`
+gw-cockpit .suite40{margin:12px 0;padding:14px;border:1px solid #cde1e0;border-radius:16px;background:#f2faf8;overflow-wrap:anywhere}
+gw-cockpit .suite40 summary,gw-review40 summary,gw-cockpit [data-results]>details>summary{cursor:pointer;padding:12px 0;font-weight:650;color:#145356}
+gw-cockpit .suite40 .w-bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+gw-cockpit .suite40 button{white-space:normal;max-width:100%}
+gw-learning40 label,gw-learning40 textarea,gw-review40 label,gw-review40 textarea{display:block;width:100%;margin:8px 0}
+gw-review40 details{overflow-wrap:anywhere}
 gw-preflight button[hidden]{display:none}
 @media(max-width:640px){form:has(gw-preflight) :is(input,textarea,select),gw-supplement :is(input,textarea,select){font-size:16px;max-width:100%}gw-preflight button,gw-supplement button{min-height:44px}}
 gw-cockpit,gw-supplement,gw-preflight{display:block;min-width:0;max-width:100%;margin:16px 0}

@@ -63,9 +63,9 @@ function gwCSV(rows){return '\uFEFF'+rows.map(row=>row.map(x=>{let s=String(x??'
 function gwMilestone(key){
  const recorded={
  '29.1':[0,1,2,4],'30.1':[0,1,2,3,4,5,6,7,8,9,10,11],'30.2':[0,1,2,3,4,5,6,7,8],'30.3':[3,6],
- '30.4':[1,2,3,4,6,7],'31.1':[1,4],'31.3':[2,3],'32.1':[5,6],'32.2':[1,3],
- '32.3':[0,1,2,6],'32.4':[1,2,3,5],'33':[0,3,4,5,9,11,12],
- '35':[0,1,2,4,5,7],'36':[3,4,5],'37':[7,10,12,13,14],'38':[6,8],'40':[11,12]
+ '30.4':[1,2,3,4,6,7],'31.1':[0,1,2,3,4,7],'31.3':[0,1,2,3,5],'32.1':[5,6],'32.2':[1,3],
+ '32.3':[0,1,2,6],'32.4':[0,1,2,3,5],'33':[0,2,3,4,5,9,10,11,12],'34':[12,14],
+ '35':[0,1,2,4,5,7,10,11],'36':[3,4,5,6,7,10],'37':[7,10,12,13,14],'38':[6,8],'40':[3,11,12,13]
  }
  const [version,n]=key.split('-')
  if(recorded[version]?.includes(+n))return 'Umgesetzt'
@@ -103,4 +103,60 @@ function gwFunnel(action){
  if(action==='sent'&&s.active){s.sent++;s.active=false}
  sessionStorage.setItem(key,JSON.stringify(s));return s
  }catch{return null}
+}
+
+function gwBudget40(d,day){
+ const m=d.marketing,ads=gwCampaigns(d)
+ const costs=gwGross((m?.costs||[]).filter(x=>x.date?.startsWith(day.slice(0,7))),x=>Math.round(x.amount*100))
+ const left=Math.round((m?.config?.[0]?.budget??500)*100)-costs
+ const candidates=ads.filter(x=>x.status==='Online'&&x.count>=10&&x.net>0&&x.wins>=2&&x.cost>0&&(!x.end||x.end>=day))
+ .sort((a,b)=>a.cost/a.wins-b.cost/b.wins)
+ return {left,proposal:Math.max(0,Math.floor((left-Math.round((m?.config?.[0]?.reserve??50)*100))*.2)),best:candidates[0]}
+}
+function gwFinance40(d,day){
+ const bills=d.hub.bills,expenses=d.records.filter(x=>x.kind==='expense40'&&x.data.state!=='Verworfen')
+ const end=new Date(Date.parse(day)+30*86400000).toISOString().slice(0,10)
+ const pending=expenses.filter(x=>x.data.state==='Offen')
+ const income=gwGross(bills.filter(b=>b.due&&b.due<=end),b=>Math.max(0,+b.gross-b.paid))
+ const payments=gwGross(pending.filter(x=>x.data.due<=end),x=>x.data.cents)
+ const overdue=gwGross(pending.filter(x=>x.data.due<day),x=>x.data.cents)
+ const costs=new Map(),sales=new Map()
+ for(const x of expenses)if(x.job)costs.set(x.job,(costs.get(x.job)||0)+Number(x.data.cents))
+ for(const b of bills)sales.set(b.job,(sales.get(b.job)||0)+Number(b.gross))
+ return {income,payments,overdue,gap:income-payments,byJob:[...new Set([...costs.keys(),...sales.keys()])].map(job=>({job,gross:sales.get(job)||0,cost:costs.get(job)||0}))}
+}
+function gwQuality40(d,day){
+ let jobs=new Map(d.hub.cases.map(j=>[j.id,j])),warnings=[]
+ const add=(job,reason,action)=>warnings.push({job,reason,action})
+ for(const x of d.tasks)if(x.due&&x.due<day)add(x.job,'Frist überschritten',x.title)
+ for(const x of d.offers){
+ if(x.valid_until&&x.received_on>x.valid_until)add(x.job,'Widersprüchliche Angebotsfrist','Eingang und Frist prüfen')
+ if(x.valid_until&&x.valid_until<day&&jobs.get(x.job)?.stage!=='done')add(x.job,'Angebot abgelaufen',x.reference)
+ if(Number(x.amount)<=0)add(x.job,'Angebot ohne positiven Preis',x.reference)}
+ for(const x of d.hub.bills){
+ if(+x.paid>+x.gross)add(x.job,'Überzahlung',x.num)
+ if(x.due&&x.issued>x.due)add(x.job,'Fälligkeit vor Rechnung',x.num)
+ if(x.due&&x.due<day&&+x.paid<+x.gross)add(x.job,'Zahlungsverzug',x.num)}
+ for(const x of d.records)if(x.kind.endsWith('40')&&x.data.state==='Offen'&&x.data.due<day&&!x.task)add(x.job,'Prüffrist überschritten',x.data.title)
+ return warnings
+}
+function gwPrices40(offers){
+ const groups=new Map()
+ for(const x of offers){
+ const key=JSON.stringify([x.name,x.basis])
+ if(!groups.has(key))groups.set(key,[])
+ groups.get(key).push(x)}
+ return [...groups.values()].filter(g=>g.length>1).map(g=>{
+ g.sort((x,y)=>String(x.received_on).localeCompare(String(y.received_on)))
+ const a=g[0],b=g.at(-1)
+ return {name:a.name,basis:a.basis,first:a.amount,last:b.amount,count:g.length,change:a.amount>0?Math.round((b.amount/a.amount-1)*1000)/10:null}})
+}
+function gwFile40(filename){
+ const n=String(filename).toLowerCase()
+ if(/\.(exe|com|bat|scr|cmd|js|html|ps1|vbs)(\.|$)/.test(n))return 'Dateiendung prüfen'
+ if(/rechnung|invoice|faktura/.test(n))return 'Rechnung'
+ if(/angebot|offerte/.test(n))return 'Angebot'
+ if(/vertrag|contract/.test(n))return 'Vertrag'
+ if(/protokoll|abnahme/.test(n))return 'Protokoll'
+ return 'Manuell zuordnen'
 }

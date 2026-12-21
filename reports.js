@@ -40,9 +40,9 @@ function gwAdvice(d,query,day){
 }
 function gwCampaigns(d){
  const m=d.marketing
- if(!m)return []
- const jobs=new Map(d.ads.map(a=>[a.job,a.ad])),ambiguous=new Set()
- for(const l of m.leads.filter(x=>x.job&&!d.ads.some(a=>a.job===x.job))){
+ if(!Array.isArray(m?.ads)||!Array.isArray(m?.costs)||!Array.isArray(m?.leads))return []
+ const jobs=new Map((d.ads||[]).map(a=>[a.job,a.ad])),ambiguous=new Set()
+ for(const l of m.leads.filter(x=>x.job&&!(d.ads||[]).some(a=>a.job===x.job))){
  if(jobs.has(l.job)&&jobs.get(l.job)!==l.ad)ambiguous.add(l.job)
  else jobs.set(l.job,l.ad)
  }
