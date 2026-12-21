@@ -73,7 +73,6 @@ class Bidder55 extends Base55{
  const prices=t.lines.map((_,i)=>parsePrice55(v['p'+i]))
  await rpc55('bid',{id,prices,valid:v.valid});await this.load('Testangebot abgegeben.')}
 }
-customElements.define('gw-bidder55',Bidder55)
 // R46. No download, no remote fallback. Only an already available on-device model.
 const modelOptions55={expectedInputs:[{type:'text',languages:['de']}],expectedOutputs:[{type:'text',languages:['de']}]}
 async function available55(){
@@ -143,6 +142,7 @@ Bidder55.prototype.connectedCallback=function(){
  const f=e.target.form;if(f?.dataset.op!=='bid')return
  const t=this.d.items.find(x=>x.id===f.dataset.id),out=f.querySelector('[data-total]')
  try{out.textContent='Gesamt brutto · '+euro55(sum55(t.lines,t.lines.map((_,i)=>parsePrice55(f.elements['p'+i].value))))}catch{out.textContent='Noch nicht vollständig'}}}
+customElements.define('gw-bidder55',Bidder55)
 function matrix55(t,day){
  const offers=(t.bids||[]).filter(x=>x.state==='Angebot').sort((a,b)=>Number(a.valid<day)-Number(b.valid<day)||a.total-b.total)
  return [['Pos.','Leistung','Menge','Einheit',...offers.map(x=>x.name+' · EP brutto EUR')],...t.lines.map((l,i)=>[i+1,l.name,l.qty,l.unit,...offers.map(x=>x.prices[i]/100)]),['','Gesamt brutto EUR','','',...offers.map(x=>x.total/100)],['','Gültig bis','','',...offers.map(x=>x.valid+(x.valid<day?' · abgelaufen':''))]]
