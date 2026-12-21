@@ -62,8 +62,8 @@ function gwCSV(rows){return '\uFEFF'+rows.map(row=>row.map(x=>{let s=String(x??'
 // Review hints only. These cannot grant approval or change a stored decision.
 function gwMilestone(key){
  const recorded={
- '29.1':[0,1,2,4],'30.1':[0,1,3,4,5,6,9,11],'30.2':[0,1,2,5,6,7,8],'30.3':[3,6],
- '30.4':[1,4,6,7],'31.1':[1,4],'31.3':[2,3],'32.1':[5,6],'32.2':[1,3],
+ '29.1':[0,1,2,4],'30.1':[0,1,2,3,4,5,6,7,8,9,10,11],'30.2':[0,1,2,3,4,5,6,7,8],'30.3':[3,6],
+ '30.4':[1,2,3,4,6,7],'31.1':[1,4],'31.3':[2,3],'32.1':[5,6],'32.2':[1,3],
  '32.3':[0,1,2,6],'32.4':[1,2,3,5],'33':[0,3,4,5,9,11,12],
  '35':[0,1,2,4,5,7],'36':[3,4,5],'37':[7,10,12,13,14],'38':[6,8],'40':[11,12]
  }
@@ -72,4 +72,35 @@ function gwMilestone(key){
  if(['32.1-0','32.1-1','34-16','35-13','36-2','37-0','37-2','38-4','38-13','40-15','42-3','42-4','42-10'].includes(key))return 'Extern'
  if(['36-0','36-8','38-2','38-3','38-10','39-12','40-14'].includes(key))return 'Geplant'
  return 'Prüfen'
+}
+
+function gwOutlook(d,day,rate){
+ const [year,month,elapsed]=day.split('-').map(Number)
+ const days=new Date(Date.UTC(year,month,0)).getUTCDate()
+ const billed=new Set(d.hub.bills.map(x=>x.job))
+ const open=new Set(d.hub.cases.filter(j=>j.stage!=='done').map(j=>j.id))
+ const gross=gwGross(d.hub.bills.filter(b=>b.issued>=day.slice(0,7)+'-01'&&b.issued<=day),b=>b.gross)
+ const fees=new Map()
+ for(const f of d.metrics?.fees||[])if(open.has(f.job)&&!billed.has(f.job)&&Number(f.cents)>0)fees.set(f.job,Number(f.cents))
+ return {month:Math.round(gross*days/elapsed),gross,days,elapsed,count:fees.size,expected:Math.round(gwGross([...fees.values()],x=>x)*rate/100)}
+}
+function gwCustomerExtract(d,id){
+ const j=d.hub.cases.find(x=>x.id===id)
+ if(!j)throw Error('Akte nicht verfügbar')
+ const {name,email,phone}=d.contacts.find(x=>x.job===id)||{}
+ return {kontakt:{name,email,phone},anfrage:{titel:j.title,region:j.region,datum:j.created_at},
+ kontaktstatus:d.records.filter(x=>x.job===id&&x.kind==='consent').map(({data})=>({kanal:data.channel,status:data.state})),
+ zahlungenCent:gwGross(d.hub.bills.filter(b=>b.job===id),b=>b.paid)}
+}
+function gwFunnel(action){
+ const key='gw30-counts'
+ try{
+ if(action==='off'){sessionStorage.removeItem(key);return null}
+ let s=action==='on'?{starts:0,ready:0,sent:0}:JSON.parse(sessionStorage.getItem(key))
+ if(!s)return null
+ if(action==='start'&&!s.active){s.starts++;s.active=true;s.complete=false}
+ if(action==='ready'&&s.active&&!s.complete){s.ready++;s.complete=true}
+ if(action==='sent'&&s.active){s.sent++;s.active=false}
+ sessionStorage.setItem(key,JSON.stringify(s));return s
+ }catch{return null}
 }

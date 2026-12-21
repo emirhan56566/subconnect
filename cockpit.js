@@ -24,14 +24,16 @@ const active=x=>!['Erledigt','Verworfen','Abgenommen'].includes(x.data.state)
 function shell(html){return '<section class="w-panel">'+html+'</section>'}
 class Cockpit extends HTMLElement{
  connectedCallback(){
- this.page=this.hasAttribute('dev')?'road':'overview';this.unit='Monat';this.q='';this.criteria='';this.actor=token
+ this.page=this.hasAttribute('dev')?'road':'overview';this.unit='Monat';this.q='';this.criteria='';this.actor=token;try{let l=JSON.parse(localStorage.getItem('gw30-layout'));if(Array.isArray(l))this.layout=l}catch{}
  this.onclick=e=>{let b=e.target.closest('[data-cp]');if(!b)return;e.stopPropagation();this.run(b,()=>this.act(b.dataset.cp,b.dataset.key))}
  this.onchange=e=>{const f=e.target;if(f.name==='topic'&&f.form?.dataset.type==='incident'){this.querySelector('[data-guide]').textContent=gwReasons[f.value]||''}
+ if(f.name==='proposalJob'){this.proposalJob=f.value;this.list()}
+ if(f.name==='rate'){this.rate=Number(f.value);this.list()}
  if(f.name==='criteria'){this.criteria=f.value;this.list()}}
  this.oninput=e=>{if(e.target.name==='lookup'){this.q=e.target.value;this.list()}}
  this.onsubmit=e=>{e.preventDefault();e.stopPropagation();this.run(e.submitter,()=>this.save(e.target))}
  this.load()
- this.timer=setInterval(()=>{if(!document.hidden&&!this.loading&&this.page==='overview'&&!this.querySelector('[data-editor] form')&&!this.querySelector('[name=ask]:focus')&&!this.querySelector('details[open]'))this.load('',true)},60000)
+ this.timer=setInterval(()=>{if(!document.hidden&&!this.sorting&&!this.loading&&this.page==='overview'&&!this.querySelector('[data-editor] form')&&!this.querySelector('[name=ask]:focus')&&!this.querySelector('details[open]'))this.load('',true)},60000)
  }
  disconnectedCallback(){clearInterval(this.timer)}
  error(e){let p=this.querySelector('[role=status]');if(!p){this.innerHTML=shell('<p role="status"></p>'+btn('reload','Neu versuchen'));p=this.querySelector('[role=status]')}p.textContent=e.message;p.scrollIntoView({block:'nearest'})}
@@ -61,6 +63,15 @@ class Cockpit extends HTMLElement{
  const d=this.d,a=gwMetrics(d,today(),this.unit,false),b=gwMetrics(d,today(),this.unit,true)
  const defs=[['requests','Anfragen'],['sos','SOS'],['invoiced','Testrechnungen'],['paid','Testzahlungen'],['expenses','Ausgaben']]
  this.rows=[['Kennzahl',a.from,b.from],...defs.map(([k,t],i)=>[t+(i>1?' (Cent)':''),a[k],b[k]])]
+ const rate=this.rate??50,forecast=gwOutlook(d,today(),rate)
+ const layout=this.layout||defs.map(x=>x[0])
+ this.order=[...new Set([...layout,...defs.map(x=>x[0])])].filter(k=>defs.some(x=>x[0]===k))
+ const cards=each(this.order,(k,i)=>{
+ const n=defs.findIndex(x=>x[0]===k),title=defs[n][1]
+ return '<div>'+tile(title,n>1?money(a[k]):a[k],'Zuvor '+(n>1?money(b[k]):b[k]))+(this.sorting?(i?btn('left','Vor',k):'')+(i<defs.length-1?btn('right','Zurück',k):''):'')+'</div>'})
+ const outlook=block('Prognose · Testdaten',grid(tile('Rechnungsumsatz bis Monatsende',money(forecast.month),money(forecast.gross)+' brutto an '+forecast.elapsed+' von '+forecast.days+' Tagen')+tile('Provision · offene Akten',money(forecast.expected),forecast.count+' Pläne ohne Rechnung · '+rate+' % angenommen'))+
+ '<p>Der bisherige Tagesdurchschnitt wird auf den Monat hochgerechnet. Die Provision zeigt ein separates Szenario über alle offenen Laufzeiten.</p>'+input('rate','Angenommene Abschlussquote',[0,25,50,75,100].map(n=>[n,n+' %']),rate)+btn('report','PDF-Bericht'))
+ this.rows.push(['Monatshochrechnung brutto (Cent)',forecast.month,''],['Provision bei '+rate+' % (Cent)',forecast.expected,''])
  let overdue=d.tasks.filter(t=>t.due&&t.due<today()),noStaff=this.jobs.filter(j=>!j.assignee&&j.stage!=='done'),alerts=[]
  if(overdue.length)alerts.push(['Frist überschritten',overdue.length+' Aufgaben prüfen','cases'])
  if(noStaff.length)alerts.push(['Verantwortung klären',noStaff.length+' Akten ohne Gesamtzuweisung','team'])
@@ -69,7 +80,8 @@ class Cockpit extends HTMLElement{
  if(!d.system.delivered||!d.system.imported)alerts.push(['Postfach prüfen','Empfang und Zustellung noch nicht beide belegt','docs'])
  if(d.hub.bills.some(x=>x.due<today()&&+x.gross>+x.paid))alerts.push(['Offene Forderungen','Fälligkeiten und Testzahlungen abgleichen','money'])
  if(this.of('issue').some(active))alerts.push(['Fehler offen','Prüfprotokoll bearbeiten','road'])
- return '<div class="w-bar">'+each(['Tag','Woche','Monat','Jahr'],u=>u===this.unit?tag(u):btn('unit',u,u))+'</div><p>Laufender Zeitraum ab '+E(a.from)+' · Vergleich mit vollständigem Vorzeitraum ab '+E(b.from)+'</p>'+grid(each(defs,([k,t],i)=>tile(t,i>1?money(a[k]):a[k],'Zuvor '+(i>1?money(b[k]):b[k]))))+
+ this.alerts=alerts
+ return '<div class="w-bar">'+btn('sort',this.sorting?'Layout speichern':'Karten anordnen')+each(['Tag','Woche','Monat','Jahr'],u=>u===this.unit?tag(u):btn('unit',u,u))+'</div><p>Laufender Zeitraum ab '+E(a.from)+' · Vergleich mit vollständigem Vorzeitraum ab '+E(b.from)+'</p>'+grid(cards)+outlook+
  block('Fragen zum Tagesgeschäft','<form data-type="ask">'+input('ask','Lokale Auswertung nach Stichwort · etwa „Welche Rechnungen sind überfällig?“','search',this.ask||'Probleme heute')+'<button>Auswerten</button></form><div data-answer></div>')+
  block('Heute prüfen',each(alerts,([t,v,k])=>row(t,v,btn('tab',tabs[k],k)))||'Keine aktuellen Hinweise.')+
  block('Fristen und Prüfungen · nächste 7 Tage und überfällig',each(gwDeadlines(d,today()),x=>row(x.title,x.detail,tag(x.date,x.days<0?'red':'')+(x.job?open(x.job):'')))||empty)+
@@ -110,14 +122,14 @@ class Cockpit extends HTMLElement{
  let duplicate=[...index.values()].some(s=>s.has(id)&&s.size>1)
  let total=0,body=each(group,({j,c})=>{let paid=gwGross(d.hub.bills.filter(b=>b.job===j.id),b=>b.paid);total+=paid;this.rows.push([title,label(j),j.region,paid])
  let permission=this.of('consent').filter(x=>x.job===j.id).map(x=>x.data.channel+' · '+x.data.state)
- return row(label(j),[c.name,c.email,c.phone,...permission].filter(Boolean).join(' · '),open(j.id)+btn('record','Aktenexport',j.id))})
+ return row(label(j),[c.name,c.email,c.phone,...permission].filter(Boolean).join(' · '),open(j.id)+btn('privacy','Löschung prüfen',j.id)+btn('extract','Kundenauszug',j.id)+btn('record','Interne Akte',j.id))})
  return '<details><summary>'+E(title)+' · '+group.length+' Akten · '+money(total)+(duplicate?tag('Dublettenhinweis','red'):'')+'</summary>'+body+'</details>'})
- return this.actions('contact','link','consent')+'<p>Verknüpfungen gruppieren Testakten ohne Originaldaten zu überschreiben. Ein Kontaktvermerk erteilt keine Versandfreigabe.</p>'+block('Kunden und Testzahlungen',output||empty)+block('Ansprechpartner und Verknüpfungen',this.entries('contact','link','consent'))
+ return this.actions('contact','link','consent')+'<p>Verknüpfungen gruppieren Testakten ohne Originaldaten zu überschreiben. Der Kundenauszug enthält Kontakt, Anfrage, Kontaktstatus und Testzahlung je Akte. Interne Akten bleiben vertraulich.</p>'+block('Kunden und Testzahlungen',output||empty)+block('Ansprechpartner und Verknüpfungen',this.entries('contact','link','consent'))
  }
  cases(){
  let tasks=this.d.tasks.filter(t=>this.hits(t.title,label(this.job(t.job))))
  this.rows=[['Akte','Aufgabe','Fälligkeit'],...tasks.map(t=>[label(this.job(t.job)),t.title,t.due])]
- return this.actions('incident','dependency')+block('Sonderfälle und Abhängigkeiten',this.entries('incident','dependency'))+
+ return block('Kundenportal · Angebote und Termine',btn('proposals','Vorschläge laden')+(this.proposals?proposalForm(this.proposals,this.jobs,this.proposalJob):''))+this.actions('incident','dependency')+block('Sonderfälle und Abhängigkeiten',this.entries('incident','dependency'))+
  block('Offene Pflichtaufgaben',each(tasks,t=>row(t.title,label(this.job(t.job)),tag(t.due||'Ohne Frist',t.due&&t.due<today()?'red':'')+open(t.job)))||empty)+
  block('Auftragsberichte',each(this.jobs.filter(j=>this.hits(label(j))),j=>row(label(j),j.next_action||j.stage,btn('record','Akte als JSON',j.id)+open(j.id)))||empty)
  }
@@ -217,6 +229,10 @@ class Cockpit extends HTMLElement{
  }
  async save(f){
  let k=f.dataset.type,d=Object.fromEntries(new FormData(f)),r=this.records.find(x=>x.item===f.dataset.id)
+ if(k==='publish'){
+ if(d.summary.trim().length>500)throw Error('Beschreibung auf 500 Zeichen kürzen.')
+ if(!confirm('Vorschlag für diese Testakte freigeben?'))return
+ await choice('publish',d);this.proposalJob=d.job;await this.act('proposals');return}
  if(k==='cash'){
  const panel=this.querySelector('[data-cash]');panel.innerHTML='';this.preview=null
  if(d.cashfile.size>262144)throw Error('Datei größer als 256 KiB.')
@@ -232,16 +248,39 @@ class Cockpit extends HTMLElement{
  if(k==='ask'){this.ask=d.ask;this.querySelector('[data-answer]').innerHTML=each(gwAdvice(this.d,d.ask,today()),x=>row(x.title,x.text,x.job?open(x.job):''))||'Keine Treffer. Stichwörter · Aufgaben, Rechnungen, Team, Angebote, Post, Dokumente, SOS.';return}
  if(k==='match'){this.trade=d.trade;this.region=d.region;this.list();return}
  let job=r?.job||d.job||null;delete d.job
+ if(k==='link'&&d.state!=='Verworfen'){
+ const show=id=>{let c=this.d.contacts.find(x=>x.job===id)||{};return [label(this.job(id)),c.name,c.email,c.phone].filter(Boolean).join(' · ')}
+ if(job===d.target)throw Error('Zwei unterschiedliche Akten auswählen.')
+ if(!confirm('Identität geprüft?\nVon '+show(job)+'\nZu '+show(d.target)+'\nBeide Originalakten bleiben erhalten.'))return}
  if(k==='customer'){d.title=r.data.title;d.note=r.data.note}
  await api('save',{kind:k,item:r?.item,ver:r?.ver||0,job,data:d})
  await this.load('Eintrag gespeichert. Die vorherige Version bleibt im Verlauf.')
  }
  async act(a,id){
+ if(a==='revoke'){let x=this.proposals.rows.find(x=>x.id===id);if(!confirm('Vorschlag zurückziehen?'))return
+ await choice('cancel',{job:x.job,id});this.proposalJob=x.job;return this.act('proposals')}
+ if(a==='proposals'){this.proposals=await choice('admin');if(this.isConnected&&this.page==='cases')this.list();return}
+ if(a==='sort'){this.sorting=!this.sorting;if(!this.sorting){try{localStorage.setItem('gw30-layout',JSON.stringify(this.order))}catch{throw Error('Layout nur für diese Ansicht verfügbar.')}}this.draw(this.sorting?'Karten verschieben':'Layout auf diesem Gerät gespeichert.')}
+ if(a==='left'||a==='right'){
+ let i=this.order.indexOf(id),j=i+(a==='left'?-1:1)
+ if(i>=0&&j>=0&&j<this.order.length){this.layout=this.order.slice();this.layout.splice(j,0,...this.layout.splice(i,1));this.list()}}
+ if(a==='report'){
+ let body=this.rows.map(r=>r.join('   |   ')).join('\n')+'\n\nVergleich mit vollständigem Vorzeitraum. Monatswert nach Tagesdurchschnitt. Provision separat für offene Pläne ohne Rechnung.\n'+this.alerts.map(x=>x.slice(0,2).join(' - ')).join('\n')
+ save29(new Blob([gwDraftPdf([{title:'Unternehmenssteuerung · Testdaten · '+today()+' · '+this.unit,body,revision:1}])],{type:'application/pdf'}),'Gewerkora-'+today()+'.pdf')}
+ if(a==='privacy'){
+ if(this.querySelector('[data-editor] form')&&!confirm('Eingaben verwerfen?'))return
+ this.editor('security')
+ const f=this.querySelector('[data-editor] form')
+ f.elements.title.value='Löschprüfung · '+id
+ f.elements.note.placeholder='Identität, betroffene Daten, Aufbewahrung, Entscheidung und Nachweis. Keine automatische Löschung. Verlauf unter Betrieb.'
+ f.elements.note.focus()}
+ if(a==='extract')save29(new Blob([JSON.stringify(gwCustomerExtract(this.d,id),null,2)],{type:'application/json'}),'Kundenauszug-'+id+'.json')
+
  let r=this.records.find(x=>x.item===id)
  if(['tab','reload','unit','new','goal','edit','history','versions','close'].includes(a)&&this.querySelector('[data-editor] form')&&!confirm('Eingaben verwerfen?'))return
  if(a==='tab'){this.preview=null;this.page=id;this.q='';this.criteria='';this.draw()}
  if(a==='unit'){this.unit=id;this.draw()}
- if(a==='reload'){this.preview=null;await this.load()}
+ if(a==='reload'){this.proposals=null;this.preview=null;await this.load()}
  if(a==='close')this.querySelector('[data-editor]').innerHTML=''
  if(a==='goal')this.editor('goal',this.goals.get(id),planGW.flatMap(g=>g.items).find(x=>x.key===id))
  if(a==='new')this.editor(id)
@@ -266,14 +305,42 @@ class Cockpit extends HTMLElement{
  }
 }
 customElements.define('gw-cockpit',Cockpit)
+const choice=(p_op,p_data={})=>rpc29('gw_choice30',{p_op,p_data})
+const offerText=o=>money(o.amount)+' '+({gross:'brutto',net:'netto'}[o.basis]||o.basis)
+function choiceRows(rows,admin){
+ return each(rows,x=>{
+ let d=x.detail,answer=x.answer||(x.until_day<today()?'Abgelaufen':'')
+ let actions=answer?status(answer):admin?btn('revoke','Zurückziehen',x.id):each(['Zustimmung','Absage','Änderungswunsch'],v=>'<button type="button" data-choice="'+E(x.id)+'" value="'+v+'">'+v+'</button>')
+ return row(x.kind+' · '+d.title+(d.amount?' · '+offerText(d):''),d.summary+' · Antwort bis '+x.until_day,actions)
+ })||'<p>Keine Vorschläge für diese Akte.</p>'
+}
+function proposalForm(data,jobs,id){
+ const eligible=jobs.filter(j=>data.jobs.includes(j.id))
+ if(!eligible.length)return '<p>Keine passende Akte eines Testkunden.</p>'
+ const job=eligible.find(j=>j.id===id)?.id||eligible[0].id
+ const offers=data.offers.filter(o=>o.job===job)
+ const publish=(kind,fields)=>'<details><summary>'+kind+' vorschlagen</summary><form data-type="publish"><input type="hidden" name="job" value="'+E(job)+'"><input type="hidden" name="kind" value="'+kind+'">'+fields+input('summary','Freigegebene Beschreibung für den Testkunden','area','',true,'minlength="5"')+'<button>Im Testportal bereitstellen</button></form></details>'
+ return '<p>Nur im Testportal sichtbar. Keine E-Mail und kein Vertrag. Antworten erzeugen eine Prüfaufgabe.</p>'+input('proposalJob','Kundenakte',eligible.map(j=>[j.id,label(j)]),job)+choiceRows(data.rows.filter(x=>x.job===job),true)+
+ publish('Termin',grid(input('day','Tag ab morgen','date')+input('time','Uhrzeit in Berlin','time')))+
+ (offers.length?publish('Angebot',input('offer','Referenz, Preis und Frist',offers.map(o=>[o.id,o.reference+' · '+offerText(o)+' · '+o.until]))):'<p>Kein gültiges Fachbetriebsangebot erfasst.</p>')
+}
 class Supplement extends HTMLElement{
  connectedCallback(){
  this.job=this.getAttribute('job')
+ this.onclick=async e=>{
+ const b=e.target.closest('[data-choice]');if(!b)return
+ e.stopPropagation()
+ if(!confirm(b.value+' im Testportal speichern? Die Antwort ist einmalig.'))return
+ b.disabled=true
+ try{await choice('reply',{job:this.job,id:b.dataset.choice,answer:b.value});await this.load('Antwort gespeichert.')}
+ catch(err){b.disabled=false;this.querySelector('[data-proposals]').prepend(document.createTextNode(err.message))}}
+ this.onchange=e=>{if(e.target.name==='topic')this.querySelector('[data-stars]').innerHTML=e.target.value==='Bewertung'?input('stars','Sterne',[['','Bitte auswählen'],1,2,3,4,5]):''}
  this.onsubmit=async e=>{
  e.preventDefault();e.stopPropagation()
  let f=e.target,b=f.querySelector('button'),v=Object.fromEntries(new FormData(f)),file=v.file;delete v.file
  b.disabled=true
  try{
+ if(v.stars){v.note=v.stars+'/5 Sterne · '+v.note;delete v.stars}
  let data={job:this.job,data:v}
  if(file?.size){
  if(file.size>1048576)throw Error('Maximal 1 MiB pro Datei.')
@@ -289,7 +356,10 @@ class Supplement extends HTMLElement{
  async load(msg=''){
  try{
  let rows=await api('customer',{job:this.job})
- this.innerHTML=shell(block('Informationen nachreichen','<p>Nur fiktive Testdaten. Terminwünsche und Bewertungen sind unverbindlich.</p><form>'+grid(input('topic','Anliegen',['Ergänzung','Termin','Nachricht','Reklamation','Bewertung'])+input('title','Betreff','text','',true,'maxlength="150" minlength="2"'))+input('note','Mitteilung','area','',true,'minlength="3"')+input('file','Anlage bis 1 MiB · PDF, PNG, JPEG','file','',false,'accept=".pdf,.png,.jpg,.jpeg"')+'<button>Im Testportal einreichen</button><p role="status">'+E(msg)+'</p></form>')+each(rows,x=>row(x.title,x.note,status(x.state)+(x.reply?'<p>Antwort · '+E(x.reply)+'</p>':''))))
+ this.innerHTML=shell('<section data-proposals>Vorschläge werden geladen …</section>'+block('Informationen nachreichen','<p>Nur fiktive Testdaten. Terminwünsche und Bewertungen sind unverbindlich.</p><form>'+grid(input('topic','Anliegen',['Ergänzung','Termin','Nachricht','Reklamation','Bewertung'])+input('title','Betreff','text','',true,'maxlength="150" minlength="2"'))+'<div data-stars></div>'+input('note','Mitteilung','area','',true,'minlength="3"')+input('file','Anlage bis 1 MiB · PDF, PNG, JPEG','file','',false,'accept=".pdf,.png,.jpg,.jpeg"')+'<button>Im Testportal einreichen</button><p role="status">'+E(msg)+'</p></form>')+each(rows,x=>row(x.title,x.note,status(x.state)+(x.reply?'<p>Antwort · '+E(x.reply)+'</p>':''))))
+ const panel=this.querySelector('[data-proposals]')
+ try{panel.innerHTML=block('Angebote und Termine','<p>Unverbindlicher Test · keine Auftragserteilung.</p>'+choiceRows(await choice('list',{job:this.job})||[],false))}
+ catch{panel.textContent='Vorschläge konnten nicht geladen werden.'}
  }catch{this.innerHTML='<p>Ergänzungen sind für diese Akte aktuell nicht verfügbar.</p>'}
  }
 }
@@ -297,16 +367,31 @@ customElements.define('gw-supplement',Supplement)
 customElements.define('gw-preflight',class extends HTMLElement{
  connectedCallback(){
  let f=this.closest('form');if(!f)return
- this.innerHTML='<p aria-live="polite"></p>'
- const update=()=>{let fields=[...f.elements].filter(x=>x.required&&!x.disabled),missing=fields.filter(x=>!x.validity.valid||!x.value.trim())
+ this.innerHTML='<p aria-live="polite"></p><button type="button" class="alt" hidden>Erstes fehlendes Feld</button><details><summary>Formulartest in diesem Tab</summary><label><input type="checkbox"> Anonyme Zähler bis zum Schließen des Tabs aktivieren</label><small>Nur lokal. Ausschalten löscht die Zähler. Zusammenhängende Eingaben bis zum Versand zählen als ein Start.</small><p data-counts></p></details>'
+ const cb=this.querySelector('input'),jump=this.querySelector('button')
+ const display=s=>{cb.checked=!!s;this.querySelector('[data-counts]').textContent=s?'Gestartet '+s.starts+' · Versandbereit '+s.ready+' · Gesendet '+s.sent:''}
+ display(gwFunnel())
+ const attrs={zip:['postal-code','numeric'],phone:['tel','tel'],name:['name','text'],email:['email','email']}
+ for(const [key,[autocomplete,inputMode]] of Object.entries(attrs)){
+ let field=f.elements.namedItem(key);if(field){field.autocomplete=autocomplete;field.inputMode=inputMode}}
+ const update=(e)=>{
+ let fields=[...f.elements].filter(x=>x.required&&!x.disabled&&x.willValidate),missing=fields.filter(x=>!x.validity.valid||!x.value.trim())
+ jump.hidden=!missing.length;jump.onclick=()=>{missing[0]?.focus();missing[0]?.reportValidity()}
+ if(cb.checked&&e&&!this.contains(e.target)){
+ let s=gwFunnel('start')
+ if(!missing.length&&(f.dataset.form==='restored_sos'||projectStep===3))s=gwFunnel('ready')
+ display(s)}
  let desc=f.elements.description?.value||'',advice=[]
  if(desc){if(!/\d/.test(desc))advice.push('Menge oder Fläche ergänzen');if(!/zugang|stock|etage|zufahrt|erdgeschoss|außen|innen/i.test(desc))advice.push('Zugang und Einsatzort beschreiben')}
  this.firstElementChild.textContent=(fields.length?(fields.length-missing.length)+' von '+fields.length+' Pflichtfeldern gültig':'')+(advice.length?' · Tipp: '+advice.join(', '):'')}
+ cb.onchange=()=>{display(gwFunnel(cb.checked?'on':'off'));update()}
  f.addEventListener('input',update);queueMicrotask(update)
  }
 })
 const css=document.createElement('style')
 css.textContent=`
+gw-preflight button[hidden]{display:none}
+@media(max-width:640px){form:has(gw-preflight) :is(input,textarea,select),gw-supplement :is(input,textarea,select){font-size:16px;max-width:100%}gw-preflight button,gw-supplement button{min-height:44px}}
 gw-cockpit,gw-supplement,gw-preflight{display:block;min-width:0;max-width:100%;margin:16px 0}
 gw-cockpit .w-panel article,gw-supplement article{display:block;background:#fff;border:1px solid #d5e0e9;border-radius:14px;padding:clamp(12px,2vw,22px);margin:14px 0;overflow-wrap:anywhere}
 gw-cockpit .w-row strong{display:block;color:#183851;font-size:15px}gw-cockpit .w-row>div:first-child{flex:1 1 270px;color:#496377;font-size:14px}

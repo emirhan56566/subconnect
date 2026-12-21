@@ -5,6 +5,8 @@ const fixture={system:{time:'2026-12-20T08:00:00Z',bytes:1000,backups:[]},contac
 async function rpc29(n,{p_op,p_data}){
  if(p_op==='load')return structuredClone(fixture)
  if(p_op==='save'){fixture.records.push({...p_data,item:'i',ver:1});return {}}
+ if(p_op==='admin')return {jobs:['j'],offers:[],rows:[]}
+ if(p_op==='list')return [{id:'test',kind:'Termin',detail:{title:'Testtermin',summary:'Aufmaß'},until_day:'2030-01-01'}]
  if(p_op==='customer')return []
 }
 `
@@ -16,10 +18,14 @@ async function test(){
  for(let w of [390,1180]){
  root.style.width=w+'px';fixture.records=[]
  root.innerHTML='<gw-cockpit></gw-cockpit>';await wait()
+ get('[data-cp=sort]').click();await wait()
+ get('[data-cp=right]').click();await wait()
+ check(get('[data-results]').textContent.includes('Prognose'),w+' px · Layout und Prognose')
  get('[name=ask]').form.requestSubmit();await wait()
  check(get('[data-answer]').textContent.includes('Malerauftrag'),w+' px · Auswertung')
  for(let key of ['road','crm','cases','team','partners','market','docs','money','risk','overview']){
  get('[data-key="'+key+'"]').click();await wait()
+ if(key==='cases'){get('[data-cp=proposals]').click();await wait();get('[name=proposalJob]');get('[name=time]')}
  if(!get('[data-results]').textContent||root.scrollWidth>w)throw Error(key+' '+root.scrollWidth+' / '+w)
  }
  check(true,w+' px · Zehn Ansichten ohne Überbreite')
@@ -30,6 +36,8 @@ async function test(){
  await wait()
  check(get('[data-results]').textContent.includes('1 / 241'),w+' px · Abnahme und Fortschritt')
  root.innerHTML='<gw-supplement job="j"></gw-supplement>';await wait()
+ get('[data-choice]')
+ const topic=get('[name=topic]');topic.value='Bewertung';topic.dispatchEvent(new Event('change',{bubbles:true}));get('[name=stars]')
  check(get('form').elements.topic.options.length===5,w+' px · Testkundenportal')
  }
  out.textContent+='\nAlle Prüfungen erfolgreich.'
