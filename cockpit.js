@@ -369,7 +369,7 @@ customElements.define('gw-preflight',class extends HTMLElement{
  let f=this.closest('form');if(!f)return
  this.innerHTML='<p aria-live="polite"></p><button type="button" class="alt" hidden>Erstes fehlendes Feld</button><details><summary>Formulartest in diesem Tab</summary><label><input type="checkbox"> Anonyme Zähler bis zum Schließen des Tabs aktivieren</label><small>Nur lokal. Ausschalten löscht die Zähler. Zusammenhängende Eingaben bis zum Versand zählen als ein Start.</small><p data-counts></p></details>'
  const cb=this.querySelector('input'),jump=this.querySelector('button')
- const display=s=>{cb.checked=!!s;this.querySelector('[data-counts]').textContent=s?'Gestartet '+s.starts+' · Versandbereit '+s.ready+' · Gesendet '+s.sent:''}
+ const display=s=>{cb.checked=!!s;this.querySelector('[data-counts]').textContent=s?'Gestartet '+s.starts+' · Versandbereit '+s.ready+' · Gesendet '+s.sent+(s.starts?' · Abschlussquote '+Math.round(100*s.sent/s.starts)+' %':''):''}
  display(gwFunnel())
  const attrs={zip:['postal-code','numeric'],phone:['tel','tel'],name:['name','text'],email:['email','email']}
  for(const [key,[autocomplete,inputMode]] of Object.entries(attrs)){
