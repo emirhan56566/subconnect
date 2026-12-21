@@ -105,6 +105,7 @@ writeFileSync(join(out,'erp-20261221-r30.html'),page);
 writeFileSync(join(out,'erp-20261221-r40.html'),page);
 writeFileSync(join(out,'erp-20261221-r55.html'),page);
 writeFileSync(join(out,'erp-20261221-r55-1.html'),page);
+writeFileSync(join(out,'erp-20261221-r55-1b.html'),page);
 writeFileSync(join(out,'marketplace-staging-config.js'),'window.GW_V2_CONFIG=Object.freeze('+JSON.stringify({enabled:true,url:project,publishableKey:key,cloud:true,hosted:true})+');\n');
 writeFileSync(join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
 console.log('Built dedicated Gewerkora staging frontend (versioned assets and independent release entry).');
