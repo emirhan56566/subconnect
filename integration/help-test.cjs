@@ -67,7 +67,7 @@ async function test(){
  assert.match(toast.textContent,/Prüfung des Testbelegs fehlt/)
  d.querySelector('[data-seen]').click()
  await click('approve','approved');await click('send','sent');await click('pay','paid')
- assert.match(d.querySelector('[data-trial-result]').textContent,/abgeschlossen/)
+ assert.match(d.querySelector('[data-trial-result]').textContent,/Testzahlung verbucht.*714,00/)
  console.log('OK · Testrechnung, Vorschau, Freigabe, Versand und Zahlung')
  console.log('OK · Simulierte Übergabe, 403, Hilfe, Authenticator, Akte und Eingaben erhalten, keine Doppelbuchung, Zahlungsziel, Fehlerfilter')
 }
