@@ -1,0 +1,47 @@
+begin;
+set local search_path=pg_catalog,gewerkora_erp;
+do $$ declare a uuid; u uuid:=gen_random_uuid();j uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();x jsonb;b jsonb;c jsonb;i int; t uuid; typ text;
+begin
+ select user_id into strict a from gewerkora_v2.owner_identity;
+ if has_function_privilege('authenticated','gewerkora_erp.cockpit_run(uuid,text,jsonb)','execute') or has_table_privilege('authenticated','gewerkora_erp.cockpit_events','select') then raise exception 'rights';end if;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ begin perform public.gw_cockpit('load');raise exception 'leak';exception when others then if sqlerrm<>'Kein Portalzugriff' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ begin perform public.gw_cockpit('load');raise exception 'lease';exception when others then if sqlerrm='lease' then raise;end if;end;
+ c:='{"type":"inquiry","test":true,"title":"GW-R30-E2E-Fassadenanstrich","name":"Testperson Muster","email":"test@example.invalid","region":"Koblenz","sector":"construction","description":"120 m² Fassade streichen","budget_cents":600000}';
+ perform manual_case_create_record(j,c,a);perform manual_case_create_record(j2,c||'{"title":"Zweites Testprojekt"}',a);
+ insert into auth.users(id,email) values(u,u::text||'@example.invalid');
+ insert into gewerkora_v2.cloud_testers(user_id) values(u);
+ insert into gewerkora_v2.test_request_details(job_id,actor,trade,postal_code) values(j,u,'Maler','56068') on conflict(job_id) do update set actor=excluded.actor;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ begin perform public.gw_cockpit('customer',jsonb_build_object('job',j2));raise exception 'foreign';exception when others then if sqlerrm<>'Kein Portalzugriff' then raise;end if;end;
+ b:=jsonb_build_object('job',j,'data','{"title":"Test","topic":"Reklamation","note":"Probe","reply":"fake"}'::jsonb,
+ 'upload',jsonb_build_object('mime','application/pdf','filename','Muster.pdf','data','JVBERi0xLjQKJSVFT0Y=','sha256',encode(sha256(decode('JVBERi0xLjQKJSVFT0Y=','base64')),'hex')));
+ x:=public.gw_cockpit('submit',b);
+ if public.gw_cockpit('customer',b)#>>'{0,reply}' is not null then raise exception 'forged reply';end if;
+ perform cockpit_run(a,'save',x||jsonb_build_object('job',j,'kind','customer','data','{"title":"Test","note":"Probe","reply":"Antwort","state":"Erledigt"}'::jsonb));
+ if public.gw_cockpit('customer',b)#>>'{0,reply}' is distinct from 'Antwort' then raise exception 'portal reply';end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform cockpit_run(a,'load','{}');
+ perform cockpit_run(a,'case',jsonb_build_object('job',j));
+ b:=jsonb_build_object('kind','goal','data',jsonb_build_object('title','CRM','key',j,'note','R30 Test','state','Abgenommen'));
+ begin perform cockpit_run(a,'save',b);raise exception 'proof';exception when others then if sqlerrm<>'Abnahme benötigt Testnachweis' then raise;end if;end;
+ x:=cockpit_run(a,'save',jsonb_set(b,'{data,proof}','"Nachweis Testbericht"'));
+ begin perform cockpit_run(a,'save',b||x||'{"ver":0}');raise exception 'race';exception when others then if sqlerrm<>'Zwischenzeitlich geändert. Neu laden.' then raise;end if;end;
+ b:=jsonb_build_object('job',j,'kind','dependency','data',jsonb_build_object('title','Abhängigkeit','note','Test','state','Offen','target',j2));
+ x:=cockpit_run(a,'save',b);
+ begin perform cockpit_run(a,'save',jsonb_set(b||jsonb_build_object('job',j2),'{data,target}',to_jsonb(j)));raise exception 'loop';exception when others then if sqlerrm<>'Kreis in Aktenverknüpfungen' then raise;end if;end;
+ begin perform cockpit_run(a,'save',jsonb_set(b||x,'{data,state}','"Erledigt"'));raise exception 'skip';exception when others then if sqlerrm<>'Vorgänger nicht abgeschlossen' then raise;end if;end;
+ perform cockpit_run(a,'save',jsonb_set(b||x,'{data,state}','"Verworfen"'));
+ for i in 1..100 loop
+ typ:=(array['Rückfrage','Budget','Ausfall','Frist','Vertretung','Reklamation','Zahlungsverzug','Storno','Unterlagen','SOS'])[1+(i-1)%10];
+ b:=jsonb_build_object('kind','incident','job',j,'data',jsonb_build_object('title',typ||' '||i,'note','Testlauf','state','Offen','due',current_date+i));
+ x:=cockpit_run(a,'save',b);t:=(x->>'task')::uuid;
+ if not exists(select from gewerkora_v2.case_tasks where id=t and job_id=j and done_at is null) then raise exception 'task';end if;
+ begin update gewerkora_v2.case_tasks set done_at=now() where id=t;raise exception 'manual';exception when others then if sqlerrm not like 'Zuerst den verknüpften%' then raise;end if;end;
+ perform cockpit_run(a,'save',jsonb_set(b||x,'{data,state}','"Erledigt"'));
+ if not exists(select from gewerkora_v2.case_tasks where id=t and done_at is not null) or jsonb_array_length(cockpit_run(a,'history',x))<>2 then raise exception 'completion';end if;
+ end loop;
+end $$;
+select '100 task cycles, access, history, dependencies, proof OK' result;
+rollback;

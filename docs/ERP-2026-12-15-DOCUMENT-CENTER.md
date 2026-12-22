@@ -1,0 +1,3 @@
+# ERP central document index – 2026-12-15
+
+New independent Documents app: searchable, paginated, owner-session-only metadata for latest active order letter versions, external case archive files, registered internal files and linked test invoices. Pending-review filter. Deleted drafts excluded; withdrawn/rejected files labelled; no binary or body content returned. Direct case document/finance navigation. Complete reference matching from file name or title is a suggestion, not an upload. Certificates and duplicate hints now open master records; finance queue shown on main finance app. Existing upload, PDF, review, legal, pilot, and delivery guards remain unchanged. No OCR, digital signature provider, live mailbox, production invoicing, or automatic booking enabled.
