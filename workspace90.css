@@ -153,3 +153,13 @@ body.gw-erp-shell>main{padding-top:6px}
 @media(max-width:760px){.gw-erp-shell #app .g90-stat{grid-template-columns:minmax(0,1fr)}}
 .gw-erp-shell #app .g90-stat b{max-width:100%}
 .gw-erp-shell #app [hidden],#gw-sidebar [hidden]{display:none!important}
+/* Invoice archive: keep actions and the status disclosure apart on every line. */
+.gw-erp-shell #app .gw-archive-invoice{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.gw-erp-shell #app .gw-archive-invoice+.gw-archive-invoice{margin-top:14px}
+.gw-erp-shell #app .gw-archive-invoice :is(h3,p,button){margin:0}
+.gw-erp-shell #app .gw-archive-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:12px}
+.gw-erp-shell #app .gw-archive-actions p{flex-basis:100%}
+.gw-erp-shell #app .gw-archive-actions button{min-height:44px}
+.gw-erp-shell #app .gw-archive-invoice>div:last-child{border-top:1px solid var(--g-line);padding-top:12px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.gw-erp-shell #app .gw-archive-invoice summary{padding:6px 0}
+@media(max-width:600px){.gw-erp-shell #app .gw-archive-actions button{flex:1 1 100%;width:100%}}

@@ -6,6 +6,8 @@ export function modern90(input,ui){
  }
  change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(location.pathname==='/r90-online.html'?'login':'home'):'market'")
  change("if(!stay){view='operations';opsTab='erp_home';opsCase='';}", "if(!stay){view='operations';opsTab='erp_dashboard';opsCase='';}")
+ change(`<article><h3>'+esc(x.document_number)+'</h3><p>'+esc(cockpitMoney(x.gross_cents))+'</p><div class="row">'+opButton('PDF anzeigen'`,`<article class="gw-archive-invoice"><h3>'+esc(x.document_number)+'</h3><p>'+esc(cockpitMoney(x.gross_cents))+'</p><div class="gw-archive-actions">'+opButton('PDF anzeigen'`)
+ change(`'owner_invoice_preview',x.id,true)+'</div>'+(!mailWarning?invoiceMailRow(x,attempts.find(a=>a.document_id===x.id)):'')+invoiceManualRow`,`'owner_invoice_preview',x.id,true)+(!mailWarning?invoiceMailRow(x,attempts.find(a=>a.document_id===x.id)):'')+'</div>'+invoiceManualRow`)
  change("render().catch(()=>msg('error',true));",ui+"\nrender().catch(()=>msg('error',true));")
  change("let side=document.getElementById('gw-sidebar');","r90Session(on);let side=document.getElementById('gw-sidebar');")
  change("const groups=staff?", "const groups=r90Side(staff,row,active);const legacyGroups=staff?")

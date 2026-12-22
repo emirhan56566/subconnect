@@ -51,6 +51,18 @@ assert p.locator('#gw-invoice-generate').is_visible()
 check('invoice')
 ev("""()=>{opsCase=null;profile={staff_role:'researcher'};gwSidebarSync();show(erpStaffNav([{state:'assigned',brief:'Prüfung des Abschlussnachweises',due_on:berlinDate()}]))}""")
 check('team')
+ev("""async()=>{profile={owner:true};opsTab='approval_review';gwSidebarSync()
+const ownerActionRpc=async name=>name==='gw_owner_actions_overview'?{unlocked:true,test_invoices:[{id:'one',gross_cents:'50000',document_number:'GW-TEST-2026-000001'},{id:'two',gross_cents:'90000',document_number:'GW-TEST-2026-000002'}]}:name==='gw_invoice_mail_status'?[{document_id:'two',provider_accepted:true,id:'abc',send_status:'accepted'}]:['one','two'].map(id=>({id,status:'Testentwurf'})),erpFactorOptions=async()=>({})
+const panel=eval('('+ownerApprovalPanel.toString()+')');show(await panel())}""")
+for width in [1366,1024,768,390,320]:
+ p.set_viewport_size(dict(width=width,height=920))
+ p.wait_for_timeout(110)
+ for action in ['owner_mail_preview','owner_mail_status']:
+  btn=p.locator('[data-action='+action+']')
+  info=btn.evaluate("""b=>{const a=b.closest('article'),r=x=>x.getBoundingClientRect(),boxes=[...a.querySelectorAll('button,:scope > div > strong,summary')].filter(x=>x.offsetWidth&&(!x.closest('details')||x.tagName==='SUMMARY')).map(r)
+  return [r(a.querySelector(':scope > div > strong')).top-r(b).bottom,boxes.every((v,i)=>boxes.slice(i+1).every(w=>Math.max(v.left-w.right,w.left-v.right,v.top-w.bottom,w.top-v.bottom)>=10)),a.scrollWidth<=a.clientWidth+1]}""")
+  print(width,action,info)
+  if info[0]<10 or not all(info[1:]):failures.append((width,action))
 assert not errors,errors
 assert not failures,failures
 b.close()
