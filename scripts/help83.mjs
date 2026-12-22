@@ -18,5 +18,9 @@ export function help83(source,helper){
  patch("if(cfg.cloud&&profile?.owner&&!ownerSessionReady&&action!=='owner_mfa_verify')throw Error('error');","if(cfg.cloud&&profile?.owner&&!ownerSessionReady&&action!=='owner_mfa_verify')throw Error('sessionExpired');")
  patch("if(ownerIdleExpired()){await ownerIdleLogout();return;}const inErp", "if(ownerIdleExpired()){await ownerIdleLogout();gwShowIssue(Error('sessionExpired'));return;}const inErp")
  patch("}else msg(e.message==='disabled'?", "}else if(inErp){gwShowIssue(e)}else msg(e.message==='disabled'?")
+ patch("return gwQPanel(current,x)+gwWorkCard(current,x)", "return (x.key==='invoice'?gwTrialBox83(current.job_id):'')+gwQPanel(current,x)+gwWorkCard(current,x)")
+ patch("card('Auftragsbezogene Testrechnung',intro+", "gwTrialBox83(j.id)+card('Auftragsbezogene Testrechnung',intro+")
+ patch("Fiktive Rechnungen sind bei echten Kundenanfragen gesperrt. Echte Rechnungsstellung benötigt die separate Finanzfreigabe.","Nutze oben den getrennten Testlauf. Die echte Rechnungsstellung benötigt eine separate Finanzfreigabe.")
+ patch("Pilotübergabe zur Prüfung':proc.invoice", "Rechnung testen / Pilotübergabe':proc.invoice")
  return source
 }

@@ -17,7 +17,7 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; c
 import { processR25 } from './process-r25.mjs';
 import {integrate} from "./../integration/mount.mjs";
 import {help83} from './help83.mjs';
-const script = Buffer.from(help83(processR25(readFileSync(join(root,'marketplace-staging.js'),'utf8'),readFileSync(join(root,'process-r25.js'),'utf8')),readFileSync(join(root,'invoice-help.js'),'utf8'))
+const script = Buffer.from(help83(processR25(readFileSync(join(root,'marketplace-staging.js'),'utf8'),readFileSync(join(root,'process-r25.js'),'utf8')),readFileSync(join(root,'invoice-help.js'),'utf8')+'\n'+readFileSync(join(root,'invoice-trial.js'),'utf8'))
 .replace("if(tab==='erp_marketing')out=erpMailDomainPanel()", "if(tab==='erp_marketing')out='<gw-marketing></gw-marketing><details><summary>Bisherige Testkampagnen und Einwilligungen</summary>'+erpMailDomainPanel()")
 .replace("refs.campaign_metrics||[])+out;", "refs.campaign_metrics||[])+out+'</details>';")
 .replace("mgHidden('release_revision',pilotIntakeStatus.revision)", "gwMarketingConsent()+mgHidden('release_revision',pilotIntakeStatus.revision)")
@@ -69,7 +69,7 @@ for(const anchor of ['<gw-hub job=', 'gw-project-draft></gw-project-draft>','gw-
 if(!script.includes("customElements.define('gw-post'")||!script.includes("gw_staff28")||script.toString().split('<gw-post job=').length!==3)throw Error('Missing R28/R29');
 for(const anchor of ['<gw-tenders55>','<gw-bidder55>',"customElements.define('gw-tenders55'",'<gw-cockpit ','<gw-supplement job=','<gw-preflight>',"customElements.define('gw-cockpit'"])if(!script.includes(anchor))throw Error('Missing integration '+anchor)
 const revision = createHash('sha256').update(html).update(script).digest('hex').slice(0,16);
-const release = '2026-12-22-R83-INTEGRATION';
+const release = '2026-12-22-R83-INTEGRATION-RECHNUNG';
 const scriptFile = 'marketplace-staging-' + revision + '.js';
 if (!html.includes('src="marketplace-staging.js"')) throw new Error('Missing staging script tag');
 const page = html.replace('<title>Gewerkora | Staging</title>','<title>Gewerkora | Fachbetriebe finden und Projekte anfragen · Testumgebung</title><meta name="description" content="Projekt beschreiben, Anfragen verwalten und Angebote von Fachbetrieben prüfen. Gewerkora Testumgebung."><link rel="preload" as="script" href="'+scriptFile+'">').replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">').replace('src="marketplace-staging.js"','src="'+scriptFile+'"').replace('</head>','<meta name="gw-release" content="'+release+'-'+revision+'"></head>');
@@ -116,6 +116,7 @@ writeFileSync(join(out,'erp-20261221-r55-1.html'),page);
 writeFileSync(join(out,'erp-20261221-r55-1b.html'),page);
 writeFileSync(join(out,'erp-20261221-r80.html'),page);
 writeFileSync(join(out,'erp-20261222-r83.html'),page);
+writeFileSync(join(out,'erp-20261222-r83-rechnung.html'),page);
 writeFileSync(join(out,'marketplace-staging-config.js'),'window.GW_V2_CONFIG=Object.freeze('+JSON.stringify({enabled:true,url:project,publishableKey:key,cloud:true,hosted:true})+');\n');
 writeFileSync(join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
 console.log('Built dedicated Gewerkora staging frontend (versioned assets and independent release entry).');
