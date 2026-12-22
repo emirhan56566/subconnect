@@ -1,0 +1,57 @@
+"""Run from the repository root after building staging. Playwright Chromium, intercepted requests only."""
+import os
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+from urllib.parse import urlparse
+root=Path("staging-public")
+pw=sync_playwright().start()
+b=pw.chromium.launch(executable_path=os.getenv('GW_CHROMIUM'),args=['--disable-gpu','--disable-dev-shm-usage'])
+p=b.new_page(viewport={'width':1366,'height':920})
+p.set_default_timeout(2200)
+failures=[]
+errors=[]
+p.on("pageerror",lambda e: errors.append(str(e)))
+def serve(r):
+ u=urlparse(r.request.url)
+ file=root/(u.path.strip('/') or 'index.html')
+ if u.hostname=="localhost" and file.is_file():r.fulfill(path=file)
+ else:r.fulfill(status=404,body="{}")
+p.route("**/*",serve)
+p.goto("http://localhost/")
+ev=p.evaluate
+ev("""()=>{profile={owner:true};token='test';ownerSessionReady=true;ownerLastActivity=ownerSessionStarted=Date.now();view='operations';opsTab='erp_home';nav();gwSidebarSync();window.show=(html)=>{let f=document.createElement('section');f.innerHTML=html;gwReplace(document.getElementById('app'),f)};show(opTabs()+erpHome())}""")
+def check(n):
+ for width in [1366,1024,768,390,320]:
+  p.set_viewport_size(dict(width=width,height=820))
+  p.wait_for_timeout(100)
+  size,issues=ev("""()=>[document.documentElement.scrollWidth,[...document.querySelectorAll('button,summary,select,h1,h2,input')].filter(e=>e.getClientRects().length&&e.checkVisibility()&&e.clientWidth&&(e.scrollWidth>e.clientWidth+3||e.getBoundingClientRect().right>innerWidth+2)).map(e=>[e.className,e.textContent.slice(0,22),e.scrollWidth,e.clientWidth]).slice(0,4)]""")
+  print(n,width,size,issues,errors)
+  if size>width or issues:failures.append((n,width,issues))
+check('home')
+p.locator('[data-r90=menu]').first.click()
+assert ev("document.querySelector('#gw-sidebar').getBoundingClientRect().x") == 0
+ev("""async()=>{opsTab='erp_dashboard';gwSidebarMobileOpen=false;gwSidebarSync();rpc29=async()=>({hub:{cases:[{created_at:berlinDate(),ord:1}],bills:[{issued:berlinDate(),gross:12345,paid:0}],cash:[],records:[]},cash:[],records:[],members:[],tasks:[],marketing:{ads:[],costs:[],leads:[]}});erpCommissionPanel=erpPilotIntakePanel=async()=>'';show(await r90Dashboard({traffic_counts:{red:1}}, {tasks:3,due:2}, {people:{}},'', ''))}""")
+check('dash')
+assert '123,45' in p.locator('.g90-stats').inner_text()
+ev("""()=>{opsCase='1';erpCaseTab='overview';opsTab='orders';gwSidebarSync();show('<div class="gw-case-window">'+erpCaseNav(1)+'<div data-erp-case-section="overview"><button>Abschlussnachweis erstellen und prüfen</button></div><div hidden data-erp-case-section="documents">'+gwDocMenu('1',[{title:'ÜberlangerDateiname'.repeat(8),kind:'Vertrag',revision:1}],[],[])+'</div></div>')}""")
+p.get_by_text('Abwicklung',exact=True).last.click()
+p.locator('[data-erp-case-tab=documents]').click()
+check('docs')
+p.locator('.g90-files input').fill('überlanger')
+assert p.locator('.g90-files button').first.is_visible()
+p.locator('.g90-files input').fill('keine')
+assert not p.locator('.g90-files button').first.is_visible()
+ev("""()=>{erpCaseTab='process';const steps=Array.from({length:10},(_,i)=>({phase_no:i+1,key:i===7?'proof':'request',phase_title:'Prüfung der Unterlagen und Rückmeldung',title:'Abschlussnachweis erstellen und prüfen',guide:'Nachweis prüfen',done:i<7}));gwProcessCurrent={job_id:'1',steps,next:steps[7],documents:[]};show('<div class="gw-case-window"><div class="gw-quick-bar">'+gwQuickToolbar({id:'1',process:gwProcessCurrent,disposition:'active'})+'</div>'+erpCaseNav(1)+erpSection('process',gwProcessPanel(gwProcessCurrent))+erpSection('finance','<div id="gw-invoice-generate">'+gwTrialBox83('1')+'</div>')+'</div>')}""")
+check('process')
+p.locator('.gw-phase-row').nth(8).click()
+assert ev('gwProcessSelectedPhase')==9
+p.locator('.g90-tabs summary').filter(has_text='Finanzen').click()
+p.locator('[data-r90=invoice]').click()
+assert p.locator('#gw-invoice-generate').is_visible()
+check('invoice')
+ev("""()=>{opsCase=null;profile={staff_role:'researcher'};gwSidebarSync();show(erpStaffNav([{state:'assigned',brief:'Prüfung des Abschlussnachweises',due_on:berlinDate()}]))}""")
+check('team')
+assert not errors,errors
+assert not failures,failures
+b.close()
+pw.stop()

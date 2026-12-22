@@ -193,7 +193,7 @@ class Handler(server.Handler):
         path=self.path.split('?')[0]
         if self.headers.get('Host')!=server.HOST:return self.reply(403,b'{}')
         if path=='/health':return self.reply(200,b'{"version":"R83"}')
-        if path in ('/','/index.html','/erp-20261222-r83.html','/marketplace-staging.html'):name='index.html'
+        if path in ('/','/index.html','/erp-20261222-r90.html','/erp-20261222-r83.html','/marketplace-staging.html'):name='index.html'
         elif re.fullmatch('/marketplace-staging-(config|[a-f0-9]{16})[.]js',path):name=path[1:]
         else:return self.reply(404,b'{}')
         f=WEB/name
