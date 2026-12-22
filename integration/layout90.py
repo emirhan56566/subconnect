@@ -65,26 +65,29 @@ for width in [1366,1024,768,390,320]:
   if info[0]<10 or not all(info[1:]):failures.append((width,action))
 ev("""async()=>{
  opsTab='orders';opsCase='11111111-1111-4111-8111-111111111111';erpCaseTab='process'
- const r={state:'paid',test_only:true,external_action:false,plan:71400,gross:71400,id:1,pdf:'JVBERi0=',number:'GW-PROBE-2026-000555',due:'2027-01-05',canCheck91:true}
+ const r={job:opsCase,today:'2026-12-23',test_only:true,eligible:true,plan:71400,history:[],bill:{gross:71400,credit:0,paid:71400,state:'sent',num:'GW-TEST-1',id:1,rev:1,doc:{}}}
  window.fetch=async (url,options)=>{
- const a=JSON.parse(options.body).p_action
- if(a==='commission')r.checked91=true
- return new Response(JSON.stringify(a==='read'?r:{test_only:true,external_action:false,saved91:a}))
+ const a=JSON.parse(options.body).op
+ if(a==='commission')r.checked=true
+ if(a==='settle')r.settled=true
+ return new Response(JSON.stringify(a==='read'?r:{test_only:true,saved:a,id:1}))
  }
  ownerSessionCheck=async()=>{}
  render=async()=>{
  const keys=['invoice','approval','sent','paid','commission','tasks','report','internal_stage','closed']
  const steps=keys.map((key,i)=>({key,phase_no:i<5?9:10,phase_title:i<5?'Rechnung & Zahlung':'Endgültiger Abschluss',title:key,guide:'Prüfen',mode:'auto',pilot_block:i<5,done:false}))
  const d=gwProcessCurrent={job_id:opsCase,steps,next:steps[0],pilot:true,documents:[],quality:{},open_tasks:1}
- await gw91Load(d)
+ await f100Load(d,{id:opsCase},{},{})
  show('<div class="gw-case-window">'+erpCaseNav(1)+erpSection('process',gwProcessPanel(d))+'</div>')
  }
  await render()
 }""")
-assert '4 von 5' in p.locator('#gw-process-phase-detail').inner_text()
+assert '4 von 6' in p.locator('#gw-process-phase-detail').inner_text()
 assert '714,00' in p.locator('#gw-process-phase-detail').inner_text()
 assert 'Pilotübergabe' not in p.locator('#gw-process-phase-detail').inner_text()
-p.locator('[data-progress91=commission]').first.click()
+p.locator('[data-f100=open]').first.click()
+p.locator('[data-f100=commission]').click()
+p.locator('[data-f100=settle]').click()
 p.wait_for_timeout(350)
 assert ev('gwProcessSelectedPhase===10&&gwProcessCurrent.next.key==="tasks"') and not errors
 assert not errors,errors

@@ -163,3 +163,27 @@ body.gw-erp-shell>main{padding-top:6px}
 .gw-erp-shell #app .gw-archive-invoice>div:last-child{border-top:1px solid var(--g-line);padding-top:12px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .gw-erp-shell #app .gw-archive-invoice summary{padding:6px 0}
 @media(max-width:600px){.gw-erp-shell #app .gw-archive-actions button{flex:1 1 100%;width:100%}}
+.f100{display:grid;min-width:0;gap:14px;overflow-wrap:anywhere;line-height:1.45}
+dialog.f100:not([open]){display:none}
+dialog.f100{width:min(1180px,96vw);max-width:96vw;max-height:92dvh;background:#f4f7f8;color:#183346;border:0;border-radius:16px;padding:clamp(12px,2vw,26px);overflow:auto;margin:auto;box-sizing:border-box}
+dialog.f100::backdrop{background:#152c40a6}
+.f100 header,.f100 [data-error100]:not(:empty){position:sticky;top:0;background:#f4f7f8;padding:8px;z-index:3}
+.f100 [data-error100]:not(:empty){bottom:0;top:auto;background:#ffe5dd;color:#882b16}
+.f100-mark{color:#734513;background:#fff0d6;padding:10px 14px;border-radius:9px;font-size:13px;font-weight:650}
+.f100 .f100-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:10px 0}
+.f100 .f100-grid,.f100-line{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+.f100-line,.f100 article,.f100 details{padding:12px;border:1px solid #93acb570;border-radius:10px;margin:8px 0}
+.f100-line label:first-child{grid-column:1/-1}
+.f100 summary{cursor:pointer;padding:7px 0;font-weight:650}
+.f100-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:22px}
+.f100-split>section:last-child{position:sticky;top:75px;max-height:72dvh;overflow:auto}
+.f100-sheet{background:white;color:#16304a;border:1px solid #dae2e6;border-radius:5px;padding:6%;white-space:pre-wrap;line-height:1.75;font-size:14px}
+.f100-sheet img{max-width:130px;max-height:70px}
+.f100-sheet iframe{width:100%;height:55vh;border:0}
+.f100-p0{color:#925318;font-weight:650;font-size:12px}
+.f100-p1{font-size:21px;font-weight:700;margin:15px 0}
+.f100 [data-mail100]{white-space:pre-wrap}
+.f100 label{display:block;min-width:0;font-size:13px;margin:6px 0}
+.f100 :is(input:not([type=checkbox]),textarea,select){width:100%;min-width:0;box-sizing:border-box;min-height:42px;padding:8px;margin-top:4px}
+.f100 button,.gw-erp-shell #app .f100 button{height:auto;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;margin:0}
+@media(max-width:780px){.f100-split{grid-template-columns:minmax(0,1fr)}.f100-split>section:last-child{position:static;max-height:none}.f100-row button{flex:1 1 155px}}

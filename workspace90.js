@@ -60,7 +60,7 @@ function r90Home(query){
  const strip=(name,items)=>items.length?'<section class="g90-strip"><h2>'+esc(name)+'</h2><div class="erp-app-grid">'+items.map(tile).join('')+'</div></section>':''
  const pick=ids=>ids.map(id=>erpApps.find(a=>a[0]===id)).filter(Boolean)
  const match=erpApps.filter(a=>a[1].toLowerCase().includes(query))
- return '<div class="g90-heading"><div><small>GEWERKORA &nbsp; / &nbsp; R91</small><h1>Meine Apps</h1></div>'+opButton('Dashboard öffnen','erp_app','erp_dashboard')+'</div>'+
+ return '<div class="g90-heading"><div><small>GEWERKORA &nbsp; / &nbsp; R100</small><h1>Meine Apps</h1></div>'+opButton('Dashboard öffnen','erp_app','erp_dashboard')+'</div>'+
  '<form data-form="erp_app_search" class="g90-appsearch"><input aria-label="Apps suchen" type="search" name="query" value="'+esc(query)+'" placeholder="Welche App suchst du?" maxlength="100"><button>Suchen</button></form>'+
  (query?(strip('Suchergebnisse',match)||'<p>Keine passende App.</p>')+r90Btn('Alle Apps','reset'):
  strip(r90Pins.size?'Favoriten':'Schnellzugriff',pick(r90Pins.size?[...r90Pins]:['cases','orders','customers','companies','erp_documents','approval_review','erp_81']))+
@@ -85,7 +85,7 @@ function r90Active(){
 }
 function r90Summary(j,w,d,proc){
  const x=proc?.next
- if(proc?.trial91?.completed91)return '<p>Testlauf abgeschlossen · Echtauftrag unverändert</p>'
+ if(proc?.ledger100?.finished)return '<p>Testlauf abgeschlossen · Echtauftrag unverändert</p>'
  return '<div class="g90-next"><div><small>'+(proc?.closed?'Abgeschlossen':x?'Nächster Schritt · Phase '+esc(x.phase_no):'Bearbeitungsstand')+'</small><strong>'+esc(x?.title|| (proc?.closed?'Auftrag abgeschlossen':'Prozessstand prüfen'))+'</strong><span class="g90-hint">'+esc(x?.guide||'')+'</span></div>'+(x?'<button type="button" data-gw-phase="'+Number(x.phase_no)+'">Schritt öffnen →</button>':'')+'</div>'+r90Fold('Bearbeitungsstand & alle Phasen',gwProcessWork(j,w,d)+gwProcessQuick(proc))
 }
 function r90Staff(rows,open,due){
@@ -95,12 +95,14 @@ function r90Staff(rows,open,due){
 async function r90Dashboard(cases,summary,d,rows,countsGrid){
  const [db,finance,pilot]=await Promise.all([rpc29('gw_cockpit',{p_op:'load',p_data:{}}).catch(()=>null),erpCommissionPanel(true).catch(()=>''),erpPilotIntakePanel().catch(()=>'')])
  const day=berlinDate(),money=n=>n==null?'–':cockpitMoney(String(n)),counts=cases?.traffic_counts||{}
- const jobs=db?.hub?.cases,bills=db?.hub?.bills
+ const ledger=await f100RPC(null,'list').catch(()=>null)
+ const jobs=db?.hub?.cases,bills=ledger?.rows.filter(t=>!t.peer&&['approved','sent'].includes(t.state)).map(t=>({gross:t.gross-t.credit,paid:t.paid,issued:t.doc.date}))||db?.hub?.bills
+ const metricsDb=ledger&&db?{...db,hub:{...db.hub,bills},cash:ledger.cash}:db
  let periods=[],ads=[],dates=[]
  try{
   if(db){
    const year=+day.slice(0,4),month=+day.slice(5,7)
-   periods=Array.from({length:6},(_,i)=>gwMetrics(db,new Date(Date.UTC(year,month-6+i,1)).toISOString().slice(0,10),'Monat',false))
+   periods=Array.from({length:6},(_,i)=>gwMetrics(metricsDb,new Date(Date.UTC(year,month-6+i,1)).toISOString().slice(0,10),'Monat',false))
    ads=gwCampaigns(db)
    dates=gwDeadlines(db,day)
   }
@@ -119,9 +121,9 @@ async function r90Dashboard(cases,summary,d,rows,countsGrid){
  ['Vermittlung',line('Aufträge / erfasste Vorgänge',total?orders+' / '+total+' · '+Math.round(orders*100/total)+' %':'–','orders')+line('Fachbetriebe',d?.people?.company_accounts??'–','companies')+line('Kundenprofile',d?.people?.customer_profiles??'–','customers')+line('Phasen in Kanban','Öffnen','erp_pipeline')],
  ['Team · Phasenzuweisungen',(db?.members||[]).slice().sort((a,b)=>b.assigned-a.assigned).slice(0,6).map(x=>line(x.name,x.assigned??'–','r26_team')).join('')||opButton('Team öffnen','erp_app','r26_team')],
  ['Marketing · Kosten / Testzahlungen',ads.slice(0,6).map(x=>line(x.name||x.source||'Anzeige',money(x.cost)+' / '+money(x.paid),'erp_marketing')).join('')||opButton('Marketing öffnen','erp_app','erp_marketing')],
- ['Finanzen & Freigaben',line('Testzahlungen im Monat',money(current?.paid),'finance')+line('Offene Testrechnungen',bills?.filter(x=>+x.gross>+x.paid).length??'–','approval_review')+line('Ausgaben im Monat',money(current?.expenses),'erp_expenses')]
+ ['Finanzen & Freigaben',line('Zur Prüfung',ledger?.rows.filter(t=>t.state==='review').length??'–','approval_review')+line('Korrektur nötig',ledger?.rows.filter(t=>t.state==='rejected').length??'–','approval_review')+line('Testzahlungen im Monat',money(current?.paid),'approval_review')+line('Offene Testrechnungen',bills?.filter(x=>+x.gross>+x.paid).length??'–','approval_review')+line('Ausgaben im Monat',money(current?.expenses),'erp_expenses')]
  ]
- return '<div class="g90-heading"><div><small>GESCHÄFTSFÜHRUNG · '+gwCaseDate(day)+'</small><h1>Unternehmensübersicht</h1></div>'+r90Pop('Ansicht anpassen',modules.map(([n],i)=>'<label><input type="checkbox" data-module90="'+i+'" '+(r90Widgets.has(i)?'':'checked')+'> '+esc(n)+'</label>').join(''))+'</div><p class="g90-hint">Testbetrieb · Finanzwerte sind Simulationen. Fehlende Daten erscheinen als Strich.</p><div class="g90-stats">'+metric('Anfragen',current?.requests,'cases','Dieser Monat')+metric('Aufträge',orders,'orders','Mit Auftragsnummer')+metric('Testrechnungen',money(current?.invoiced),'finance','Brutto im Monat')+metric('Heute fällig',summary?.due,'tasks','Wiedervorlagen')+'</div><div class="g90-panels">'+modules.map(([name,body],i)=>'<section data-panel90="'+i+'" '+(r90Widgets.has(i)?'hidden':'')+'><h2>'+esc(name)+'</h2>'+body+'</section>').join('')+'</div>'+r90Fold('Alle Kennzahlen',countsGrid)+r90Fold('Provisionen & Sicherheit',finance+opButton('Zugangssicherheit','ops_tab','security_review',true))+r90Fold('Anfrageeingang',pilot)
+ return '<div class="g90-heading"><div><small>GESCHÄFTSFÜHRUNG · '+gwCaseDate(day)+'</small><h1>Unternehmensübersicht</h1></div>'+r90Pop('Ansicht anpassen',modules.map(([n],i)=>'<label><input type="checkbox" data-module90="'+i+'" '+(r90Widgets.has(i)?'':'checked')+'> '+esc(n)+'</label>').join(''))+'</div><p class="g90-hint">Testbetrieb · Finanzwerte sind Simulationen. Fehlende Daten erscheinen als Strich.</p><div class="g90-stats">'+metric('Anfragen',current?.requests,'cases','Dieser Monat')+metric('Aufträge',orders,'orders','Mit Auftragsnummer')+metric('Testrechnungen',money(current?.invoiced),'approval_review','Brutto im Monat')+metric('Heute fällig',summary?.due,'tasks','Wiedervorlagen')+'</div><div class="g90-panels">'+modules.map(([name,body],i)=>'<section data-panel90="'+i+'" '+(r90Widgets.has(i)?'hidden':'')+'><h2>'+esc(name)+'</h2>'+body+'</section>').join('')+'</div>'+r90Fold('Alle Kennzahlen',countsGrid)+r90Fold('Provisionen & Sicherheit',finance+opButton('Zugangssicherheit','ops_tab','security_review',true))+r90Fold('Anfrageeingang',pilot)
 }
 function r90Folders(select){
  if(!select||!select.value&&!select.options.length||select.closest('#gw-order-doc-archive')?.querySelector('.g90-files'))return
@@ -138,7 +140,7 @@ function r90Folders(select){
 }
 function r90Finish(root){
  if(!gwWorkspace())return
- if(!root.querySelector('[data-g90-bar]'))root.insertAdjacentHTML('afterbegin','<div data-g90-bar>'+r90Btn('☰ Apps','menu')+'<span>Gewerkora · R91</span>'+(profile.owner?opButton('Suche','erp_global_search','',true):'')+'</div>')
+ if(!root.querySelector('[data-g90-bar]'))root.insertAdjacentHTML('afterbegin','<div data-g90-bar>'+r90Btn('☰ Apps','menu')+'<span>Gewerkora · R100</span>'+(profile.owner?opButton('Suche','erp_global_search','',true):'')+'</div>')
  const staff=!!profile.staff_role
  if(!staff&&!opsCase&&erpApps.some(x=>x[0]===opsTab))r90Last=[opsTab,...r90Last.filter(k=>k!==opsTab)].slice(0,5)
  if(!staff&&opsCase&&root.querySelector('.gw-case-window')){
