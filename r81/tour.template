@@ -1,0 +1,40 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';style-src 'unsafe-inline'; base-uri 'none';form-action 'none'"><title>Gewerkora · Rollenvergleich</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#183748;font:16px/1.5 system-ui}header{background:#102f40;color:white}header div,main{max-width:980px;margin:auto;padding:20px}header div,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header b{font-size:23px;letter-spacing:-.7px}header small{color:#8ce5c5}h1{font-size:clamp(23px,4vw,32px);line-height:1.2;letter-spacing:-.6px;margin:6px 0}h2{font-size:19px;margin:0 0 12px}small{color:#516a76}section,article{background:white;border:1px solid #dfe7ed;border-radius:16px;padding:20px;margin:14px 0}article{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}article b{display:block;font-size:clamp(18px,4vw,26px)}button,select{font:inherit;border:1px solid #d2e0e5;border-radius:9px;padding:10px 14px;max-width:100%;background:white;color:inherit}button{cursor:pointer;font-weight:550;font-size:14px}button:hover{border-color:#087363}button[aria-pressed=true]{color:white;background:#087363}nav{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}summary{cursor:pointer;padding:12px 0;font-weight:550}details{border-top:1px solid #e6eaed}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 system-ui;background:#f3f6f7;border-radius:9px;padding:12px}p{margin:8px 0 14px}mark{display:inline-block;border-radius:8px;background:#dff4e9;color:#125a44;padding:4px 9px;margin:2px;font-size:14px}@media(max-width:500px){main{padding:14px}section,article{padding:15px}select{width:100%}}
+</style>
+<header><div><b>Gewerkora</b><small>R81 · ROLLENVERGLEICH</small></div></header>
+<main><small>TESTFALL &nbsp; / &nbsp; NEUWIED</small><h1>Wer sieht was im Auftrag?</h1><p>Wechsle die Rolle und öffne einen Bereich. Die Einträge stammen aus einem lokalen Test mit fiktiven Daten.</p>
+<div class="line"><label for="role">Ansicht auswählen</label><select id="role"></select></div>
+<article id="stats"></article><nav id="nav"></nav><div id="view"></div><small>Schreibgeschützte Vorschau. Die Datei enthält alle fünf Beispielansichten. Die Zugriffsprüfung erfolgt in der separaten lokalen Anwendung.</small></main>
+<script>
+const data=ROLE_DATA
+const $=id=>document.getElementById(id),el=(tag,txt)=>{const a=document.createElement(tag);a.textContent=txt;return a}
+const sections=[
+['Team',{members:'Mitarbeiter'},{member:'Anlegen',revoke:'Sperren'}],
+['Dokumente',{docs:'Versionen'},{upload:'PDF ablegen',review:'Zweitprüfung'}],
+['Fachbetriebe',{partners:'Betriebe',contacts:'Kontakte',pipeline:'Anfrageverlauf'},{match:'Vorschläge prüfen',contact:'Kontakte pflegen',pipeline:'Status erfassen'}],
+['Marketing',{campaigns:'Werbekanäle',ads:'Anzeigen'},{channel:'Kosten erfassen',ad:'Anzeige verwalten',attribution:'Quelle zuordnen'}],
+['Ausschreibungen',{tenders:'LV',bids:'Angebote',awards:'Interne Entscheidung'},{tender:'LV anlegen',bid:'Angebote erfassen',compare:'Preise vergleichen',award:'Auswahl treffen'}],
+['Postfach',{mail:'Eingang',drafts:'Entwürfe'},{assign:'Zuordnen',archive:'PDF ablegen',reply:'Antwort vorbereiten',followup:'Wiedervorlage'}],
+['Finanzen',{invoice:'Rechnung',bank:'Bankumsätze',outbox:'Testausgang'},{commission:'Provision berechnen',approve:'Testausgang freigeben',allocate:'Zahlung zuordnen',statement:'Journal exportieren'}]]
+const labels={name:'Name',role:'Rolle',email:'E-Mail',end:'Gültig bis',active:'Aktiv',job:'Auftrag',title:'Titel',author:'Erstellt von',current:'Aktuell',reviewer:'Prüfung',note:'Notiz',firm:'Betrieb',trade:'Gewerk',region:'Region',slots:'Freie Plätze',certificate:'Nachweis',date:'Datum',due:'Fällig',cost:'Werbung',leads:'Anfragen',source:'Quelle',views:'Aufrufe',clicks:'Klicks',lines:'Positionen',total:'Gesamt',sender:'Absender',subject:'Betreff',body:'Inhalt',attachments:'Anlagen',owner:'Zuständig',closed:'Erledigt',number:'Nummer',net:'Netto',tax:'USt',balance:'Restbetrag',issued:'Ausgestellt',received:'Erhalten',service:'Leistungsdatum',description:'Leistung',amount:'Betrag',state:'Stand',actor:'Bearbeiter'}
+function val(k,v){if(typeof v==='boolean')return v?'Ja':'Nein';if(['amount','cost','net','tax','total','balance','received'].includes(k))return (v/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});return Array.isArray(v)?v.join(' · '):v}
+function draw(i){
+ const s=data[$('role').value],allowed=sections.filter(([,t])=>Object.keys(t).some(k=>s.visible.includes(k)))
+ const add=(label,value)=>{const a=el('div','');a.append(el('small',label),el('b',value));$('stats').append(a)}
+ $('stats').replaceChildren();add('Sichtbare Bereiche',allowed.length+' von 7')
+ if(s.visible.includes('invoice'))add('Rechnung',val('total',Object.values(s.invoice)[0].total))
+ if(s.visible.includes('campaigns'))add('Restbudget',s.budget.replace('.',',')+' €')
+ if(s.visible.includes('bids'))add('Angebote',Object.keys(s.bids).length)
+ $('nav').replaceChildren();allowed.forEach(([name],j)=>{const b=el('button',name);b.setAttribute('aria-pressed',j===i);b.onclick=()=>draw(j);$('nav').append(b)})
+ const [n,t,actions]=allowed[i],root=$('view');root.replaceChildren()
+ const box=el('section','');box.append(el('h2',n+' · '+s.role));root.append(box)
+ const rights=Object.entries(actions).filter(([a])=>s.allowed.includes(a))
+ if(!rights.length)box.append(el('mark','Lesen'))
+ for(const [,label] of rights)box.append(el('mark',label))
+ for(const [k,name] of Object.entries(t)){const rows=Object.entries(s[k]),block=el('section','');block.append(el('h2',name+' · '+rows.length));root.append(block)
+ for(const [id,v] of rows){const d=el('details','');d.append(el('summary',[v.title||v.email||v.subject||v.firm||id,v.status||v.role||v.state,v.total?val('total',v.total):''].filter(Boolean).join(' · ')),el('pre',Object.entries(v).map(([field,x])=>(labels[field]||field)+'   '+val(field,x)).join('\n')));block.append(d)}}
+}
+for(const k of Object.keys(data))$('role').append(new Option(k,k))
+$('role').onchange=()=>draw(0);draw(0)
+</script></html>

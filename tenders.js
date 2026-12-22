@@ -239,7 +239,7 @@ class Tender55 extends Base55{
  '<label>Interne Beschreibung · bleibt im Entwurf<textarea name="notes" rows="4" maxlength="8000"></textarea></label><p>Nur anonymisierte Testdaten. Lokale Modellanalyse setzt ein bereits installiertes, deutschsprachiges Gerätemodell voraus. Kein externer Dienst.</p>'+
  btn55('needs','Anfrage prüfen')+btn55('availability','Geräte-KI prüfen')+btn55('ai','Lokalen KI-Entwurf erstellen')+'<div data-questions></div>')+
  card55('2 · Leistungsverzeichnis','<p>Alle Positionen und Mengen einzeln prüfen. Texte des LV werden für die ausgewählten Bieter sichtbar.</p>'+btn55('template','Gewerkevorlage')+
- '<label>TXT-Beschreibung oder GAEB XML X83 · vereinfachter Positionsimport<input type="file" name="document" accept=".txt,.x83,.xml"></label>'+btn55('read','Datei übernehmen')+'<div data-lines>'+this.line()+'</div>'+btn55('add','Position ergänzen')+btn55('estimate','Preisbasis prüfen')+'<div data-estimate></div>')+
+ '<label>PDF, Bild, Positionsdatei, TXT oder GAEB XML X83/X84 · vereinfachter Positionsimport<input type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.txt,.x83,.x84,.xml,.json"></label>'+btn55('read','Datei übernehmen')+'<div data-lines>'+this.line()+'</div>'+btn55('add','Position ergänzen')+btn55('estimate','Preisbasis prüfen')+'<div data-estimate></div>')+
  card55('3 · Bieterkreis','<p>Nur zugeordnete, geprüfte Testkonten mit Kapazität und passendem Gewerk. Gleicher Ort wird bevorzugt.</p><div data-match></div>')+
  card55('4 · Freigabe',btn55('previewLot','Bietervorschau')+'<div data-preview></div>'+ack55('Vorschau, Mengen, Bieter und Frist geprüft. Keine privaten Daten. Keine echte Vergabe.')),'Im Testportal bereitstellen')}
  line(x={}){
@@ -304,8 +304,33 @@ class Tender55 extends Base55{
  const questions=f.querySelector('[data-questions]')
  if(a==='availability'){questions.textContent=await available55()?'Deutsches Modell verfügbar.':'Kein passendes Modell auf diesem Gerät. Vorlagen können verwendet werden.';return}
  if(a==='read'){
- const file=el.document.files[0];if(!file||file.size>1000000)throw Error('TXT oder X83 bis 1 MB wählen.')
+ const file=el.document.files[0]
+ if(file&&/\.(pdf|jpg|jpeg|png|x84)$/i.test(file.name)){
+ if(location.hostname==='gewerkora-staging.onrender.com')throw Error('Der R83-Analysedienst ist noch nicht verbunden. Bitte LV-Positionen manuell eingeben.')
+ if(!file.size||file.size>10000000)throw Error('Maximal 10 MB.')
+ questions.textContent='Dokument wird im ERP-Dienst geprüft …'
+ const bytes=new Uint8Array(await file.arrayBuffer());let data=''
+ for(let i=0;i<bytes.length;i+=16000)data+=String.fromCharCode(...bytes.slice(i,i+16000))
+ const gaeb=/\.x84$/i.test(file.name)
+ const response=await fetch('/erp-api',{method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({job:'',op:gaeb?'gaeb':'analysis',data:{_file:btoa(data)}})})
+ const answer=await response.json()
+ if(!response.ok||!answer.ok)throw Error(answer.error||'ERP-Analyse nicht verfügbar.')
+ if(!this.isConnected||el.document.files[0]!==file)return
+ const draft=gaeb?answer.ok:answer.ok.Positionen
+ questions.textContent=gaeb?'X84-Entwurf · Preise werden nicht übernommen.':answer.ok.Rückfragen.join(' · ')
+ if(!draft.length)return
+ const rows=lines55(draft.map(x=>({...x,unit:({'Stück':'Stk','lfm':'m'})[x.unit]||x.unit})))
+ if(confirm(rows.length+' Positionen als Entwurf übernehmen? Vor Freigabe mit dem Original abgleichen.'))this.replaceLines(rows)
+ return}
+ if(!file||file.size>1000000)throw Error('TXT, R80-JSON oder X83 bis 1 MB wählen.')
  const text=await file.text()
+ if(/\.json$/i.test(file.name)){
+ const x=JSON.parse(text)
+ if(x.schema!=='gw-lv-80')throw Error('R80-Positionsdatei erforderlich.')
+ const lines=lines55(x.lines)
+ if(!confirm('Geprüfte Auswahl mit '+lines.length+' Positionen übernehmen? Mengen und Gewerke vor Freigabe prüfen.'))return
+ this.replaceLines(lines);questions.textContent='Importiert. Angaben mit der Originalunterlage abgleichen.';return
+ }
  if(/\.txt$/i.test(file.name)){if(text.length>8000)throw Error('Maximal 8.000 Zeichen.');el.notes.value=text;this.invalidate()}
  else this.replaceLines(gaeb55(text))
  return}
