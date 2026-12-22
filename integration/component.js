@@ -3,8 +3,10 @@ class Operations81 extends HTMLElement{
  connectedCallback(){
   if(this.shadowRoot)return
   const host=this,root81=this.attachShadow({mode:'open'}),job=this.getAttribute('job')||''
-  if(typeof location!=='undefined'&&location.hostname==='gewerkora-staging.onrender.com'){
-   root81.innerHTML='<section style="padding:18px;border:1px solid #d5e0ee;border-radius:12px;background:white;color:#193454"><strong>Betriebszentrale · R83</strong><p>Der zusätzliche Serverdienst ist noch nicht verbunden. Die bisherige Auftragsakte und der Prozessleitfaden bleiben verfügbar.</p><details><summary>ⓘ Welche Funktionen fehlen?</summary><p>Die ergänzende Dokumentenanalyse, Testabrechnung und Speicherung der Betriebszentrale benötigen den R83-Dienst. Bitte hier keine Dokumente hochladen.</p></details></section>'
+  const hosted=typeof location!=='undefined'&&location.origin==='https://gewerkora-staging.onrender.com'
+  const endpoint=hosted?'https://gewerkora-erp-staging.onrender.com/erp-api':'/erp-api'
+  if(!token||!profile||(profile.owner?!ownerSessionReady:!profile.staff_role||!job)){
+   root81.textContent='Anmeldung mit ERP-Berechtigung erforderlich.'
    return
   }
   const originalProfile=profile
@@ -13,7 +15,7 @@ class Operations81 extends HTMLElement{
   function valid(){return host.isConnected&&!signal.aborted&&profile===originalProfile&&token&&(!profile?.owner||ownerSessionReady)}
   async function request(op,data={}){
    if(!valid())throw Error('ERP-Sitzung abgelaufen.')
-   const res=await fetch('/erp-api',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({job,op,data})})
+   const res=await fetch(endpoint,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({job,op,data})}).catch(()=>{throw Error('Verbindung unterbrochen. Bitte zuerst die Ansicht aktualisieren und den Stand prüfen.')})
    if(!valid())throw Error('ERP-Sitzung geändert.')
    if(res.status===403){root81.querySelector('#inside').hidden=true;throw Error('Freigabe, Testakte oder Sitzung prüfen.')}
    if(!(res.headers.get('content-type')||'').includes('application/json'))throw Error('Der integrierte ERP-Dienst ist nicht erreichbar.')
@@ -80,7 +82,26 @@ class Operations81 extends HTMLElement{
   $('#error').textContent='Verbindung wird geprüft …'
   
   page=this.getAttribute('page')||'Aufträge'
-  act('snapshot')
+  if(hosted){
+   const status=document.createElement('div')
+   status.style.cssText='padding:10px 0;color:#116b61'
+   status.setAttribute('role','status')
+   const retry=e('button','Verbindung prüfen')
+   retry.type='button'
+   retry.onclick=refresh
+   root81.querySelector('main').prepend(status)
+   async function refresh(){
+    status.textContent='Betriebszentrale wird geladen. Der erste Start kann etwas dauern …'
+    await act('snapshot')
+    if(!valid())return
+    if($('#inside').hidden||$('#error').textContent){
+     status.textContent='Daten konnten nicht geladen werden. '
+     status.append(retry)
+    }else status.textContent='Verbunden · R90 mit R83 · Testbetrieb'
+   }
+   $('#lock').onclick=refresh
+   refresh()
+  }else act('snapshot')
  }
  disconnectedCallback(){this.controller?.abort()}
 }

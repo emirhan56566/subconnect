@@ -16,11 +16,16 @@ for(const role of Object.keys(fixture)){
  const panel=node('panel')
  panel.querySelector=k=>/^(#\w+|nav|#bar h1)$/.test(k)?(ids[k]??=node(k)):null
  let component,called=0
- const ctx={HTMLElement:class{getAttribute(k){return k==='job'?'test':null}attachShadow(){return panel}isConnected=true;style={setProperty(){}}},customElements:{define(name,c){component=c}},AbortController,document:{createElement:node,addEventListener(){}},token:'synthetic',ownerSessionReady:true,profile:{owner:role==='Inhaber'},Option:class{},opsCase:'test',gwProcessCurrent:{steps:[]},fetch:async(url,params)=>{
+ const ctx={HTMLElement:class{getAttribute(k){return k==='job'?'test':null}attachShadow(){return panel}isConnected=true;style={setProperty(){}}},customElements:{define(name,c){component=c}},AbortController,document:{createElement:node,addEventListener(){}},token:'synthetic',ownerSessionReady:true,profile:{owner:role==='Inhaber',staff_role:role==='Inhaber'?null:role},Option:class{},opsCase:'test',gwProcessCurrent:{steps:[]},fetch:async(url,params)=>{
  assert.equal(url,'/erp-api');assert.equal(JSON.parse(params.body).job,'test');called++
  return {status:200,ok:true,headers:{get:()=>'application/json'},async json(){return {ok:state}}}
  }}
  vm.runInNewContext(script,ctx)
+ const saved=ctx.token
+ ctx.token=''
+ new component().connectedCallback()
+ assert.equal(called,0)
+ ctx.token=saved
  const instance=new component()
  instance.connectedCallback()
  await new Promise(resolve=>setImmediate(resolve))

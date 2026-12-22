@@ -4,6 +4,8 @@ export function modern90(input,ui){
   if(!src.includes(a))throw Error('R90: '+a.slice(0,68))
   src=src.replace(a,()=>b)
  }
+ change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(location.pathname==='/r90-online.html'?'login':'home'):'market'")
+ change("if(!stay){view='operations';opsTab='erp_home';opsCase='';}", "if(!stay){view='operations';opsTab='erp_dashboard';opsCase='';}")
  change("render().catch(()=>msg('error',true));",ui+"\nrender().catch(()=>msg('error',true));")
  change("let side=document.getElementById('gw-sidebar');","r90Session(on);let side=document.getElementById('gw-sidebar');")
  change("const groups=staff?", "const groups=r90Side(staff,row,active);const legacyGroups=staff?")

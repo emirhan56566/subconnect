@@ -1,6 +1,6 @@
 ;/* R84–R90. Use the existing actions, session and authorisation checks. */
 const r90Groups=[
- ['Tagesgeschäft','erp_dashboard cases orders erp_sos tasks notifications erp_calendar erp_timeline erp_locations'],
+ ['Tagesgeschäft','erp_dashboard erp_81 cases orders erp_sos tasks notifications erp_calendar erp_timeline erp_locations'],
  ['Kunden & Betriebe','customers companies erp_directory research quality_review erp_duplicates rge'],
  ['Ausschreibung & Vergabe','erp_tenders55 erp_pipeline erp_hub27'],
  ['Finanzen','finance_review approval_review finance erp_control erp_lab_journal erp_expenses erp_finance_plan'],
@@ -10,7 +10,7 @@ const r90Groups=[
  ['Team & Rechte','r26_people r26_team r26_jobs team erp_hr erp_time erp_organisations'],
  ['KI & Automatisierung','erp_assistant erp_automation erp_workflows erp_ai_test'],
  ['Hilfe & Wissen','r26_help erp_knowledge'],
- ['Einstellungen','erp_studio erp_capacity erp_memberships erp_sources erp_incidents security_review privacy_review readiness erp_dev erp_81 erp_search']
+ ['Einstellungen','erp_studio erp_capacity erp_memberships erp_sources erp_incidents security_review privacy_review readiness erp_dev erp_search']
 ]
 let r90User=null,r90Pins=new Set(),r90Last=[],r90Drafts=new Map(),r90Recent=[],r90Widgets=new Set(),r90Mode=false,r90Remember=new Map()
 function r90Session(on){
@@ -63,7 +63,7 @@ function r90Home(query){
  return '<div class="g90-heading"><div><small>GEWERKORA &nbsp; / &nbsp; R90</small><h1>Meine Apps</h1></div>'+opButton('Dashboard öffnen','erp_app','erp_dashboard')+'</div>'+
  '<form data-form="erp_app_search" class="g90-appsearch"><input aria-label="Apps suchen" type="search" name="query" value="'+esc(query)+'" placeholder="Welche App suchst du?" maxlength="100"><button>Suchen</button></form>'+
  (query?(strip('Suchergebnisse',match)||'<p>Keine passende App.</p>')+r90Btn('Alle Apps','reset'):
- strip(r90Pins.size?'Favoriten':'Schnellzugriff',pick(r90Pins.size?[...r90Pins]:['cases','orders','customers','companies','erp_documents','approval_review']))+
+ strip(r90Pins.size?'Favoriten':'Schnellzugriff',pick(r90Pins.size?[...r90Pins]:['cases','orders','customers','companies','erp_documents','approval_review','erp_81']))+
  strip('Zuletzt geöffnet',pick(r90Last))+
  (r90Recent.length?'<div class="g90-recent"><strong>Letzte Akten</strong>'+r90Recent.map(x=>opButton(x.name,'ops_case',x.id,true)).join('')+'</div>':'')+
  '<p class="g90-hint">Markiere Apps in der Seitenleiste mit ☆. Deine Auswahl bleibt für diese Sitzung erhalten.</p><div class="g90-catalog">'+r90All().map(([n,items])=>r90Fold(n+' · '+items.length,'<div class="erp-app-grid">'+items.map(tile).join('')+'</div>')).join('')+'</div>')
