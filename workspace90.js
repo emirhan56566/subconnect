@@ -12,12 +12,12 @@ const r90Groups=[
  ['Hilfe & Wissen','r26_help erp_knowledge'],
  ['Einstellungen','erp_studio erp_capacity erp_memberships erp_sources erp_incidents security_review privacy_review readiness erp_dev erp_search']
 ]
-let r90User=null,r90Pins=new Set(),r90Last=[],r90Drafts=new Map(),r90Recent=[],r90Widgets=new Set(),r90Mode=false,r90Remember=new Map()
+let r90User=null,r90Pins=new Set(),r90Last=[],r90Drafts=new Map(),r90Recent=[],tabs141=new Map(),r90Widgets=new Set(),r90Mode=false,r90Remember=new Map()
 function r90Session(on){
  document.body.classList.toggle('g90-dark',on&&erpDark)
  if(on&&r90User===profile)return
  if(on&&!r90User){r90User=profile;gwSidebarKey='';return}
- b140Reset();r90User=on?profile:null;r90Pins.clear();r90Last=[];r90Drafts.clear();r90Recent=[];r90Widgets.clear();r90Remember.clear()
+ b140Reset();r90User=on?profile:null;r90Pins.clear();r90Last=[];r90Drafts.clear();r90Recent=[];tabs141.clear();r90Widgets.clear();r90Remember.clear()
  gwSidebarKey='';gwSidebarMobileOpen=false;gwSidebarClosedGroups.clear()
  document.querySelectorAll('[data-g90-overlay]').forEach(x=>x.remove())
  document.body.classList.remove('g90-dense');r90Mode=false
@@ -60,7 +60,7 @@ function r90Home(query){
  const strip=(name,items)=>items.length?'<section class="g90-strip"><h2>'+esc(name)+'</h2><div class="erp-app-grid">'+items.map(tile).join('')+'</div></section>':''
  const pick=ids=>ids.map(id=>erpApps.find(a=>a[0]===id)).filter(Boolean)
  const match=erpApps.filter(a=>a[1].toLowerCase().includes(query))
- return '<div class="g90-heading"><div><small>GEWERKORA &nbsp; / &nbsp; R140</small><h1>Meine Apps</h1></div>'+opButton('Unternehmensübersicht öffnen','erp_app','erp_dashboard')+'</div>'+
+ return '<div class="g90-heading"><div><small>GEWERKORA &nbsp; / &nbsp; R141</small><h1>Meine Apps</h1></div>'+opButton('Unternehmenscockpit öffnen','erp_app','erp_dashboard')+'</div>'+
  '<form data-form="erp_app_search" class="g90-appsearch"><input aria-label="Apps suchen" type="search" name="query" value="'+esc(query)+'" placeholder="Welche App suchst du?" maxlength="100"><button>Suchen</button></form>'+
  (query?(strip('Suchergebnisse',match)||'<p>Keine passende App.</p>')+r90Btn('Alle Apps','reset'):
  strip(r90Pins.size?'Favoriten':'Schnellzugriff',pick(r90Pins.size?[...r90Pins]:['cases','orders','customers','companies','erp_documents','approval_review','erp_81']))+
@@ -113,13 +113,40 @@ function r90Folders(select){
  if(!groups.size)return
  select.closest('#gw-order-doc-archive').insertAdjacentHTML('beforeend','<div class="g90-files"><input type="search" aria-label="Dokument suchen" placeholder="Dokument suchen …">'+[...groups].map(([name,list])=>r90Fold(name+' · '+list.length,list.map(o=>r90Btn(o.text,'file','data-value="'+esc(o.value)+'"')).join(''))).join('')+'<small hidden>Keine Treffer</small></div>')
 }
+function renderTabs141(root,active){
+ root.querySelector('.tabs141')?.remove()
+ if(!tabs141.size)return
+ const bar=document.createElement('nav')
+ bar.className='tabs141'
+ bar.setAttribute('aria-label','Offene Auftragsakten')
+ for(const [id,name] of tabs141){
+  const item=document.createElement('div')
+  if(id===active){
+   item.setAttribute('aria-current','page')
+   item.textContent=name
+  }else{
+   item.innerHTML=opButton(name,'ops_case',id,true)
+   const close=document.createElement('button')
+   close.type='button'
+   close.textContent='×'
+   close.setAttribute('aria-label',name+' aus der Leiste entfernen')
+   close.onclick=()=>{tabs141.delete(id);item.remove();if(!tabs141.size)bar.remove()}
+   item.append(close)
+  }
+  bar.append(item)
+ }
+ root.querySelector('[data-g90-bar]')?.after(bar)
+ const current=bar.querySelector('[aria-current]')
+ if(current)bar.scrollLeft=current.offsetLeft
+}
 function r90Finish(root){
  if(!gwWorkspace())return
- if(!root.querySelector('[data-g90-bar]'))root.insertAdjacentHTML('afterbegin','<div data-g90-bar>'+r90Btn('☰ Menü','menu')+'<span>Gewerkora · R140</span>'+(profile.owner?opButton('Unternehmensübersicht','erp_app','erp_dashboard',true):'')+'</div>')
+ if(!root.querySelector('[data-g90-bar]'))root.insertAdjacentHTML('afterbegin','<div data-g90-bar>'+r90Btn('☰ Menü','menu')+'<span>Gewerkora · R141</span>'+(profile.owner?opButton('Unternehmenscockpit','erp_app','erp_dashboard',true):'')+'</div>')
  const staff=!!profile.staff_role
  if(!staff&&!opsCase&&erpApps.some(x=>x[0]===opsTab))r90Last=[opsTab,...r90Last.filter(k=>k!==opsTab)].slice(0,5)
  if(!staff&&opsCase&&root.querySelector('.gw-case-window')){
   const name=root.querySelector('.gw-order-crumb strong')?.textContent||'Akte'
+  tabs141.set(opsCase,name)
   r90Recent=[{name,id:opsCase},...r90Recent.filter(x=>x.id!==opsCase)].slice(0,4)
   r90Active()
   const call=root.querySelector('[data-r90=call]')
@@ -132,6 +159,7 @@ function r90Finish(root){
    wrap.className='g90-fold';sum.textContent=h.textContent;wrap.append(sum);a.before(wrap);wrap.append(a)
   }
  }
+ if(!staff)renderTabs141(root,opsCase)
  for(const card of root.querySelectorAll('.gw-list-card')){
   const btn=card.querySelector('[data-action=gw_list_open]')
   if(btn&& !card.querySelector('[data-r90=peek]'))card.querySelector('.gw-list-actions')?.prepend(Object.assign(document.createElement('span'),{innerHTML:r90Btn('Kurzansicht','peek','data-job="'+esc(btn.dataset.id.split('|')[0])+'"')}))

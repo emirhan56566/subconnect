@@ -20,7 +20,7 @@ p.route("**/*",serve)
 p.goto("http://localhost/")
 ev=p.evaluate
 assert not p.locator("#gw-sidebar").count()
-for path in ('erp.html','r140-online.html','r90-online.html'):
+for path in ('erp.html','r141-online.html','r140-online.html','r90-online.html'):
  p.goto('http://localhost/'+path)
  assert p.locator('[data-form=login]').count()==1,path
  assert not p.locator('#gw-sidebar,#board140').count()
@@ -29,7 +29,7 @@ ev("""async()=>{
  const id='00000000-0000-4000-8000-000000000001'
  window.fetch=async url=>{
  const key=url.split('/').pop()
- const mock={gw_owner_security_status:{mode:'staging_security',real_approvals_enabled:false,legacy_enforcement:false,totp_enrolled:true,aal2:true,fresh_totp:true},
+ const mock={gw_erp_manual_case_contacts:[],gw_owner_security_status:{mode:'staging_security',real_approvals_enabled:false,legacy_enforcement:false,totp_enrolled:true,aal2:true,fresh_totp:true},
  user:{factors:[{id,status:'verified',factor_type:'totp'}]},challenge:{id},verify:{access_token:'local-only'},
  gw_owner_actions_unlock:{unlocked:true},gw_cockpit:{hub:{cases:[]},members:[],tasks:[],records:[],offers:[],partners:[]}}
  return new Response(JSON.stringify(mock[key]||{}))
@@ -42,15 +42,23 @@ p.locator('[data-form=owner_mfa_verify] [name=code]').fill('123456')
 p.locator('[data-form=owner_mfa_verify] button').first.click()
 p.locator('#board140 h1').wait_for()
 assert p.locator('#board140 nav button').count()==8
-assert p.locator('#gw-sidebar [data-gw-group] summary').all_text_contents()==['Mein Arbeitsplatz','Tagesgeschäft','Verwaltung','Auswertung','System']
+assert p.locator('#gw-sidebar [data-gw-group] summary').all_text_contents()==['Meine Zentrale','Auftragssteuerung','Kunden & Vertrieb','Partnernetzwerk','Ausschreibung & Vergabe','Finanzwesen','Dokumente & Verträge','Marketing & Wachstum','Team & Organisation','Analyse & Controlling','Gewerkora Assist','Wissenszentrum','Hilfe & Support','Systemverwaltung','Mein Konto']
+assert p.locator('#gw-sidebar [data-gw-group] summary svg').count()==15
+assert p.locator('#board140 h1').inner_text()=='Unternehmenscockpit'
 assert ev("""()=>r90All().flatMap(g=>g[1]).every(([id])=>document.querySelector('#gw-sidebar [data-id="'+id+'"]'))""")
-p.locator('[data-gw-group="Tagesgeschäft"] summary').hover()
-p.locator('[data-gw-group="Tagesgeschäft"] .f120-panel').wait_for()
-assert p.locator('[data-gw-group="Tagesgeschäft"] [data-id=orders]').is_visible()
+p.locator('[data-gw-group="Auftragssteuerung"] summary').hover()
+p.locator('[data-gw-group="Auftragssteuerung"] .f120-panel').wait_for()
+assert p.locator('[data-gw-group="Auftragssteuerung"] [data-id=orders]').is_visible()
 p.keyboard.press('Escape')
 ev("""async()=>{ownerSessionCheck=async()=>{};erpOpenApp('erp_home');await render()}""")
 p.locator('#nav [data-action=owner_erp_nav]').last.evaluate('b=>b.click()')
 p.locator('#board140 h1').wait_for()
+for kind,title in [('order','Neuen Auftrag anlegen'),('inquiry','Neue Anfrage anlegen')]:
+ p.locator('[data-gw-group="Auftragssteuerung"] summary').click()
+ p.locator('.quick141 [data-id="'+kind+'"]').click()
+ p.locator('#gw-manual-case').wait_for()
+ assert title in p.locator('#gw-manual-case').inner_text()
+assert ev("""()=>{const el=document.createElement("section");el.innerHTML="<div data-g90-bar></div>";tabs141.set("a","Akte A").set("b","Akte B");renderTabs141(el,"b");const ok=el.querySelector("[data-action=ops_case]").dataset.id==="a" && el.querySelector("[aria-current]").textContent==="Akte B";el.querySelector("button[aria-label*=entfernen]").click();tabs141.clear();return ok && el.querySelectorAll(".tabs141>div").length===1}""")
 assert not errors,errors
-print('PASS · login, owner confirmation, five groups, eight views, owner navigation')
+print('PASS · login, owner confirmation, ten areas and five utilities, eight views, owner navigation')
 b.close();pw.stop()

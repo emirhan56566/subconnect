@@ -78,6 +78,7 @@ const page = html.replace('<title>Gewerkora | Staging</title>','<title>Gewerkora
 if (page === html) throw new Error('Cannot apply staging CSP');
 writeFileSync(join(out,'index.html'), page);
 writeFileSync(join(out,uiVersion.toLowerCase()+'-online.html'),page);
+writeFileSync(join(out,'r140-online.html'),page);
 writeFileSync(join(out,'r90-online.html'), page);
 writeFileSync(join(out,'erp.html'), page);
 writeFileSync(join(out,'erp-20261222-r90.html'),page);

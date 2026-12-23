@@ -55,7 +55,7 @@ for w in [1366,1024,768,390,320]:
  assert ev("document.querySelector('#work110').scrollWidth<=document.querySelector('#work110').clientWidth+1")
  click('#work110 [data-w110=close]')
 p.set_viewport_size(dict(width=1366,height=810))
-click('#gw-sidebar [data-gw-group="Tagesgeschäft"] summary')
+click('#gw-sidebar [data-gw-group="Meine Zentrale"] summary')
 click('#gw-sidebar .f120-add')
 assert p.locator("#w110-create input[name=title]").is_visible()
 click('#work110 [data-w110=close]')

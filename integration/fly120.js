@@ -1,3 +1,31 @@
+;/* R141. Inline artwork works without a font, CDN or third-party requests. */
+const f141Marks={
+ home:['#087567','M3 11 12 3l9 8v10h-6v-7H9v7H3z'],
+ search:['#3761b2','M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6'],
+ star:['#a86709','M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'],
+ clock:['#526799','M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l4 2'],
+ bell:['#bc5143','M10 20q2 3 4 0M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM12 2v1'],
+ desk:['#3366d1','M4 4h16q1 0 1 1v11H3V5q0-1 1-1zM12 16v4m-5 0h10M8 10l3 3 5-6'],
+ kit:['#078263','M8 7V4h8v3M4 7h16q2 0 2 2v10H2V9q0-2 2-2zM2 12h20M7 11v3m10-3v3'],
+ sales:['#8048bc','M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a6 5 0 0 1 12 0v1M14 13l7-7m-5 0h5v5'],
+ partner:['#bb5921','M2 7l4-3 5 2m-9 1v7l3 2m17-9-4-3-6 1-5 5q2 3 5 0l1-1 7 7 2-2V7M5 16l5 5 3-1 2 1 5-5M9 15l4 5m0-6 4 4'],
+ tender:['#98700a','M6 3h9l5 5v12H4V3zM14 3v6h6M8 13h8m-8 4h5'],
+ wallet:['#067a59','M3 8l13-5 1 5M3 8h17v12H3zM21 12h-6v4h6z'],
+ folder:['#b2750d','M2 19V5h7l3 3h8v3M2 19l3-8h17l-3 8z'],
+ megaphone:['#b64277','M3 9h6l11-6v16L9 14H3zM9 9v5m-4 0 2 7h4l-2-7'],
+ team:['#2669ac','M15 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M6 20v-2a6 5 0 0 1 12 0v2zM4 6a3 3 0 0 1 0 6m16-6a3 3 0 0 0 0 6M2 19v-3l2-1m18 4v-3l-2-1'],
+ chart:['#078092','M3 3v18h18M7 17v-3m5 3v-6m5 6V9M6 10l5-5 3 2 6-5'],
+ assist:['#7550bd','M10 3l2.5 7L19 12l-6.5 2L10 21l-2.5-7L1 12l6.5-2zM19 2v6m-3-3h6'],
+ book:['#3775a8','M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'],
+ support:['#098580','M3 14v-3a9 9 0 0 1 18 0v6q0 4-6 4h-3M3 12h4v6H3zm14 0h4v6h-4z'],
+ settings:['#596686','M10 3h4l1 3 3-1 3 4-2 3 2 3-3 4-3-1-1 3h-4l-1-3-3 1-3-4 2-3-2-3 3-4 3 1zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+ user:['#3c62a2','M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 6 0 0 1 16 0v2z'],
+ collapse:['#486676','M3 4h18v16H3zM9 4v16m8-11-3 3 3 3']
+}
+function f141Icon(key){
+ const [color,path]=f141Marks[key]
+ return '<span class="mark141" data-mark141="'+key+'" style="--tone:'+color+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg></span>'
+}
 ;/* R111–120. Reuse the role-specific app buttons and counter sources. */
 function f120Bind(side,staff){
  const list=side.querySelector('.gw-side-list')
@@ -7,7 +35,7 @@ function f120Bind(side,staff){
  const pins=list.querySelector('.g90-pins')
  const work=list.querySelector('[data-w110=work]').parentElement
  const byId=id=>links.find(row=>row.firstElementChild.dataset.id===id)
- const colors=['#3375d8','#13836f','#9157bc','#b46425','#366699','#05839b','#c05479','#537e40']
+
  let current,locked,timer
  function close(restore=false){
   clearTimeout(timer)
@@ -35,15 +63,16 @@ function f120Bind(side,staff){
   if(title){const h=document.createElement('strong');h.textContent=title;box.append(h)}
   box.append(...rows);panel.querySelector('.f120-grid').append(box)
  }
- function decorate(d,label,icon,color){
+ function decorate(d,label,icon){
   d.open=false
   const summary=d.querySelector('summary')
   summary.title=label;summary.setAttribute('aria-label',label)
-  summary.innerHTML='<i aria-hidden="true">'+icon+'</i><span class="gw-side-label">'+esc(label)+'</span>'
-  d.style.setProperty('--dot',color)
+  summary.innerHTML=f141Icon(icon)+'<span class="gw-side-label">'+esc(label)+'</span>'
+
   const panel=document.createElement('div')
   panel.className='f120-panel'
   panel.innerHTML='<div class="f120-head"><b>'+esc(label)+'</b><button type="button" aria-label="Zurück zum Menü">← Zurück</button></div><div class="f120-grid"></div>'
+  panel.querySelector('b').insertAdjacentHTML('afterbegin',f141Icon(icon))
   d.append(panel)
   panel.querySelector('button').onclick=()=>close(true)
   summary.onclick=e=>{
@@ -69,16 +98,16 @@ function f120Bind(side,staff){
   const d=document.createElement('details')
   d.className='gw-side-group f120-short'
   d.innerHTML='<summary></summary>'
-  return decorate(d,label,icon,'#15776a')
+  return decorate(d,label,icon)
  }
- const search=shortcut('Apps suchen','⌕')
+ const search=shortcut('Apps suchen','search')
  finder.replaceWith(search.parentElement)
  const input=finder.querySelector('input')
  search.firstChild.after(finder)
  const results=search.lastElementChild
  input.oninput=()=>{
   const q=input.value.trim().toLocaleLowerCase('de')
-  const rows=links.filter(row=>(row.closest('details').dataset.gwGroup+' '+(row.parentElement.querySelector('strong')?.textContent||'')+' '+row.firstElementChild.textContent).toLocaleLowerCase('de').includes(q))
+  const rows=links.filter(row=>((row.closest('details')?.dataset.gwGroup||'')+' '+(row.parentElement.querySelector('strong')?.textContent||'')+' '+row.firstElementChild.textContent).toLocaleLowerCase('de').includes(q))
   results.replaceChildren()
   if(rows.length)section(search,'',rows.map(row=>row.cloneNode(true)))
   else results.textContent='Keine passende App gefunden.'
@@ -86,71 +115,97 @@ function f120Bind(side,staff){
  }
  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();results.querySelector('.gw-side-link')?.click()}}
  search.parentElement.addEventListener('toggle',()=>{if(search.parentElement.open){input.value='';input.oninput()}else results.replaceChildren()})
- const fav=shortcut('Schnellzugriff','☆')
+ const fav=shortcut('Favoriten','star')
  pins.replaceWith(fav.parentElement)
- if(staff&&byId(erpStaffPage))r90Last=[erpStaffPage,...r90Last.filter(id=>id!==erpStaffPage)].slice(0,5)
- const recent=r90Last.map(byId).filter(Boolean).map(row=>row.cloneNode(true))
- section(fav,'Favoriten',Array.from(pins.querySelectorAll('.g90-link')))
- section(fav,'Zuletzt geöffnet',recent)
+ section(fav,'',Array.from(pins.querySelectorAll('.g90-link')))
  if(!fav.lastElementChild.children.length)fav.lastElementChild.textContent='Mit ☆ neben einer App legst du hier Favoriten ab.'
- const split={
-  'Tagesgeschäft':['Aufträge','Kalender & Aufgaben','tasks notifications erp_calendar dates follow late erp_timeline'],
-  'Finanzen':['Rechnungen & Kontrolle','Planung & Ausgaben','erp_lab_journal erp_expenses erp_finance_plan'],
-  'Kunden & Betriebe':['Kontakte','Prüfung','research quality_review erp_duplicates registrations'],
-  'Meine Arbeit':['Aufträge','Planung','due calendar dates late'],
-  'Team & Rechte':['Mitarbeiter','Organisation','team erp_hr erp_time erp_organisations']
+ const history=shortcut('Zuletzt geöffnet','clock')
+ fav.parentElement.after(history.parentElement)
+ history.parentElement.addEventListener('toggle',()=>{
+  if(!history.parentElement.open)return
+  history.lastElementChild.replaceChildren()
+  const recent=(staff?[erpStaffPage,...r90Last.filter(id=>id!==erpStaffPage)]:r90Last).map(byId).filter(Boolean).map(row=>row.cloneNode(true))
+  section(history,'Apps',recent)
+  if(!staff)section(history,'Auftragsakten',r90Recent.map(x=>{
+   const b=document.createElement('button')
+   b.type='button';b.dataset.action='ops_case';b.dataset.id=x.id;b.className='gw-side-link'
+   b.textContent=x.name;return b
+  }))
+  if(!history.lastElementChild.children.length)history.lastElementChild.textContent='Noch keine Apps geöffnet.'
+  place()
+ })
+ const footer=side.querySelector('.gw-side-bottom')
+ const controls=[...footer.children]
+ footer.replaceChildren()
+ const layout=staff?[
+  ['Meine Zentrale','desk','Aufgaben','all due calendar dates late','Austausch','chat dm time'],
+  ['Auftragssteuerung','kit','Akten','r26_jobs review staffbill done'],
+  ['Team & Organisation','team','Team','r26_team hr'],
+  ['Wissenszentrum','book','Lernen','r26_help r26_learn']
+ ]:[
+  ['Meine Zentrale','desk','Planung','tasks erp_calendar dates follow late erp_time','Kommunikation','erp_dm dm erp_mail erp_chat erp_journal'],
+  ['Auftragssteuerung','kit','Auftragseingang','erp_sos cases orders erp_pipeline','Abwicklung','r26_jobs erp_hub27 erp_timeline erp_locations erp_81'],
+  ['Kunden & Vertrieb','sales','Kunden','customers erp_directory','Datenqualität','erp_duplicates'],
+  ['Partnernetzwerk','partner','Fachbetriebe','companies research registrations','Prüfungen','quality_review rge'],
+  ['Ausschreibung & Vergabe','tender','Ausschreibungen','erp_tenders55','Angebote','bids'],
+  ['Finanzwesen','wallet','Rechnungen','finance_review approval_review finance erp_control','Buchhaltung','erp_lab_journal erp_expenses erp_finance_plan'],
+  ['Dokumente & Verträge','folder','Ablage','erp_documents contracts_review','Vorlagen','erp_templates erp_receipt_settings'],
+  ['Marketing & Wachstum','megaphone','Kampagnen und Anzeigen','erp_marketing'],
+  ['Team & Organisation','team','Mitarbeitende','r26_people r26_team team files','Organisation','erp_hr erp_organisations'],
+  ['Analyse & Controlling','chart','Berichte','erp_reports erp_cp','Steuerung','erp_business overview'],
+  ['Gewerkora Assist','assist','Assistenz','erp_assistant erp_ai_test','Abläufe','erp_automation erp_workflows'],
+  ['Wissenszentrum','book','Nachschlagen','r26_help erp_knowledge'],
+  ['Hilfe & Support','support','Unterstützung','erp_support erp_incidents'],
+  ['Systemverwaltung','settings','Konfiguration','erp_studio erp_capacity erp_memberships erp_sources','Sicherheit und Betrieb','privacy_review readiness erp_dev']
+ ]
+ const label=(el,key,title)=>{
+  el.querySelector('.gw-app-icon')?.remove()
+  el.insertAdjacentHTML('afterbegin',f141Icon(key))
+  el.querySelector('.gw-side-label').textContent=title
+  el.title=title;el.setAttribute('aria-label',title)
  }
- // Consolidate only the already authorised owner links. Keep the staff list separate.
+ const items=new Map(links.map(row=>[row.firstElementChild.dataset.id||row.firstElementChild.dataset.w110,row]))
+ function take(ids){
+  return ids.split(' ').map(id=>{const el=items.get(id);items.delete(id);return el}).filter(Boolean)
+ }
  if(!staff){
-  const sections=new Map(groups.map(d=>[d.dataset.gwGroup,[...d.querySelectorAll('.g90-link')]]))
-  const layout=[
-   ['Mein Arbeitsplatz',['Kommunikation','Hilfe & Wissen']],
-   ['Tagesgeschäft',['Tagesgeschäft','Ausschreibung & Vergabe']],
-   ['Verwaltung',['Kunden & Betriebe','Dokumente & Verträge','Team & Rechte']],
-   ['Auswertung',['Finanzen','Marketing & Auswertung']],
-   ['System',['KI & Automatisierung','Einstellungen','Weitere Apps']]
-  ]
   const dashboard=list.querySelector('[data-id=erp_dashboard]')
-  dashboard.title='Unternehmensübersicht'
-  dashboard.querySelector('.gw-side-label').textContent='Dashboard'
-  const personal=[list.querySelector('[data-id=erp_home]'),list.querySelector('[data-id=erp_search]')]
-  for(const d of groups)d.remove()
-  groups=layout.map(([title,names],i)=>{
-   const d=document.createElement('details')
-   d.className='gw-side-group'
-   d.dataset.gwGroup=title
-   d.innerHTML='<summary></summary>'
-   d.sections=[]
-   if(!i)d.sections.push(['Meine Übersicht',personal])
-   if(i===layout.length-1)names.push(...[...sections.keys()].filter(k=>!names.includes(k)))
-   for(const name of names){
-    const items=sections.get(name)||[]
-    sections.delete(name)
-    if(!items.length)continue
-    if(name==='Tagesgeschäft'){
-     const [a,b,ids]=split[name]
-     const calendar=items.filter(row=>ids.split(' ').includes(row.firstElementChild.dataset.id||row.firstElementChild.dataset.w110))
-     d.sections.push([a,items.filter(r=>!calendar.includes(r))],[b,calendar])
-    }else d.sections.push([name,items])
-   }
-   for(const [,items] of d.sections)d.append(...items)
-   list.append(d)
-   return d
-  })
- }
+  label(dashboard,'home','Unternehmenscockpit')
+  const [alerts]=take('notifications')
+  if(alerts){label(alerts.firstElementChild,'bell','Mitteilungen');history.parentElement.after(alerts)}
+  items.set('apps',list.querySelector('[data-id=erp_home]'))
+  items.set('global',list.querySelector('[data-id=erp_search]'))
+  layout[0].push('Arbeitsbereich','apps global')
+ }else label(list.querySelector('[data-id=home]'),'home','Meine Apps')
+ layout.push(['Mein Konto','user','Konto',staff?'r26_profile':'security_review'])
+ for(const d of groups)d.remove()
+ const dock=new Set(['Gewerkora Assist','Wissenszentrum','Hilfe & Support','Systemverwaltung','Mein Konto'])
+ groups=layout.map(([title,icon,...parts])=>{
+  const d=document.createElement('details')
+  d.className='gw-side-group'
+  d.dataset.gwGroup=title
+  d.innerHTML='<summary></summary>'
+  d.sections=[];d.icon141=icon
+  for(let i=0;i<parts.length;i+=2)d.sections.push([parts[i],take(parts[i+1])])
+  if(title==='Mein Konto'){
+   if(items.size)d.sections.push(['Weitere Apps',[...items.values()]])
+   d.sections.push(['Darstellung & Sitzung',controls])
+  }
+  for(const [,rows] of d.sections)d.append(...rows)
+  ;(dock.has(title)?footer:list).append(d)
+  return d
+ })
  groups.forEach((d,i)=>{
   const name=d.dataset.gwGroup,rows=[...d.querySelectorAll('.g90-link')]
-  const panel=decorate(d,name,'',colors[i%colors.length])
-  const [a,b,ids]=split[name]||[]
-  const second=ids?rows.filter(r=>ids.split(' ').includes(r.firstElementChild.dataset.id||r.firstElementChild.dataset.w110)):rows.slice(Math.ceil(rows.length/2))
-  if(d.sections){
-   for(const [heading,items] of d.sections)section(panel,heading,items)
-   if(panel.querySelector('.active'))d.classList.add('f120-active')
-  }else{
-   section(panel,a,rows.filter(r=>!second.includes(r)))
-   section(panel,b,second)
+  const panel=decorate(d,name,d.icon141)
+  for(const [heading,items] of d.sections)section(panel,heading,items)
+  if(panel.querySelector('.active'))d.classList.add('f120-active')
+  if(!staff&&name==='Auftragssteuerung'){
+   const box=document.createElement('div')
+   box.className='quick141'
+   box.innerHTML=opButton('+ Anfrage','gw_manual_open','inquiry',true)+opButton('+ Auftrag','gw_manual_open','order',true)
+   panel.append(box)
   }
-  if(rows.some(r=>r.querySelector('.active')))d.classList.add('f120-active')
   if(rows.some(r=>r.querySelector('[data-w110=dates]'))){
    const add=document.createElement('button')
    add.type='button';add.className='f120-add';add.textContent='+ Termin anlegen'
@@ -166,10 +221,17 @@ function f120Bind(side,staff){
  if(!staff)list.querySelector("[data-id=erp_search]").title="Globale Suche · Strg + K"
  side.querySelector(".gw-side-head button").title="Menü umschalten · Strg + B"
  work.classList.add('f120-work')
+ if(staff)r90Last=[erpStaffPage,...r90Last.filter(k=>k!==erpStaffPage)].slice(0,5)
  side.f120={close,place,search:()=>search.parentElement.firstChild.click(),active:()=>current}
- list.onscroll=place
- list.addEventListener('click',e=>{
-  if(e.target.closest('.gw-side-link,.w110-badge'))close()
+ const reduce=document.createElement('button')
+ reduce.type='button';reduce.className='gw-side-link reduce141';reduce.dataset.action='gw_sidebar_toggle'
+ reduce.title=gwSidebarCollapsed&&!gwSidebarMobileOpen?'Navigation erweitern':'Navigation reduzieren'
+ reduce.setAttribute('aria-label',reduce.title)
+ reduce.innerHTML=f141Icon('collapse')+'<span class="gw-side-label">'+reduce.title+'</span>'
+ footer.append(reduce)
+ list.onscroll=footer.onscroll=place
+ for(const area of [list,footer])area.addEventListener('click',e=>{
+  if(e.target.closest('.gw-side-link,.w110-badge,.quick141 button'))close()
  },true)
  w110Paint()
 }
