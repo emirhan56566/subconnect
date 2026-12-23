@@ -70,7 +70,11 @@ function b140Render(){
  const field=(k,label,type='number')=>'<label>'+label+'<input data-f140="'+k+'" type="'+type+'" '+(type==='date'?'max="'+day+'"':'min="0" step="any"')+' value="'+e(f[k])+'"></label>'
  const top='<div class="b140-top"><div><small>GESCHÄFTSFÜHRUNG · R140</small><h1>Unternehmensübersicht</h1></div><div>'+note('Stand '+s.stamp+' Uhr · Berlin')+app('Aktualisieren','erp_dashboard')+'</div></div>'
  const jobs=db?.hub?.cases
- if(!Array.isArray(jobs))return top+'<p role="alert">Unternehmensdaten fehlen. Inhabersitzung prüfen und erneut laden.</p>'
+ const navigation='<nav aria-label="Dashboardansichten">'+b140Tabs.map((t,i)=>action('tab:'+i,e(t),'aria-pressed="'+(i===tab)+'"')).join('')+'</nav>'
+ if(!Array.isArray(jobs)){
+  const routes=['erp_home','approval_review','erp_pipeline','orders','r26_team','erp_marketing','erp_directory','erp_reports']
+  return top+navigation+'<article><h2>'+e(b140Tabs[tab])+'</h2><p role="alert">Unternehmensdaten fehlen. Die Abfrage der Betriebsdaten ist fehlgeschlagen. Bitte aktualisieren oder die Inhabersitzung prüfen.</p>'+app('Erneut laden','erp_dashboard')+app('Bereich direkt öffnen',routes[tab])+app('Zugang prüfen','security_review')+'</article>'
+ }
  const members=db.members||[],records=(db.records||[]).filter(x=>x.data&&x.data.state!=='Verworfen')
  const options=k=>[['','Alle'],...[...new Set(jobs.map(j=>j[k]).filter(Boolean))].sort().map(v=>[v,k==='sector'?t(v):v])]
  if(f.region&&!jobs.some(j=>j.region===f.region))f.region=''
@@ -79,7 +83,7 @@ function b140Render(){
  const advanced=f.region||f.sector||f.person
  const filters='<div class="b140-tools">'+select('unit','Zeitraum',['Heute','Woche','Monat','Quartal','Jahr','Individuell'])+(f.unit==='Individuell'?field('from','Von','date')+field('to','Bis','date'):'')+select('compare','Vergleich',['Vorperiode','Vorjahr'])+
  select('region','Region',options('region'))+select('sector','Gewerk',options('sector'))+select('person','Zuständig',[['','Alle'],...members.map(m=>[m.uid,m.name])])+action('clear','Zurücksetzen')+'</div>'
- const bar=top+'<nav aria-label="Dashboardansichten">'+b140Tabs.map((t,i)=>action('tab:'+i,e(t),'aria-pressed="'+(i===tab)+'"')).join('')+'</nav>'+filters
+ const bar=top+navigation+filters
  const range=b140Period(day,f)
  if(!range)return bar+'<p role="alert">Bitte einen gültigen Zeitraum bis einschließlich heute wählen.</p>'
  const [a,b,c,d]=range,inside=t=>t>=a&&t<=b,before=t=>t>=c&&t<=d

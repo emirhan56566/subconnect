@@ -1,7 +1,7 @@
 ;/* R111–120. Reuse the role-specific app buttons and counter sources. */
 function f120Bind(side,staff){
  const list=side.querySelector('.gw-side-list')
- const groups=[...list.querySelectorAll('details')]
+ let groups=[...list.querySelectorAll('details')]
  const links=[...list.querySelectorAll('details .g90-link')]
  const finder=list.querySelector('.g90-finder')
  const pins=list.querySelector('.g90-pins')
@@ -78,7 +78,7 @@ function f120Bind(side,staff){
  const results=search.lastElementChild
  input.oninput=()=>{
   const q=input.value.trim().toLocaleLowerCase('de')
-  const rows=links.filter(row=>(row.closest('details').dataset.gwGroup+' '+row.firstElementChild.textContent).toLocaleLowerCase('de').includes(q))
+  const rows=links.filter(row=>(row.closest('details').dataset.gwGroup+' '+(row.parentElement.querySelector('strong')?.textContent||'')+' '+row.firstElementChild.textContent).toLocaleLowerCase('de').includes(q))
   results.replaceChildren()
   if(rows.length)section(search,'',rows.map(row=>row.cloneNode(true)))
   else results.textContent='Keine passende App gefunden.'
@@ -100,13 +100,56 @@ function f120Bind(side,staff){
   'Meine Arbeit':['Aufträge','Planung','due calendar dates late'],
   'Team & Rechte':['Mitarbeiter','Organisation','team erp_hr erp_time erp_organisations']
  }
+ // Consolidate only the already authorised owner links. Keep the staff list separate.
+ if(!staff){
+  const sections=new Map(groups.map(d=>[d.dataset.gwGroup,[...d.querySelectorAll('.g90-link')]]))
+  const layout=[
+   ['Mein Arbeitsplatz',['Kommunikation','Hilfe & Wissen']],
+   ['Tagesgeschäft',['Tagesgeschäft','Ausschreibung & Vergabe']],
+   ['Verwaltung',['Kunden & Betriebe','Dokumente & Verträge','Team & Rechte']],
+   ['Auswertung',['Finanzen','Marketing & Auswertung']],
+   ['System',['KI & Automatisierung','Einstellungen','Weitere Apps']]
+  ]
+  const dashboard=list.querySelector('[data-id=erp_dashboard]')
+  dashboard.title='Unternehmensübersicht'
+  dashboard.querySelector('.gw-side-label').textContent='Dashboard'
+  const personal=[list.querySelector('[data-id=erp_home]'),list.querySelector('[data-id=erp_search]')]
+  for(const d of groups)d.remove()
+  groups=layout.map(([title,names],i)=>{
+   const d=document.createElement('details')
+   d.className='gw-side-group'
+   d.dataset.gwGroup=title
+   d.innerHTML='<summary></summary>'
+   d.sections=[]
+   if(!i)d.sections.push(['Meine Übersicht',personal])
+   if(i===layout.length-1)names.push(...[...sections.keys()].filter(k=>!names.includes(k)))
+   for(const name of names){
+    const items=sections.get(name)||[]
+    sections.delete(name)
+    if(!items.length)continue
+    if(name==='Tagesgeschäft'){
+     const [a,b,ids]=split[name]
+     const calendar=items.filter(row=>ids.split(' ').includes(row.firstElementChild.dataset.id||row.firstElementChild.dataset.w110))
+     d.sections.push([a,items.filter(r=>!calendar.includes(r))],[b,calendar])
+    }else d.sections.push([name,items])
+   }
+   for(const [,items] of d.sections)d.append(...items)
+   list.append(d)
+   return d
+  })
+ }
  groups.forEach((d,i)=>{
   const name=d.dataset.gwGroup,rows=[...d.querySelectorAll('.g90-link')]
   const panel=decorate(d,name,'',colors[i%colors.length])
   const [a,b,ids]=split[name]||[]
   const second=ids?rows.filter(r=>ids.split(' ').includes(r.firstElementChild.dataset.id||r.firstElementChild.dataset.w110)):rows.slice(Math.ceil(rows.length/2))
-  section(panel,a,rows.filter(r=>!second.includes(r)))
-  section(panel,b,second)
+  if(d.sections){
+   for(const [heading,items] of d.sections)section(panel,heading,items)
+   if(panel.querySelector('.active'))d.classList.add('f120-active')
+  }else{
+   section(panel,a,rows.filter(r=>!second.includes(r)))
+   section(panel,b,second)
+  }
   if(rows.some(r=>r.querySelector('.active')))d.classList.add('f120-active')
   if(rows.some(r=>r.querySelector('[data-w110=dates]'))){
    const add=document.createElement('button')
