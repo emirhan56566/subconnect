@@ -89,6 +89,10 @@ def scope_view(c,actor,role,owner,case,code,ops,tables):
 
 def call(token,jobid,op,d,api=rpc):
     actor,role,owner,case,code,ops,tables=context(token,jobid,api)
+    if op in ('zoho161','ted161'):
+        if not owner or jobid or d:raise PermissionError
+        import connect161
+        return connect161.sync(op,store,DB,g)
     data=dict(d)
     if op not in ops and op not in ('download','snapshot'):raise PermissionError
     if 'job' in data and code!=data['job']:raise PermissionError

@@ -1,4 +1,11 @@
 ;(()=>{
+const endpoint161=()=>['https://gewerkora-staging.onrender.com','https://gewerkora.com','https://www.gewerkora.com'].includes(location.origin)?'https://gewerkora-erp-staging.onrender.com/erp-api':'/erp-api'
+async function analyse161(text){
+ const res=await fetch(endpoint161(),{method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({job:'',op:'analysis',data:{text}})})
+ const answer=await res.json()
+ if(!res.ok||!answer.ok)throw Error(answer.error||'ERP-Analyse derzeit nicht erreichbar.')
+ return answer.ok
+}
 const esc55=x=>esc(String(x??'')),day55=()=>berlinDate()
 const rpc55=(p_op,p_data={})=>rpc29('gw_tender55',{p_op,p_data})
 const euro55=n=>(Number(n)/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'})
@@ -50,7 +57,8 @@ class Bidder55 extends Base55{
  if(!next.enabled){this.shell('','Zugriff ausgesetzt.');clearInterval(this.poll);return}
  const fresh=next.items.filter(x=>x.state==='Offen'&&!this.d.items.some(y=>y.id===x.id)).length
  const out=this.querySelector('[data-fresh]')
- if(out)out.innerHTML=fresh?esc55(fresh+' neue Einladungen im Testportal. ')+btn55('refreshBids','Anzeigen'):''
+ const due=next.items.filter(x=>x.state==='Offen'&&x.deadline>=day55()&&x.deadline<=date55(2)).length
+ if(out)out.innerHTML=(due?esc55(due+' Abgaben innerhalb von zwei Tagen. '):'')+(fresh?esc55(fresh+' neue Einladungen im Testportal. ')+btn55('refreshBids','Anzeigen'):'')
  }catch{this.shell('','Sitzung oder Zugriff prüfen und Seite neu laden.');clearInterval(this.poll)}}
 
  async load(msg=''){
@@ -58,7 +66,7 @@ class Bidder55 extends Base55{
  const d=await rpc55('portal');this.d=d
  if(!d)return
  const body=!d.request?form55('request',grid55(field55('company','Firma')+field55('trade','Gewerk')+field55('region','Ort'))+ack55('Fiktives Firmenprofil zur internen Prüfung einreichen.'),'Zugang beantragen'):
- d.enabled?'<p>'+esc55(d.company)+' · '+d.items.filter(x=>x.state==='Offen').length+' offene Einladungen</p>'+d.items.map(bidderCard55).join(''):'<p>Antrag gespeichert. Die Freigabe durch den Inhaber steht aus oder ist ausgesetzt.</p>'
+ d.enabled?'<gw-partner161></gw-partner161><p>'+esc55(d.company)+' · '+d.items.filter(x=>x.state==='Offen').length+' offene Einladungen</p>'+d.items.map(bidderCard55).join(''):'<p>Antrag gespeichert. Die Freigabe durch den Inhaber steht aus oder ist ausgesetzt.</p>'
  this.shell('<div data-fresh aria-live="polite"></div><details '+(d.enabled||msg?'open':'')+'><summary>Fachbetriebsportal · Testbetrieb</summary><p>Nur fiktive Daten. Angebote sind unverbindlich.</p>'+body+'</details>',msg)
  for(const f of this.querySelectorAll('[data-op=bid]')){
  const old=pending.get(f.dataset.id)
@@ -114,7 +122,7 @@ function lines55(rows){
  })
 }
 // R49. Explain each exclusion. A matching place is not a distance estimate.
-function rank55(partners,trade,region,day){
+function rank55(partners,trade,region,day,pool=[]){
  return partners.map(p=>{
  const reasons=[]
  if(!p.account)reasons.push('Kein Konto')
@@ -122,8 +130,10 @@ function rank55(partners,trade,region,day){
  if(!(p.valid>=day))reasons.push('Nachweis abgelaufen')
  if(!(+p.slots>0))reasons.push('Keine Kapazität')
  if(!String(p.trade).split(',').some(t=>key55(t)===key55(trade)))reasons.push('Anderes Gewerk')
- return {...p,reasons,local:key55(p.region)===key55(region)}
- }).sort((a,b)=>a.reasons.length-b.reasons.length||Number(b.local)-Number(a.local)||b.slots-a.slots)
+ const test=pool.find(x=>x.pid===p.partner),local=key55(p.region)===key55(region)
+ const score=(local?45:0)+Math.min(5,+p.slots)*5+(test?.free?15:0)+Number(test?.stars||0)*3
+ return {...p,reasons,local,score}
+ }).sort((a,b)=>a.reasons.length-b.reasons.length||b.score-a.score||b.slots-a.slots)
 }
 function parsePrice55(s){
  if(!/^\d{1,7}(?:[.,]\d{1,2})?$/.test(s)||Number(s.replace(',','.'))<=0)throw Error('Alle Einzelpreise in Euro angeben, höchstens zwei Nachkommastellen.')
@@ -132,8 +142,9 @@ function parsePrice55(s){
 const sum55=(lines,prices)=>lines.reduce((s,l,i)=>s+Math.floor((Math.round(l.qty*1000)*prices[i]+500)/1000),0)
 function bidderCard55(x){
  const pending=x.state==='Offen'
+ const urgent=pending&&x.deadline>=day55()&&x.deadline<=date55(2)
  const rows=x.lines.map((l,i)=>row55((i+1)+'. '+l.name,l.qty+' '+l.unit,pending?field55('p'+i,'Brutto je Einheit (€)','','text','inputmode="decimal" maxlength="10"'):x.prices?euro55(x.prices[i]):'')).join('')
- return card55(x.title,row55(x.trade+' · '+x.region,'Abgabe bis '+x.deadline+' · '+x.state,(pending&&!x.seen?btn55('seen','Gelesen',x.id):'')+btn55('bidpdf','LV als PDF',x.id))+
+ return card55(x.title,(urgent?'<strong>Erinnerung · Frist in höchstens zwei Tagen</strong>':'')+row55(x.trade+' · '+x.region,'Abgabe bis '+x.deadline+' · '+x.state,(pending&&!x.seen?btn55('seen','Gelesen',x.id):'')+btn55('bidpdf','LV als PDF',x.id))+
  (pending?form55('bid',rows+'<p data-total aria-live="polite">Noch nicht vollständig</p>'+field55('valid','Angebot gültig bis',x.deadline,'date','min="'+esc55(x.deadline)+'"')+ack55('Bruttopreise und Mengen geprüft. Einmalige Testabgabe.'),'Testangebot abgeben',x.id)+btn55('decline','Absagen',x.id):rows+(x.total?row55('Summe',euro55(x.total)+' · gültig bis '+x.valid):'')))
 }
 Bidder55.prototype.connectedCallback=function(){
@@ -143,6 +154,16 @@ Bidder55.prototype.connectedCallback=function(){
  const t=this.d.items.find(x=>x.id===f.dataset.id),out=f.querySelector('[data-total]')
  try{out.textContent='Gesamt brutto · '+euro55(sum55(t.lines,t.lines.map((_,i)=>parsePrice55(f.elements['p'+i].value))))}catch{out.textContent='Noch nicht vollständig'}}}
 customElements.define('gw-bidder55',Bidder55)
+function quality161(t,day,pool){
+ const rows=t.bids.filter(b=>b.state==='Angebot'&&b.valid>=day&&b.total>0&&b.prices?.length===t.lines.length&&b.prices.every(n=>Number.isSafeInteger(n)&&n>=0))
+ const floor=Math.min(...rows.map(b=>b.total))
+ const scores=rows.map(b=>{
+ const record=pool.find(p=>p.pid===b.partner),stars=record?.stars
+ const price=Math.round(70*floor/b.total)
+ return [b.name,price,stars==null?'unbewertet':stars,stars==null?'offen':Math.round(price+6*stars)]
+ })
+ return table55([['Gültige Angebote','Preis / 70','Testqualität / 5','Gesamt / 100'],...scores.sort((a,b)=>(Number(b[3])||0)-(Number(a[3])||0))])+'<p>Preis relativ zum günstigsten vollständigen Angebot. Ohne Bewertung kein Gesamtwert. Keine automatische Vergabe.</p>'
+}
 function matrix55(t,day){
  const offers=(t.bids||[]).filter(x=>x.state==='Angebot').sort((a,b)=>Number(a.valid<day)-Number(b.valid<day)||a.total-b.total)
  return [['Pos.','Leistung','Menge','Einheit',...offers.map(x=>x.name+' · EP brutto EUR')],...t.lines.map((l,i)=>[i+1,l.name,l.qty,l.unit,...offers.map(x=>x.prices[i]/100)]),['','Gesamt brutto EUR','','',...offers.map(x=>x.total/100)],['','Gültig bis','','',...offers.map(x=>x.valid+(x.valid<day?' · abgelaufen':''))]]
@@ -162,7 +183,7 @@ function prices55(lots,day){
  if(!old||Date.parse(old.time)<Date.parse(b.answered))g.prices.set(b.partner,{time:b.answered,value:Number(b.prices[i])})})}
  return [...groups.values()].map(({prices,...meta})=>{
  const a=[...prices.values()].map(x=>x.value).sort((a,b)=>a-b),n=a.length
- return {...meta,n,median:n>=3?Math.round((a[Math.floor(n/2)]+a[Math.floor((n-1)/2)])/2):null}})
+ return {...meta,n,low:n>=3?a[0]:null,high:n>=3?a[n-1]:null,median:n>=3?Math.round((a[Math.floor(n/2)]+a[Math.floor((n-1)/2)])/2):null}})
 }
 function estimate55(lines,trade,region,samples){
  return lines.map(l=>{
@@ -194,9 +215,11 @@ function stats55(d){
 const pages55={home:'Übersicht',partners:'Fachbetriebe',draft:'Ausschreiben',lots:'Preisspiegel',prices:'Preisarchiv',compare:'Cosuno-Vergleich'}
 class Tender55 extends Base55{
  async load(msg=''){
- this.d=await rpc55('overview');this.page||='home';this.draw(msg)}
+ this.d=await rpc55('overview')
+ try{this.pool161=await rpc29('gw_flow161',{op:'pool',p:{}})}catch{this.pool161=[]}
+ this.page||='home';this.draw(msg)}
  draw(msg=''){
- this.shell('<header class="t-head"><div><small>GEWERKORA · R55 · TESTUMGEBUNG</small><h2>Ausschreibungszentrale</h2></div>'+btn55('refresh','Aktualisieren')+'</header><div class="t-tabs">'+Object.entries(pages55).map(([k,t])=>k===this.page?'<strong>'+t+'</strong>':btn55('page',t,k)).join('')+'</div><section data-body>'+this[this.page]()+'</section>',msg)
+ this.shell('<header class="t-head"><div><small>GEWERKORA · R161 · TESTUMGEBUNG</small><h2>Ausschreibungszentrale</h2></div>'+btn55('refresh','Aktualisieren')+'</header><div class="t-tabs">'+Object.entries(pages55).map(([k,t])=>k===this.page?'<strong>'+t+'</strong>':btn55('page',t,k)).join('')+'</div><section data-body>'+this[this.page]()+'</section>',msg)
  this.oninput=e=>{
  const n=e.target.name
  if(n==='filter'){this.querySelector('[data-firms]').innerHTML=this.firms(e.target.value)}
@@ -213,6 +236,7 @@ class Tender55 extends Base55{
  return grid55(stats55(d).map(([t,v])=>'<div class="t-stat">'+esc55(t)+'<strong>'+esc55(v)+'</strong></div>').join(''))+
  card55('Heute prüfen',row55('Neue Zugangsanträge',d.requests.length+' warten auf Zuordnung',btn55('page','Konten prüfen','partners'))+row55('Ausschreibungen in der Frist',n+' aktiv · nur interne Testeinladungen',btn55('page','Angebote prüfen','lots'))+
  row55('Neue Ausschreibung','Testakte wählen, LV prüfen und geeignete Bieter auswählen.',btn55('page','Entwurf starten','draft')))+
+ card55('Regionale Kapazitäten · Testportal',table55([['Betrieb','Gewerk','Region','Freie Plätze','Testbewertung'],...(this.pool161||[]).filter(p=>p.free>0).map(p=>[p.display,p.trade,p.region,p.free,p.stars??'offen'])])+'<p>Freie, im Portal gemeldete Bereitschaften. Keine garantierte Annahme.</p>')+
  card55('Netzwerkentwicklung',table55([['Gewerk','Betriebe','Verknüpft','Mit Angebot'],...this.growth()])+btn55('growth','Excel-Bericht')+'<p>Kommagetrennte Gewerke können in mehreren Gruppen erscheinen. Einladungen und Antworten zählen über alle nicht zurückgezogenen Ausschreibungen.</p>')}
  growth(){
  const groups=new Map(),active=new Set(this.d.lots.flatMap(x=>x.bids||[]).filter(b=>b.state==='Angebot').map(x=>x.partner))
@@ -237,24 +261,24 @@ class Tender55 extends Base55{
  return form55('publish',card55('1 · Projekt und Anfrage',select55('job','Interne Testakte',this.d.jobs.map(j=>[j.id,j.title+' · '+j.region]))+
  grid55(field55('title','Freigegebener Projekttitel')+field55('region','Ausführungsort')+select55('trade','Gewerk',homeTradeInfo.map(x=>[x[0],x[0]]))+field55('deadline','Abgabefrist · Berlin',date55(14),'date','min="'+day55()+'"'))+
  '<label>Interne Beschreibung · bleibt im Entwurf<textarea name="notes" rows="4" maxlength="8000"></textarea></label><p>Nur anonymisierte Testdaten. Lokale Modellanalyse setzt ein bereits installiertes, deutschsprachiges Gerätemodell voraus. Kein externer Dienst.</p>'+
- btn55('needs','Anfrage prüfen')+btn55('availability','Geräte-KI prüfen')+btn55('ai','Lokalen KI-Entwurf erstellen')+'<div data-questions></div>')+
+ btn55('needs','Anfrage prüfen')+btn55('availability','Geräte-KI prüfen')+btn55('ai','Geräte-KI')+btn55('server161','ERP-Analyse & LV-Entwurf')+'<div data-questions></div>')+
  card55('2 · Leistungsverzeichnis','<p>Alle Positionen und Mengen einzeln prüfen. Texte des LV werden für die ausgewählten Bieter sichtbar.</p>'+btn55('template','Gewerkevorlage')+
  '<label>PDF, Bild, Positionsdatei, TXT oder GAEB XML X83/X84 · vereinfachter Positionsimport<input type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.txt,.x83,.x84,.xml,.json"></label>'+btn55('read','Datei übernehmen')+'<div data-lines>'+this.line()+'</div>'+btn55('add','Position ergänzen')+btn55('estimate','Preisbasis prüfen')+'<div data-estimate></div>')+
- card55('3 · Bieterkreis','<p>Nur zugeordnete, geprüfte Testkonten mit Kapazität und passendem Gewerk. Gleicher Ort wird bevorzugt.</p><div data-match></div>')+
+ card55('3 · Bieterkreis','<p>Nur zugeordnete, geprüfte Testkonten mit Kapazität und passendem Gewerk. Ort bis 45, Plätze bis 25, Bereitschaft 15 und Testbewertung bis 15 Punkte. Fehlende Bewertungen zählen als 0.</p><div data-match></div>')+
  card55('4 · Freigabe',btn55('previewLot','Bietervorschau')+'<div data-preview></div>'+ack55('Vorschau, Mengen, Bieter und Frist geprüft. Keine privaten Daten. Keine echte Vergabe.')),'Im Testportal bereitstellen')}
  line(x={}){
  const units=x.unit&&!units55.includes(x.unit)?['',...units55]:units55
  return '<div class="t-line">'+field55('name','Leistung',x.name||'','text','minlength="3" maxlength="150"')+field55('qty','Menge',x.qty||'','text','inputmode="decimal"')+'<label>Einheit<select name="unit" required>'+units.map(u=>'<option '+(u===x.unit?'selected':'')+' value="'+u+'">'+(u||'Prüfen')+'</option>').join('')+'</select></label><button type="button" data-remove aria-label="Position entfernen">×</button></div>'}
  candidates(){
  const f=this.querySelector('[data-op=publish]'),v=f.elements
- f.querySelector('[data-match]').innerHTML=rank55(this.d.partners,v.trade.value,v.region.value,day55()).map(p=>'<label class="t-check"><input type="checkbox" name="partners" value="'+esc55(p.partner)+'" '+(p.reasons.length?'disabled':'')+'>'+esc55(p.name+' · '+p.region+' · '+(p.reasons.join(', ')||(p.local?'Gleicher Ort · ':'')+p.slots+' Plätze'))+'</label>').join('')||'Noch keine Betriebe im Verzeichnis.'}
+ f.querySelector('[data-match]').innerHTML=rank55(this.d.partners,v.trade.value,v.region.value,day55(),this.pool161).map(p=>'<label class="t-check"><input type="checkbox" name="partners" value="'+esc55(p.partner)+'" '+(p.reasons.length?'disabled':'')+'>'+esc55(p.name+' · '+p.region+' · '+(p.reasons.join(', ')||(p.local?'Gleicher Ort · ':'')+p.slots+' Plätze · '+p.score+'/100'))+'</label>').join('')||'Noch keine Betriebe im Verzeichnis.'}
  lots(){
  return this.d.lots.map(t=>card55(t.title,row55(t.trade+' · '+t.region,(t.cancelled?'Zurückgezogen · ':'')+'Abgabe bis '+t.deadline,btn55('xls','Excel',t.id)+btn55('pdf','LV-PDF',t.id)+(!t.cancelled&&!t.bids.some(b=>b.state==='Angebot')?btn55('cancel','Zurückziehen',t.id):''))+
  t.bids.map(b=>row55(b.name,b.state==='Offen'?(t.cancelled?'Zurückgezogen':t.deadline<day55()?'Abgelaufen':b.seen?'Gelesen':'Eingeladen'):b.state,b.total?esc55(euro55(b.total)+' · '+(b.valid<day55()?'Abgelaufen':'Gültig bis '+b.valid)):'')).join('')+
- (t.bids.some(b=>b.state==='Angebot')?table55(matrix55(t,day55()))+'<small>Bruttopreise nach Gesamtsumme, gültige Angebote zuerst. Keine automatische Vergabe.</small>':''))).join('')||card55('Preisspiegel','Noch keine Ausschreibung gespeichert.')}
+ (t.bids.some(b=>b.state==='Angebot')?table55(matrix55(t,day55()))+quality161(t,day55(),this.pool161||[])+'<small>Bruttopreise nach Gesamtsumme, gültige Angebote zuerst. Keine automatische Vergabe.</small>':''))).join('')||card55('Preisspiegel','Noch keine Ausschreibung gespeichert.')}
  prices(){
  const rows=prices55(this.d.lots,day55())
- return card55('Interne Referenzpreise','<p>Nur Testangebote der letzten 365 Tage. Je Betrieb zählt der letzte Preis bei identischem Gewerk, Ort, Positionstext und Einheit. Ab drei Betrieben erscheint der Median. Keine Marktpreisgarantie.</p>'+table55([['Gewerk','Ort','Position','Einheit','Betriebe','Median brutto'],...rows.map(x=>[x.trade,x.region,x.name,x.unit,x.n,x.median?euro55(x.median):'Zu wenig Daten'])]))}
+ return card55('Interne Referenzpreise','<p>Nur Testangebote der letzten 365 Tage. Je Betrieb zählt der letzte Preis bei identischem Gewerk, Ort, Positionstext und Einheit. Ab drei Betrieben erscheint der Median. Keine Marktpreisgarantie.</p>'+table55([['Gewerk','Ort','Position','Einheit','Betriebe','Median brutto','Spanne','Menge × Median'],...rows.map(x=>[x.trade,x.region,x.name,x.unit,x.n,x.median?euro55(x.median):'Zu wenig Daten',x.n>=3?euro55(x.low)+' – '+euro55(x.high):'–',x.median&&this.qty161?euro55(Math.round(x.median*this.qty161)):'–'])])+'<label>Menge pro Position zum Testen<input type="number" step="any" min="0" max="1000000" data-qty161 value="'+esc55(this.qty161||'')+'"></label>'+btn55('calc161','Kosten berechnen'))}
  compare(){return card55('Abgleich mit Cosuno · 21.12.2026','<p>Vergleich der öffentlich beschriebenen Funktionen mit der Testversion. Keine direkte Messung in einem Cosuno-Konto.</p>'+table55([['Version','Cosuno','Gewerkora','Einordnung'],...comparison55])+'<p>Quellen beim Anbieter · <a target="_blank" rel="noopener noreferrer" href="https://www.cosuno.com/web/de/funktionen/ausschreiben-und-vergeben">Ausschreibung</a> · <a target="_blank" rel="noopener noreferrer" href="https://www.cosuno.com/web/de/funktionen/cosuno-ki">KI</a> · <a target="_blank" rel="noopener noreferrer" href="https://www.cosuno.com/web/de/funktionen/fuer-fachbetriebe">Fachbetriebe</a></p>')}
  connectedCallback(){
  super.connectedCallback()
@@ -280,9 +304,13 @@ class Tender55 extends Base55{
  if([...this.querySelectorAll('[data-lines] input')].some(x=>x.value)&&!confirm('Bestehende Positionen durch den Entwurf ersetzen?'))return
  this.querySelector('[data-lines]').innerHTML=rows.map(x=>this.line(x)).join('');this.invalidate()}
  async act(a,id){
+ if(a==='calc161'){
+ const n=Number(this.querySelector('[data-qty161]').value)
+ if(!(n>0&&n<=1000000))throw Error('Positive Menge bis 1.000.000 eingeben.')
+ this.qty161=n;this.draw();return}
  if(['refresh','page'].includes(a)){
  if(this.dirty&&!confirm('Ungespeicherten Entwurf verwerfen?'))return
- this.dirty=false;this.preview=null;if(a==='refresh')return this.load()
+ this.dirty=false;this.preview=null; if(a==='refresh')return this.load()
  this.page=id;return this.draw()}
  const f=this.querySelector('[data-op=publish]'),el=f?.elements,part=this.d.partners.find(p=>p.partner===id),lot=this.d.lots.find(t=>t.id===id)
  if(['verify','block','disconnect'].includes(a)){
@@ -306,18 +334,18 @@ class Tender55 extends Base55{
  if(a==='read'){
  const file=el.document.files[0]
  if(file&&/\.(pdf|jpg|jpeg|png|x84)$/i.test(file.name)){
- if(location.hostname==='gewerkora-staging.onrender.com')throw Error('Der R83-Analysedienst ist noch nicht verbunden. Bitte LV-Positionen manuell eingeben.')
+
  if(!file.size||file.size>10000000)throw Error('Maximal 10 MB.')
  questions.textContent='Dokument wird im ERP-Dienst geprüft …'
  const bytes=new Uint8Array(await file.arrayBuffer());let data=''
  for(let i=0;i<bytes.length;i+=16000)data+=String.fromCharCode(...bytes.slice(i,i+16000))
  const gaeb=/\.x84$/i.test(file.name)
- const response=await fetch('/erp-api',{method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({job:'',op:gaeb?'gaeb':'analysis',data:{_file:btoa(data)}})})
+ const response=await fetch(endpoint161(),{method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({job:'',op:gaeb?'gaeb':'analysis',data:{_file:btoa(data)}})})
  const answer=await response.json()
  if(!response.ok||!answer.ok)throw Error(answer.error||'ERP-Analyse nicht verfügbar.')
  if(!this.isConnected||el.document.files[0]!==file)return
  const draft=gaeb?answer.ok:answer.ok.Positionen
- questions.textContent=gaeb?'X84-Entwurf · Preise werden nicht übernommen.':answer.ok.Rückfragen.join(' · ')
+ questions.textContent=gaeb?'X84-Entwurf · Preise werden nicht übernommen.':[...answer.ok.Rückfragen,...(answer.ok.Planangaben||[]).slice(0,8),'Mengen aus Text und OCR, keine geometrische Vermessung.'].join(' · ')
  if(!draft.length)return
  const rows=lines55(draft.map(x=>({...x,unit:({'Stück':'Stk','lfm':'m'})[x.unit]||x.unit})))
  if(confirm(rows.length+' Positionen als Entwurf übernehmen? Vor Freigabe mit dem Original abgleichen.'))this.replaceLines(rows)
@@ -340,6 +368,17 @@ class Tender55 extends Base55{
  const n=needs55(el.notes.value,idx)
  questions.innerHTML=row55('Angaben im Text',n.amounts.join(' · ')||'Keine eindeutige Menge')+row55('Mögliche Gewerke',n.trades.join(' · ')||'Manuell prüfen')+'<ul>'+n.questions.map(q=>'<li>'+esc55(q)+'</li>').join('')+'</ul>';return}
  if(a==='template'){this.replaceLines(template55(idx));return}
+ if(a==='server161'){
+ const original=el.notes.value.trim(),trade=el.trade.value
+ if(original.length<10)throw Error('Mindestens zehn Zeichen Leistungsbeschreibung ergänzen.')
+ const result=await analyse161(original)
+ if(!this.isConnected||this.session!==token||el.notes.value.trim()!==original||el.trade.value!==trade)throw Error('Entwurf wurde geändert. Analyse erneut starten.')
+ const matches=result.Vorschläge.map(x=>x.Gewerk).join(', ')
+ questions.textContent='Gewerkevorschläge: '+matches+' · '+result.Rückfragen.join(' · ')
+ const lines=result.Positionen.map(x=>({...x,unit:({'Stück':'Stk','lfm':'m'})[x.unit]||x.unit}))
+ const draft=lines.length?lines55(lines):template55(idx)
+ if(confirm((lines.length?'Erkannte Mengen':'Keine Mengen erkannt. Vorlage ohne Mengen')+' als Entwurf übernehmen? Bestehende Positionen werden ersetzt.'))this.replaceLines(draft)
+ return}
  if(a==='ai'){
  if(el.notes.value.trim().length<10)throw Error('Beschreibung ergänzen.')
  const text=el.notes.value,trade=el.trade.value

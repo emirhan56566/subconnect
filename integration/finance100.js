@@ -180,7 +180,7 @@ async function f100PDF(d,num,e,original){
  return new Blob([Uint8Array.from(body,c=>c.charCodeAt(0))],{type:'application/pdf'})
 }
 function f100Editor(d,r){
- return '<div data-head>'+f100Groups.map(([title,fields],i)=>'<details '+(i===1?'open':'')+'><summary>'+title+'</summary><div class="f100-grid">'+Object.entries(fields).map(([k,l])=>f100Field(k,l,d[k],['date','due'].includes(k)?'date':['terms','intro','footer','address','destination'].includes(k)?'area':'text')).join('')+'</div>'+(i===0?'<label>Logo (PNG oder JPEG, max. 150 KB)<input type="file" accept="image/png,image/jpeg" data-logo></label>'+f100Btn('delLogo','Logo entfernen','',true):i===3?f100Btn('apply','Provision in erste Position übernehmen'):'')+'</details>').join('')+'<label>Prüfung und Freigabe<select data-field="reviewer"><option value="">Inhaber</option>'+(r.reviewers||[]).map(u=>'<option value="'+esc(u.uid)+'" '+(d.reviewer===u.uid?'selected':'')+'>'+esc(u.display_name)+' · Vier Augen</option>').join('')+'</select></label></div><h3>Rechnungspositionen</h3><div data-lines>'+d.lines.map(f100Line).join('')+'</div><div class="f100-row">'+f100Btn('add','+ Position','',true)+f100Btn('reload','Auftragsdaten übernehmen','',true)+'</div>'
+ return '<div data-head>'+f100Groups.map(([title,fields],i)=>'<details '+(i===1?'open':'')+'><summary>'+title+'</summary><div class="f100-grid">'+Object.entries(fields).map(([k,l])=>f100Field(k,l,d[k],['date','due'].includes(k)?'date':['terms','intro','footer','address','destination'].includes(k)?'area':'text')).join('')+'</div>'+(i===0?'<label>Logo (PNG oder JPEG, max. 150 KB)<input type="file" accept="image/png,image/jpeg" data-logo></label>'+f100Btn('delLogo','Logo entfernen','',true):i===3?f100Btn('tariff','Provisionsstaffel berechnen')+f100Btn('apply','Provision in erste Position übernehmen'):'')+'</details>').join('')+'<label>Prüfung und Freigabe<select data-field="reviewer"><option value="">Inhaber</option>'+(r.reviewers||[]).map(u=>'<option value="'+esc(u.uid)+'" '+(d.reviewer===u.uid?'selected':'')+'>'+esc(u.display_name)+' · Vier Augen</option>').join('')+'</select></label></div><h3>Rechnungspositionen</h3><div data-lines>'+d.lines.map(f100Line).join('')+'</div><div class="f100-row">'+f100Btn('add','+ Position','',true)+f100Btn('reload','Auftragsdaten übernehmen','',true)+'</div>'
 }
 function f100History(r){
  return '<details><summary>Verlauf und Belege ('+r.history.length+')</summary>'+r.history.map(e=>{
@@ -230,6 +230,12 @@ function f100Show(r){
  }else sheet.innerHTML=f100Preview(d,t.num)
  el.addEventListener('input',()=>{if(edit){el.dirty=true;sheet.innerHTML=f100Preview(f100Doc(el),t.num)}})
  el.addEventListener('cancel',e=>{e.preventDefault();el.querySelector('[data-f100=close]').click()})
+ if(edit){
+ const hint=document.createElement('p');hint.setAttribute('role','status');sheet.before(hint)
+ const show=()=>{const v=f100Calc(f100Doc(el)).gross
+ hint.textContent=!r.plan?'Vergütung zuerst in der Akte festlegen.':v===r.plan?'Bruttobetrag stimmt mit dem Vergütungsplan überein.':'Abweichung zum Vergütungsplan: '+f100Money(v-r.plan)+' · Positionen, Steuer und vereinbarte Vergütung vor Einreichung prüfen.'}
+ el.addEventListener('input',show);show()
+ }
  el.showModal()
 }
 document.addEventListener('change',async ev=>{
@@ -290,6 +296,20 @@ document.addEventListener('click',async ev=>{
  if(a==='reload'){
  if(!r.defaults)throw Error('R100 case')
  for(const [k,v] of Object.entries(r.defaults)){const f=el.querySelector('[data-field="'+k+'"]');if(f&&v)f.value=v}
+ input();return
+ }
+ if(a==='tariff'){
+ const amount=el.querySelector('[data-field=base]').value.trim()
+ if(!/^\d{1,9}([,.]\d{1,2})?$/.test(amount))throw Error('R100 input')
+ const cents=Math.round(Number(amount.replace(',','.'))*100)
+ const tariff=await gwCommissionRead(r.job)
+ if(!el.isConnected||amount!==el.querySelector('[data-field=base]').value.trim())return
+ const net=gwCommissionQuote(tariff.anchors,cents)
+ if(net==null){el.querySelector('[data-error100]').textContent='Auftragswert außerhalb der Staffel. Bitte Tarifgrenzen prüfen.';return}
+ const first=el.querySelector('.f100-line')
+ if(!confirm('Tarif '+tariff.id+' · '+f100Money(Number(net))+' netto inkl. Grundgebühr. Erste Position ersetzen? Die vereinbarte Provision bleibt unverändert.'))return
+ for(const [k,v] of Object.entries({title:'Vermittlungsprovision · Tarif '+tariff.id,qty:'1',unit:'Pauschale',price:gwCommissionEu(net),tax:'19'}))first.querySelector('[data-field='+k+']').value=v
+ for(const k of ['fixed','rate'])el.querySelector('[data-field='+k+']').value=''
  input();return
  }
  if(a==='apply'){

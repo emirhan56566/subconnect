@@ -32,17 +32,18 @@ def configure():
     raise RuntimeError('Staging storage unavailable')
 
 def application(env,start):
-    origin=env.get('HTTP_ORIGIN')==ORIGIN
+    origin=env.get('HTTP_ORIGIN')
+    if origin not in (ORIGIN,'https://gewerkora.com','https://www.gewerkora.com'):origin=None
     def reply(status,data=None):
         body=json.dumps(data).encode() if data is not None else b''
         headers=[('Content-Type','application/json'),('Content-Length',str(len(body))),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('Vary','Origin')]
         if origin:
-            headers.extend([('Access-Control-Allow-Origin',ORIGIN),('Access-Control-Allow-Headers','Authorization, Content-Type'),('Access-Control-Allow-Methods','POST, OPTIONS'),('Access-Control-Max-Age','600')])
+            headers.extend([('Access-Control-Allow-Origin',origin),('Access-Control-Allow-Headers','Authorization, Content-Type'),('Access-Control-Allow-Methods','POST, OPTIONS'),('Access-Control-Max-Age','600')])
         start(str(status)+' '+HTTPStatus(status).phrase,headers)
         return [body]
     method,path=env['REQUEST_METHOD'],env['PATH_INFO']
     if path=='/health' and method=='GET':
-        return reply(200,dict(api='R83',ui='R90',mode='test'))
+        return reply(200,dict(api='R83',ui='R161',mode='test'))
     if path!='/erp-api':return reply(404,{})
     if not origin:return reply(403,{})
     if method=='OPTIONS':return reply(204)

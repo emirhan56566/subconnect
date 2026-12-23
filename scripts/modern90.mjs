@@ -27,7 +27,7 @@ export function modern90(input,ui){
   if(!src.includes(a))throw Error('R90: '+a.slice(0,68))
   src=src.replace(a,()=>b)
  }
- change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(['/erp.html','/r141-online.html','/r140-online.html','/r90-online.html'].includes(location.pathname)?'login':'home'):'market'")
+ change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(['/erp.html','/r161-online.html','/r141-online.html','/r140-online.html','/r90-online.html'].includes(location.pathname)?'login':'home'):'market'")
  change("['erp_dashboard','Dashboard','▦','Tagesgeschäft']","['erp_dashboard','Unternehmenscockpit','▦','Meine Zentrale']")
  change("opButton('ERP-Apps','owner_erp_nav')","opButton('Unternehmenscockpit','owner_erp_nav')+opButton('Meine Apps','erp_app','erp_home')")
  change("opButton('Arbeitscockpit','nav','operations')","opButton('Auftragssteuerung','erp_app','cases')")
@@ -42,7 +42,7 @@ export function modern90(input,ui){
  change("render().catch(()=>msg('error',true));",ui+"\nrender().catch(()=>msg('error',true));")
  change("let side=document.getElementById('gw-sidebar');","w110Session(on);r90Session(on);let side=document.getElementById('gw-sidebar');")
  change("const groups=staff?", "const groups=r90Side(staff,row,active);const legacyGroups=staff?")
- change("GEWERKORA<span> ERP</span>","Gewerkora<span> R141</span>")
+ change("GEWERKORA<span> ERP</span>","Gewerkora<span> R161</span>")
  change("side.querySelector('.gw-side-list').scrollTop=y;", "r90BindSide(side);w110Bind(side);f120Bind(side,staff);side.querySelector('.gw-side-list').scrollTop=y;")
  change("if(!used.has(node)&&node.parentNode===root)node.remove();}", "if(!used.has(node)&&node.parentNode===root)node.remove();r90Finish(root)}")
  change("function erpCaseNav(docCount=null){","function erpCaseNav(docCount=null){return r90Nav(docCount)}\nfunction r90OldNav(docCount=null){")

@@ -68,7 +68,7 @@ function b140Render(){
   const [v,t]=Array.isArray(x)?x:[x,x];return '<option value="'+e(v)+'" '+(f[k]===v?'selected':'')+'>'+e(t)+'</option>'
  }).join('')+'</select></label>'
  const field=(k,label,type='number')=>'<label>'+label+'<input data-f140="'+k+'" type="'+type+'" '+(type==='date'?'max="'+day+'"':'min="0" step="any"')+' value="'+e(f[k])+'"></label>'
- const top='<div class="b140-top"><div><small>GESCHÄFTSFÜHRUNG · R141</small><h1>Unternehmenscockpit</h1></div><div>'+note('Stand '+s.stamp+' Uhr · Berlin')+app('Aktualisieren','erp_dashboard')+'</div></div>'
+ const top='<div class="b140-top"><div><small>GESCHÄFTSFÜHRUNG · R161</small><h1>Unternehmenscockpit</h1></div><div>'+note('Stand '+s.stamp+' Uhr · Berlin')+app('Aktualisieren','erp_dashboard')+'</div></div>'
  const jobs=db?.hub?.cases
  const navigation='<nav aria-label="Dashboardansichten">'+b140Tabs.map((t,i)=>action('tab:'+i,e(t),'aria-pressed="'+(i===tab)+'"')).join('')+'</nav>'
  if(!Array.isArray(jobs)){
@@ -186,6 +186,8 @@ function b140Render(){
   const forecast=[30,60,90].map(h=>{
    const results=billsOK&&history.length>=10?b140Forecast(history,pending,h):[],usable=results.filter(x=>x.amount!=null)
    if(tab===2&&usable.length){
+    const focus=usable.slice().sort((x,y)=>y.amount-x.amount).slice(0,5)
+    scenarios.push(row(h+' Tage · aussichtsreiche Akten prüfen',focus.map(x=>x.j),j=>job(j)+note('Gewichteter Belegwert '+money(focus.find(x=>x.j===j).amount)+' · Nächster Schritt: '+(j.next_action||'Rückmeldung einholen'))))
     const base=sum(usable,x=>x.amount)
     scenarios.push('<div class="b140-goal"><b>'+h+' Tage</b>'+note('Vorsichtig '+money(Math.round(base*.8))+' · Basis '+money(base)+' · Optimistisch '+money(Math.round(base*1.2)))+'</div>')
    }
@@ -236,7 +238,9 @@ function b140Render(){
    card('Kanäle',channels.map(([name,ads])=>{
     const ids=new Set(ads.map(x=>x.id)),xs=linked.filter(j=>ids.has(link.get(j.id))),jobs=new Set(xs.map(j=>j.id))
     const v=sum(spend.filter(x=>ids.has(x.ad)),x=>Math.round(x.amount*100)),r=revenue(valid.filter(t=>jobs.has(t.job)))
-    return row(name,xs,job,xs.length+' · '+xs.filter(j=>j.ord).length+' Aufträge')+note('Kosten '+money(v)+' · Testbelege '+money(r)+(advanced?'':' · je Eingang '+money(xs.length?v/xs.length:null)+' · Test-ROAS '+(v&&r!=null?(r/v).toFixed(2)+'×':'–')))
+    const cash161=ledger?.rows?.filter(t=>!t.peer&&jobs.has(t.job)&&t.state==='sent'&&!t.dispute)
+   const received=cash161?sum(cash161,t=>Math.min(+t.paid,+t.gross-Number(t.credit||0))):null
+   return note('Testzahlungen brutto nach Korrekturen '+money(received)+(advanced||received==null?'':' · abzgl. Anzeigenkosten '+money(received-v)))+row(name,xs,job,xs.length+' · '+xs.filter(j=>j.ord).length+' Aufträge')+note('Kosten '+money(v)+' · Testbelege '+money(r)+(advanced?'':' · je Eingang '+money(xs.length?v/xs.length:null)+' · Test-ROAS '+(v&&r!=null?(r/v).toFixed(2)+'×':'–')))
    }).join('')||note('Keine Anzeigen.'),'Testbelege der gewählten Eingänge bis heute. Kosten nur kanalweit, daher Kennzahlen je Euro nur ohne Detailfilter.')
   }
  }
@@ -261,7 +265,8 @@ function b140Render(){
   const x=cards[id]
   return '<article class="'+(s.wide.has(tab+'-'+id)?'wide140':'')+'"><h2>'+e(x.title)+'</h2>'+note(x.desc)+x.body+'</article>'
  }).join('')
- return heading+stats+customize+'<div class="b140-grid">'+(grid||note('Alle Diagramme ausgeblendet. Unter „Ansicht anpassen“ wieder einblenden.'))+'</div>'
+ const priority=tab===0?'<details class="gw161" open><summary>Frühwarnung · nächste Aktionen</summary>'+row('SOS zuerst disponieren',active.filter(x=>x.kind==='sos'))+row('Überfällige Zahlung prüfen',late,bill)+row('Überfällige Aufgaben',tasks,task)+row('Bearbeitung zuweisen',unowned)+row('Kontakt wieder aufnehmen',idle)+note('Aktueller Bestand im gewählten Bereich. Ein Vorgang kann mehrere Hinweise haben.')+'</details>':''
+ return heading+priority+stats+customize+'<div class="b140-grid">'+(grid||note('Alle Diagramme ausgeblendet. Unter „Ansicht anpassen“ wieder einblenden.'))+'</div>'
 }
 function b140Draw(root,keep=''){
  const ids=['.b140-config','.b140-goals'].filter(k=>root.querySelector(k)?.open)

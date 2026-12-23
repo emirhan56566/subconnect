@@ -3,13 +3,14 @@ class Operations81 extends HTMLElement{
  connectedCallback(){
   if(this.shadowRoot)return
   const host=this,root81=this.attachShadow({mode:'open'}),job=this.getAttribute('job')||''
-  const hosted=typeof location!=='undefined'&&location.origin==='https://gewerkora-staging.onrender.com'
+  const hosted=typeof location!=='undefined'&&['https://gewerkora-staging.onrender.com','https://gewerkora.com','https://www.gewerkora.com'].includes(location.origin)
   const endpoint=hosted?'https://gewerkora-erp-staging.onrender.com/erp-api':'/erp-api'
   if(!token||!profile||(profile.owner?!ownerSessionReady:!profile.staff_role||!job)){
    root81.textContent='Anmeldung mit ERP-Berechtigung erforderlich.'
    return
   }
   const originalProfile=profile
+  let auto161=null,busy161=false
   root81.innerHTML=/*LAYOUT*/
   const signal=(this.controller=new AbortController()).signal
   function valid(){return host.isConnected&&!signal.aborted&&profile===originalProfile&&token&&(!profile?.owner||ownerSessionReady)}
@@ -39,6 +40,27 @@ class Operations81 extends HTMLElement{
   function context81(){
    const x=state.context;scope.replaceChildren()
    scope.append(e('strong',job?x.code+' · '+(x.title||'Testakte'):'Unternehmensweite Testdaten'))
+   if(!job&&profile.owner){
+    const cycle=e('button',auto161?'TED-Automatik stoppen':'TED alle 10 Min. bei geöffneter Zentrale')
+    cycle.onclick=()=>{
+     if(auto161){clearInterval(auto161);auto161=null;cycle.textContent='TED alle 10 Min. bei geöffneter Zentrale';return}
+     const sync=async()=>{
+      if(!valid()||document.hidden||busy161)return
+      busy161=true
+      try{const data=await request('ted161',{});if(valid())$('#error').textContent='TED aktualisiert · '+data.geprüft+' geprüft. Zum Anzeigen neu laden.'}
+      catch(err){clearInterval(auto161);auto161=null;if(valid()){$('#error').textContent=err.message;cycle.textContent='TED-Automatik neu starten'}}
+      finally{busy161=false}
+     }
+     auto161=setInterval(sync,600000);signal.addEventListener('abort',()=>clearInterval(auto161),{once:true})
+     cycle.textContent='TED-Automatik stoppen';sync()
+    }
+    scope.append(cycle)
+    for(const [op,title] of [['zoho161','Zoho · Testeingang abrufen'],['ted161','TED · aktuelle Verfahren importieren']]){
+     const button=e('button',title)
+     button.onclick=async()=>{if(!valid()||button.disabled)return;button.disabled=true;try{await act(op,{})}finally{button.disabled=false}}
+     scope.append(button)
+    }
+   }
    if(job){
     scope.append(e('p',(x.linked?'Verbunden':'Noch nicht verbunden')+' · '+(x.closed?'Geschlossen':(x.steps.proof?'Nachweis erledigt':'Nachweis offen')+' · '+(x.steps.report?'Bericht erledigt':'Bericht offen'))))
     const form=root81.querySelector('form[data-operation=jobs]')
