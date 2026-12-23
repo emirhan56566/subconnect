@@ -97,7 +97,7 @@ class Operations81 extends HTMLElement{
     if($('#inside').hidden||$('#error').textContent){
      status.textContent='Daten konnten nicht geladen werden. '
      status.append(retry)
-    }else status.textContent='Verbunden · R90 mit R83 · Testbetrieb'
+    }else status.textContent='Verbunden · Oberfläche '+/*UI_VERSION*/+' · API R83 · Testbetrieb'
    }
    $('#lock').onclick=refresh
    refresh()

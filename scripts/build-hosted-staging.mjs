@@ -15,7 +15,7 @@ const html = readFileSync(join(root, 'marketplace-staging.html'), 'utf8').replac
 if (!html.includes('noindex,nofollow')) throw new Error('Missing staging robots directive');
 const csp = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://gewerkora-erp-staging.onrender.com " + project + "; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-src blob:; object-src 'none'";
 import { processR25 } from './process-r25.mjs';
-import {integrate} from "./../integration/mount.mjs";
+import {integrate,uiVersion} from "./../integration/mount.mjs";
 import {help83} from './help83.mjs';
 const script83 = Buffer.from(help83(processR25(readFileSync(join(root,'marketplace-staging.js'),'utf8'),readFileSync(join(root,'process-r25.js'),'utf8')),readFileSync(join(root,'invoice-help.js'),'utf8')+'\n'+readFileSync(join(root,'invoice-trial.js'),'utf8'))
 .replace("if(tab==='erp_marketing')out=erpMailDomainPanel()", "if(tab==='erp_marketing')out='<gw-marketing></gw-marketing><details><summary>Bisherige Testkampagnen und Einwilligungen</summary>'+erpMailDomainPanel()")
@@ -71,12 +71,13 @@ for(const anchor of ['<gw-hub job=', 'gw-project-draft></gw-project-draft>','gw-
 if(!script.includes("customElements.define('gw-post'")||!script.includes("gw_staff28")||script.toString().split('<gw-post job=').length!==3)throw Error('Missing R28/R29');
 for(const anchor of ['<gw-tenders55>','<gw-bidder55>',"customElements.define('gw-tenders55'",'<gw-cockpit ','<gw-supplement job=','<gw-preflight>',"customElements.define('gw-cockpit'"])if(!script.includes(anchor))throw Error('Missing integration '+anchor)
 const revision = createHash('sha256').update(html).update(script).digest('hex').slice(0,16);
-const release = '2026-12-23-R140-ONLINE';
+const release = '2026-12-23-'+uiVersion+'-ONLINE';
 const scriptFile = 'marketplace-staging-' + revision + '.js';
 if (!html.includes('src="marketplace-staging.js"')) throw new Error('Missing staging script tag');
 const page = html.replace('<title>Gewerkora | Staging</title>','<title>Gewerkora | Fachbetriebe finden und Projekte anfragen · Testumgebung</title><meta name="description" content="Projekt beschreiben, Anfragen verwalten und Angebote von Fachbetrieben prüfen. Gewerkora Testumgebung."><link rel="preload" as="script" href="'+scriptFile+'">').replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">').replace('src="marketplace-staging.js"','src="'+scriptFile+'"').replace('</head>','<meta name="gw-release" content="'+release+'-'+revision+'"></head>');
 if (page === html) throw new Error('Cannot apply staging CSP');
 writeFileSync(join(out,'index.html'), page);
+writeFileSync(join(out,uiVersion.toLowerCase()+'-online.html'),page);
 writeFileSync(join(out,'r90-online.html'), page);
 writeFileSync(join(out,'erp-20261222-r90.html'),page);
 writeFileSync(join(out,'marketplace-staging.html'), page);

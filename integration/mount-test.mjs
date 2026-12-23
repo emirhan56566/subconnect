@@ -1,10 +1,13 @@
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
-import {integrate} from './mount.mjs'
+import {integrate,uiVersion} from './mount.mjs'
 import {readFileSync} from 'node:fs'
 const html=readFileSync('r81/Gewerkora-R81-Rollenvergleich.html','utf8')
 const fixture=JSON.parse(html.split('const data=')[1].split('\nconst $=')[0])
 const script=integrate(process.cwd())
+assert(script.includes(uiVersion+' · Testbetrieb'))
+assert(!script.includes('R90')&&!script.includes('/*UI_VERSION*/'))
+assert(readFileSync('workspace90.js','utf8').includes('Gewerkora · '+uiVersion))
 assert(!script.includes('fetch(\'/api\''))
 for(const role of Object.keys(fixture)){
  const state=structuredClone(fixture[role])
