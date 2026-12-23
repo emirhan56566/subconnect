@@ -11,7 +11,7 @@ if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
   throw new Error('Set GW_PUBLIC_SUPABASE_KEY to the staging Publishable Key only.');
 }
 mkdirSync(out, { recursive: true });
-const html = readFileSync(join(root, 'marketplace-staging.html'), 'utf8').replace('</head>',()=>'<style>'+readFileSync(join(root,'workspace90.css'),'utf8')+readFileSync(join(root,'integration/work110.css'),'utf8')+'</style></head>');
+const html = readFileSync(join(root, 'marketplace-staging.html'), 'utf8').replace('</head>',()=>'<style>'+readFileSync(join(root,'workspace90.css'),'utf8')+readFileSync(join(root,'integration/work110.css'),'utf8')+readFileSync(join(root,'integration/fly120.css'),'utf8')+'</style></head>');
 if (!html.includes('noindex,nofollow')) throw new Error('Missing staging robots directive');
 const csp = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://gewerkora-erp-staging.onrender.com " + project + "; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-src blob:; object-src 'none'";
 import { processR25 } from './process-r25.mjs';
@@ -65,13 +65,13 @@ const script83 = Buffer.from(help83(processR25(readFileSync(join(root,'marketpla
  html+=erpSection('operations81',j.pilot?'Echte Anfragen bleiben im geschützten Hauptprozess.':'<details class="gw-ops81"><summary>Betriebszentrale für diese Akte öffnen</summary><div data-gw81="'+esc(j.id)+'"></div></details>');`)
 .replace("render().catch(()=>msg('error',true));",()=>integrate(root)+"\n;"+readFileSync(join(root,'marketing.js'),'utf8')+"\n;"+readFileSync(join(root,'team-r26.js'),'utf8')+"\n;"+readFileSync(join(root,'staff-invite.js'),'utf8')+"\n;"+readFileSync(join(root,'work27.js'),'utf8')+"\n;"+readFileSync(join(root,'portal27.js'),'utf8')+"\n;"+readFileSync(join(root,'post29.js'),'utf8')+"\n;"+readFileSync(join(root,'reports.js'),'utf8')+"\n;"+readFileSync(join(root,'plan.js'),'utf8')+"\n;"+readFileSync(join(root,'cockpit.js'),'utf8')+"\n;"+readFileSync(join(root,'tenders.js'),'utf8')+"\nrender().catch(()=>msg('error',true));"));
 import {modern90} from './modern90.mjs';
-const script=modern90(script83,readFileSync(join(root,'workspace90.js'),'utf8')+'\n'+readFileSync(join(root,'integration/finance100.js'),'utf8')+'\n'+readFileSync(join(root,'integration/work110.js'),'utf8'))
+const script=modern90(script83,readFileSync(join(root,'workspace90.js'),'utf8')+'\n'+readFileSync(join(root,'integration/finance100.js'),'utf8')+'\n'+readFileSync(join(root,'integration/work110.js'),'utf8')+'\n'+readFileSync(join(root,'integration/fly120.js'),'utf8'))
 if(!script.includes('gw-marketing>')||!script.includes('gw_marketing_source')||!script.includes('gwMarketingSeed'))throw Error('Missing marketing module');
 for(const anchor of ['<gw-hub job=', 'gw-project-draft></gw-project-draft>','gw-trade-questions></gw-trade-questions>','data-results27 class=',"customElements.define('gw-hub'",'fileSummary27(x.rows)'])if(!script.includes(anchor))throw Error('Missing R27 integration: '+anchor);
 if(!script.includes("customElements.define('gw-post'")||!script.includes("gw_staff28")||script.toString().split('<gw-post job=').length!==3)throw Error('Missing R28/R29');
 for(const anchor of ['<gw-tenders55>','<gw-bidder55>',"customElements.define('gw-tenders55'",'<gw-cockpit ','<gw-supplement job=','<gw-preflight>',"customElements.define('gw-cockpit'"])if(!script.includes(anchor))throw Error('Missing integration '+anchor)
 const revision = createHash('sha256').update(html).update(script).digest('hex').slice(0,16);
-const release = '2026-12-23-R110-ONLINE';
+const release = '2026-12-23-R120-ONLINE';
 const scriptFile = 'marketplace-staging-' + revision + '.js';
 if (!html.includes('src="marketplace-staging.js"')) throw new Error('Missing staging script tag');
 const page = html.replace('<title>Gewerkora | Staging</title>','<title>Gewerkora | Fachbetriebe finden und Projekte anfragen · Testumgebung</title><meta name="description" content="Projekt beschreiben, Anfragen verwalten und Angebote von Fachbetrieben prüfen. Gewerkora Testumgebung."><link rel="preload" as="script" href="'+scriptFile+'">').replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">').replace('src="marketplace-staging.js"','src="'+scriptFile+'"').replace('</head>','<meta name="gw-release" content="'+release+'-'+revision+'"></head>');

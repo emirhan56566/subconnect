@@ -37,17 +37,16 @@ ev("""async()=>{
  return new Response(JSON.stringify({owner:!!profile.owner,leader:false,team:[],today:'2026-12-23',rows:profile.owner?rows:[{k:'all',id:'8',title:'Eigene Aufgabe',day:'2026-12-22'}]}))
  }
  await w110Fetch()
- document.querySelectorAll('#gw-sidebar details').forEach(e=>e.open=true)
 }""")
 p.wait_for_timeout(220)
 def click(sel):p.locator(sel).first.click()
 badge=lambda key:'#gw-sidebar .w110-badge[data-w110="'+key+'"]'
-assert p.locator(badge('notifications')).first.inner_text()=='99+'
-assert p.locator(badge('tasks')).first.inner_text()=='2'
+assert p.locator(badge('notifications')).first.text_content()=='99+'
+assert p.locator(badge('tasks')).first.text_content()=='2'
 assert ev("w110Rows('work').length") == 111
 for w in [1366,1024,768,390,320]:
  p.set_viewport_size(dict(width=w,height=810))
- ev("()=>{gwSidebarMobileOpen=innerWidth<=760;gwSidebarSync();document.querySelectorAll('#gw-sidebar details').forEach(e=>e.open=true)}")
+ ev("()=>{gwSidebarMobileOpen=innerWidth<=760;gwSidebarSync();document.querySelector('#gw-sidebar [data-w110=dates]').closest('details').querySelector('summary').click()}")
  p.wait_for_timeout(160)
  assert not ev("""()=>[...document.querySelectorAll('#gw-sidebar .g90-link')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>el.textContent).slice(0,4)"""),w
  click(badge('dates'))
@@ -56,18 +55,22 @@ for w in [1366,1024,768,390,320]:
  assert ev("document.querySelector('#work110').scrollWidth<=document.querySelector('#work110').clientWidth+1")
  click('#work110 [data-w110=close]')
 p.set_viewport_size(dict(width=1366,height=810))
+click('#gw-sidebar [data-gw-group="Tagesgeschäft"] summary')
+click('#gw-sidebar .f120-add')
+assert p.locator("#w110-create input[name=title]").is_visible()
+click('#work110 [data-w110=close]')
 click('#gw-sidebar [data-w110=work]')
 p.locator('#work110 select').select_option('mine')
-assert p.locator(badge('tasks')).first.inner_text()=='1'
+assert p.locator(badge('tasks')).first.text_content()=='1'
 click('#work110 [data-w110=dates]')
 click('[data-create110] summary')
 p.locator('#w110-create [name=title]').fill('Termin Test')
 click('#w110-create button')
 p.wait_for_timeout(120)
-assert p.locator(badge('dates')).inner_text()=='2'
+assert p.locator(badge('dates')).text_content()=='2'
 click('#work110 [data-w110^="done:"]')
 p.wait_for_timeout(120)
-assert p.locator(badge('dates')).inner_text()=='1'
+assert p.locator(badge('dates')).text_content()=='1'
 ev("""async()=>{profile={owner:false,staff_role:'staff'};view='staff';gwSidebarKey='';gwSidebarSync();await w110Fetch()}""")
 p.wait_for_timeout(200)
 assert p.locator(badge('tasks')).count()==0
