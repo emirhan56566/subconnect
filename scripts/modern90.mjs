@@ -1,5 +1,9 @@
 export function modern90(input,ui){
  let src=input.toString()
+ change('const calendar=[...(d.calendar||[]),...planned]',"const calendar=[...(d.calendar||[]),...planned,...(w110.data?.rows||[]).filter(x=>x.k==='dates'&&(x.rev||x.flag==='shared')&&w110Open(x)&&x.day.startsWith(erpMonth||berlinDate().slice(0,7))).map(x=>({kind:'appointment',title:[x.time,x.title].filter(Boolean).join(' · '),due_on:x.day,personal110:true}))]")
+ change("warning+erpCalendarGrid(calendar)", "warning+w110Button('dates','Termine verwalten')+erpCalendarGrid(calendar)")
+ change("gwCalendarLabels[x.kind]||x.kind)+'</small></div>'+(x.job_id?", "gwCalendarLabels[x.kind]||x.kind)+'</small></div>'+(x.personal110?w110Button('dates','Termine'):x.job_id?")
+ 
  change(`a.innerHTML=erpStaffNav(allRows)+'<div class="ops-head">`,`a.innerHTML=erpStaffNav(allRows)+await f100Inbox()+'<div class="ops-head">`)
  change('function ownerClearSession(){','function ownerClearSession(){f100Close();')
  change("const panel=await ownerApprovalPanel();", "const panel=await f100List()+r90Fold('Frühere Rechnungsverwaltung',await ownerApprovalPanel().catch(()=>''));")
@@ -28,10 +32,10 @@ export function modern90(input,ui){
  change(`<article><h3>'+esc(x.document_number)+'</h3><p>'+esc(cockpitMoney(x.gross_cents))+'</p><div class="row">'+opButton('PDF anzeigen'`,`<article class="gw-archive-invoice"><h3>'+esc(x.document_number)+'</h3><p>'+esc(cockpitMoney(x.gross_cents))+'</p><div class="gw-archive-actions">'+opButton('PDF anzeigen'`)
  change(`'owner_invoice_preview',x.id,true)+'</div>'+(!mailWarning?invoiceMailRow(x,attempts.find(a=>a.document_id===x.id)):'')+invoiceManualRow`,`'owner_invoice_preview',x.id,true)+(!mailWarning?invoiceMailRow(x,attempts.find(a=>a.document_id===x.id)):'')+'</div>'+invoiceManualRow`)
  change("render().catch(()=>msg('error',true));",ui+"\nrender().catch(()=>msg('error',true));")
- change("let side=document.getElementById('gw-sidebar');","r90Session(on);let side=document.getElementById('gw-sidebar');")
+ change("let side=document.getElementById('gw-sidebar');","w110Session(on);r90Session(on);let side=document.getElementById('gw-sidebar');")
  change("const groups=staff?", "const groups=r90Side(staff,row,active);const legacyGroups=staff?")
- change("GEWERKORA<span> ERP</span>","Gewerkora<span> R100</span>")
- change("side.querySelector('.gw-side-list').scrollTop=y;", "r90BindSide(side);side.querySelector('.gw-side-list').scrollTop=y;")
+ change("GEWERKORA<span> ERP</span>","Gewerkora<span> R110</span>")
+ change("side.querySelector('.gw-side-list').scrollTop=y;", "r90BindSide(side);w110Bind(side);side.querySelector('.gw-side-list').scrollTop=y;")
  change("if(!used.has(node)&&node.parentNode===root)node.remove();}", "if(!used.has(node)&&node.parentNode===root)node.remove();r90Finish(root)}")
  change("function erpCaseNav(docCount=null){","function erpCaseNav(docCount=null){return r90Nav(docCount)}\nfunction r90OldNav(docCount=null){")
  change("erpCaseTab=key;","erpCaseTab=key;if(typeof r90Active==='function')r90Active();")
@@ -48,7 +52,7 @@ export function modern90(input,ui){
  change("<div data-match></div>",'<details class="g90-match"><summary>Fachbetriebe wählen</summary><input type="search" data-g90-partners aria-label="Fachbetriebe filtern" placeholder="Name oder Ort …"><div data-match></div></details>')
  change("if(el?.tagName==='DETAILS')el.open=true;","r90Reveal(el);")
  change('gwActiveForm=null;busy=true;', 'const draft90=r90DraftKey(gwActiveForm);gwActiveForm=null;busy=true;')
- change("const result=await fn();await render();","const result=await fn();if(draft90)r90Drafts.delete(draft90);await render();")
+ change("const result=await fn();await render();","const result=await fn();if(draft90)r90Drafts.delete(draft90);await render();w110Updated();")
  src=src.replace(/const legacyGroups=staff\?[^\n]+/,'')
  return Buffer.from(src)
 }
