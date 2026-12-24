@@ -68,7 +68,7 @@ function b140Render(){
   const [v,t]=Array.isArray(x)?x:[x,x];return '<option value="'+e(v)+'" '+(f[k]===v?'selected':'')+'>'+e(t)+'</option>'
  }).join('')+'</select></label>'
  const field=(k,label,type='number')=>'<label>'+label+'<input data-f140="'+k+'" type="'+type+'" '+(type==='date'?'max="'+day+'"':'min="0" step="any"')+' value="'+e(f[k])+'"></label>'
- const top='<div class="b140-top"><div><small>GESCHÄFTSFÜHRUNG · R190</small><h1>Unternehmenscockpit</h1></div><div>'+note('Stand '+s.stamp+' Uhr · Berlin')+app('Aktualisieren','erp_dashboard')+'</div></div>'
+ const top='<div class="b140-top"><div><small>GESCHÄFTSFÜHRUNG · R220</small><h1>Unternehmenscockpit</h1></div><div>'+note('Stand '+s.stamp+' Uhr · Berlin')+app('Aktualisieren','erp_dashboard')+'</div></div>'
  const jobs=db?.hub?.cases
  const navigation='<nav aria-label="Dashboardansichten">'+b140Tabs.map((t,i)=>action('tab:'+i,e(t),'aria-pressed="'+(i===tab)+'"')).join('')+'</nav>'
  if(!Array.isArray(jobs)){

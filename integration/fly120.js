@@ -200,6 +200,13 @@ function f120Bind(side,staff){
   const name=d.dataset.gwGroup,rows=[...d.querySelectorAll('.g90-link')]
   const panel=decorate(d,name,d.icon141)
   for(const [heading,items] of d.sections)section(panel,heading,items)
+  const view220=({'Meine Zentrale':'mail','Finanzwesen':'finance','Ausschreibung & Vergabe':'tender'})[name]
+  if(!staff&&view220){
+   const b=document.createElement('button')
+   b.className='gw-side-link';b.type='button';b.textContent=D220[view220]
+   b.onclick=()=>{close();if(gwSidebarMobileOpen){gwSidebarMobileOpen=false;gwSidebarSync()}start220(view220)}
+   section(panel,'Testbetrieb', [b])
+  }
   if(!staff&&name==='Stammdaten'){
    const entry=(kind,label,group=0)=>{
     const b=document.createElement('button')

@@ -195,7 +195,7 @@ function gaeb55(xml){
  if(/<!DOCTYPE|<!ENTITY/i.test(xml)||xml.length>1000000)throw Error('Unsichere oder zu große XML-Datei.')
  const doc=new DOMParser().parseFromString(xml,'application/xml')
  const all=(node,k)=>[...node.getElementsByTagNameNS('*',k)],value=(node,k)=>all(node,k)[0]?.textContent.trim()
- if(doc.documentElement.localName!=='GAEB'||all(doc,'parsererror').length||value(doc,'DP')!=='83')throw Error('Nur GAEB XML mit Austauschphase 83.')
+ if(doc.documentElement.localName!=='GAEB'||all(doc,'parsererror').length||!['83','84'].includes(value(doc,'DP')))throw Error('Nur GAEB XML mit Austauschphase 83 oder 84.')
  const items=all(doc,'Item')
  if(!items.length||items.length>100)throw Error('1 bis 100 GAEB-Positionen erforderlich.')
  const aliases={'m2':'m²','m3':'m³','stk':'Stk','st':'Stk','stück':'Stk','std':'h','pauschal':'psch'}
@@ -219,7 +219,7 @@ class Tender55 extends Base55{
  try{this.pool161=await rpc29('gw_flow161',{op:'pool',p:{}})}catch{this.pool161=[]}
  this.page||='home';this.draw(msg)}
  draw(msg=''){
- this.shell('<header class="t-head"><div><small>GEWERKORA · R190 · TESTUMGEBUNG</small><h2>Ausschreibungszentrale</h2></div>'+btn55('refresh','Aktualisieren')+'</header><div class="t-tabs">'+Object.entries(pages55).map(([k,t])=>k===this.page?'<strong>'+t+'</strong>':btn55('page',t,k)).join('')+'</div><section data-body>'+this[this.page]()+'</section>',msg)
+ this.shell('<header class="t-head"><div><small>GEWERKORA · R220 · TESTUMGEBUNG</small><h2>Ausschreibungszentrale</h2></div>'+btn55('refresh','Aktualisieren')+'</header><div class="t-tabs">'+Object.entries(pages55).map(([k,t])=>k===this.page?'<strong>'+t+'</strong>':btn55('page',t,k)).join('')+'</div><section data-body>'+this[this.page]()+'</section>',msg)
  this.oninput=e=>{
  const n=e.target.name
  if(n==='filter'){this.querySelector('[data-firms]').innerHTML=this.firms(e.target.value)}
@@ -273,7 +273,7 @@ class Tender55 extends Base55{
  const f=this.querySelector('[data-op=publish]'),v=f.elements
  f.querySelector('[data-match]').innerHTML=rank55(this.d.partners,v.trade.value,v.region.value,day55(),this.pool161).map(p=>'<label class="t-check"><input type="checkbox" name="partners" value="'+esc55(p.partner)+'" '+(p.reasons.length?'disabled':'')+'>'+esc55(p.name+' · '+p.region+' · '+(p.reasons.join(', ')||(p.local?'Gleicher Ort · ':'')+p.slots+' Plätze · '+p.score+'/100'))+'</label>').join('')||'Noch keine Betriebe im Verzeichnis.'}
  lots(){
- return this.d.lots.map(t=>card55(t.title,row55(t.trade+' · '+t.region,(t.cancelled?'Zurückgezogen · ':'')+'Abgabe bis '+t.deadline,btn55('xls','Excel',t.id)+btn55('pdf','LV-PDF',t.id)+(!t.cancelled&&!t.bids.some(b=>b.state==='Angebot')?btn55('cancel','Zurückziehen',t.id):''))+
+ return this.d.lots.map(t=>card55(t.title,row55(t.trade+' · '+t.region,(t.cancelled?'Zurückgezogen · ':'')+'Abgabe bis '+t.deadline,btn55('check220','Vergabe prüfen',t.id)+btn55('xls','Excel',t.id)+btn55('pdf','LV-PDF',t.id)+(!t.cancelled&&!t.bids.some(b=>b.state==='Angebot')?btn55('cancel','Zurückziehen',t.id):''))+
  t.bids.map(b=>row55(b.name,b.state==='Offen'?(t.cancelled?'Zurückgezogen':t.deadline<day55()?'Abgelaufen':b.seen?'Gelesen':'Eingeladen'):b.state,b.total?esc55(euro55(b.total)+' · '+(b.valid<day55()?'Abgelaufen':'Gültig bis '+b.valid)):'')).join('')+
  (t.bids.some(b=>b.state==='Angebot')?table55(matrix55(t,day55()))+quality161(t,day55(),this.pool161||[])+'<small>Bruttopreise nach Gesamtsumme, gültige Angebote zuerst. Keine automatische Vergabe.</small>':''))).join('')||card55('Preisspiegel','Noch keine Ausschreibung gespeichert.')}
  prices(){
@@ -325,6 +325,7 @@ class Tender55 extends Base55{
  form.reset();form.elements.name.value=m.name;form.elements.website.value=m.website||'';form.elements.source.value='Interne Testakte';form.closest('details').open=true;form.scrollIntoView();return}
  if(a==='sample'){this.querySelector('[name=csv]').value=csvHead55+'\nMusterfirma;https://muster.invalid;Malerarbeiten;Neuwied;Testdaten;2;'+date55(90);return}
  if(a==='growth')return save29(gwWorkbook([['Kennzahl','Stand'],...stats55(this.d),[],['Gewerk','Betriebe','Verknüpft','Mit Angebot'],...this.growth()]),'Gewerkora-Netzwerk.xlsx')
+ if(a==='check220')return start220('tender',lot.id)
  if(a==='xls')return save29(gwWorkbook(matrix55(lot,day55())),'Gewerkora-Preisspiegel.xlsx')
  if(a==='pdf')return pdf55(lot)
  if(a==='cancel'){if(confirm('Ausschreibung im Testportal zurückziehen?')){await rpc55('cancel',{id});await this.load('Zurückgezogen.')}return}
@@ -333,6 +334,13 @@ class Tender55 extends Base55{
  if(a==='availability'){questions.textContent=await available55()?'Deutsches Modell verfügbar.':'Kein passendes Modell auf diesem Gerät. Vorlagen können verwendet werden.';return}
  if(a==='read'){
  const file=el.document.files[0]
+ if(file&&/\.x84$/i.test(file.name)&&file.size<=1000000){
+ const text=await file.text()
+ if(!this.isConnected||el.document.files[0]!==file)return
+ const draft=gaeb55(text)
+ questions.textContent='X84 · Mengen und Texte prüfen. Einzelpreise separat in der Vergabeprüfung ansehen.'
+ if(draft.every(x=>x.name&&x.unit&&x.qty)){if(confirm('Positionen ohne Preise als neuen Entwurf übernehmen?'))this.replaceLines(lines55(draft));return}
+ }
  if(file&&/\.(pdf|jpg|jpeg|png|x84)$/i.test(file.name)){
 
  if(!file.size||file.size>10000000)throw Error('Maximal 10 MB.')
