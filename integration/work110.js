@@ -161,7 +161,7 @@ function w110Render(){
  if(!el)return
  const d=w110.data,key=w110.key
  const scroll=el.scrollTop
- const top='<header><div><small>GEWERKORA · R280</small><h2>'+esc(w110Names[key]||'Meine Arbeit')+'</h2></div>'+w110Button('close','Schließen')+'</header>'
+ const top='<header><div><small>GEWERKORA · R350</small><h2>'+esc(w110Names[key]||'Meine Arbeit')+'</h2></div>'+w110Button('close','Schließen')+'</header>'
  if(!d){el.innerHTML=top+'<p>'+(w110.failed?'Arbeitsdaten nicht verfügbar. Sitzung prüfen und erneut laden.':'Arbeitsdaten werden geladen …')+'</p>'+w110Button('refresh','Aktualisieren');return}
  const scope=d.owner?'<label>Ansicht<select data-scope110>'+[['company','Gesamtunternehmen'],['mine','Mein Bereich'],['team','Mitarbeiterzuweisungen']].map(([k,n])=>'<option value="'+k+'" '+(k===w110.scope?'selected':'')+'>'+n+'</option>').join('')+'</select></label>':''
  const bar='<div class="w110-bar">'+scope+w110Button('work','Meine Arbeit')+w110Button('dates','Termine')+((d.owner||d.leader)?w110Button('team','Team'):'')+w110Button('prefs','Zähler')+w110Button('refresh','Aktualisieren')+'</div><small>Stand '+new Date(w110.stamp).toLocaleTimeString('de-DE')+' · '+(d.owner?'Unzugewiesenes zählt zum Inhaber. ':'')+'Aktualisierung jede Minute bei sichtbarer Seite.</small>'

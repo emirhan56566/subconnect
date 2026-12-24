@@ -93,7 +93,7 @@ async function request220(path,data){
  check220(token===s&&profile?.owner&&gwWorkspace(),'Sitzung abgelaufen. Bitte erneut anmelden.')
  return answer
 }
-function start220(section,focus=''){
+function start220(section,focus='',transfer350=null){
  if(!profile?.owner||!gwWorkspace())return
  const el=document.createElement('dialog')
  el.id='desk220'
@@ -123,7 +123,19 @@ function start220(section,focus=''){
  if(focus){index=Math.max(0,items.findIndex(t=>t.id===focus));focus=''}
  dirty=false;thread=null;hint.textContent=msg
  if(section==='tender')tenders()
- if(section==='mail')inbox()
+ if(section==='mail'){
+  inbox()
+  if(transfer350){
+   const source=transfer350;transfer350=null
+   const target=items.findIndex(m=>m.id===source.message&&m.job===source.job&&['Eingang','Geprüft'].includes(m.state))
+   check220(target>=0,'Nachricht auf dieser Seite nicht mehr offen. Bitte im Posteingang nach der Akte suchen.')
+   await showThread(target)
+   const area=root.querySelector('[data-act=reply] textarea[name=body]')
+   check220(area,'Die Nachricht ist nicht mehr verfügbar. Bitte direkt in der Akte prüfen.')
+   area.value=source.note;dirty=true;area.focus()
+   hint.textContent='Interner Text übernommen. Vor dem Speichern Empfänger und Antwort prüfen.'
+  }
+ }
  if(section==='finance')finance()
  }
  function tenders(){

@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-export const uiVersion='R280'
+export const uiVersion='R350'
 export function integrate(root){
  const read=p=>readFileSync(join(root,p),'utf8')
  const html=read('r81/index.html').replace('R81 · LOKAL',uiVersion+' · Testbetrieb')

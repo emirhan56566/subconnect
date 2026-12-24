@@ -43,7 +43,7 @@ assert not panel.count()
 p.keyboard.press('Control+b')
 p.locator('body.gw-erp-compact').wait_for()
 day.click()
-assert p.locator('#gw-sidebar [data-gw-group] summary svg').count()==16
+assert p.locator('#gw-sidebar [data-gw-group] summary svg').count()==17
 assert panel.locator('[data-id=tasks] .gw-side-label').is_visible()
 p.keyboard.press('Escape')
 p.keyboard.press('Control+b')

@@ -38,6 +38,12 @@ upload('receipt','test.xml','<Invoice><ID>123</ID><IssueDate>2026-12-10</IssueDa
 do('receive')
 p.locator('#desk220 output').filter(has_text='gespeichert').wait_for()
 do('exit')
+ev("start220('mail','',{job:'j',message:'a',note:'Geprüfter Entwurf'})")
+draft=p.locator('#desk220 [data-act=reply] textarea')
+draft.wait_for()
+assert draft.input_value()=='Geprüfter Entwurf'
+assert not ev("log220.some(x=>x.p_op==='out')")
+do('exit')
 ev("start220('mail')")
 do('incoming')
 upload('eml','test.eml','From: Muster <test@example.org>\r\nMessage-ID: <A1@example.org>\r\nSubject: ANF-123\r\n\r\nTestanfrage')

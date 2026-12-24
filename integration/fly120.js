@@ -1,5 +1,6 @@
 ;/* R141. Inline artwork works without a font, CDN or third-party requests. */
 const f141Marks={
+ automation:['#007c75','M4 3h6v6H4zM14 15h6v6h-6zM10 6h7v6m-3-3 3 3 3-3M14 18H7v-6m-3 3 3-3 3 3'],
  home:['#087567','M3 11 12 3l9 8v10h-6v-7H9v7H3z'],
  search:['#3761b2','M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6'],
  star:['#a86709','M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'],
@@ -153,7 +154,8 @@ function f120Bind(side,staff){
   ['Marketing & Wachstum','megaphone','Kampagnen und Anzeigen','erp_marketing'],
   ['Team & Organisation','team','Mitarbeitende','r26_people r26_team team files','Organisation','erp_hr erp_organisations'],
   ['Analyse & Controlling','chart','Berichte','erp_reports erp_cp','Steuerung','erp_business overview'],
-  ['Gewerkora Assist','assist','Assistenz','erp_assistant erp_ai_test','Abläufe','erp_automation erp_workflows'],
+  ['Automatisierung','automation','Bisherige Abläufe','erp_automation erp_workflows'],
+  ['Gewerkora Assist','assist','Assistenz','erp_assistant erp_ai_test'],
   ['Wissenszentrum','book','Nachschlagen','r26_help erp_knowledge'],
   ['Hilfe & Support','support','Unterstützung','erp_support erp_incidents'],
   ['Systemverwaltung','settings','Konfiguration','erp_studio erp_capacity erp_memberships erp_sources','Sicherheit und Betrieb','privacy_review readiness erp_dev']
@@ -199,6 +201,16 @@ function f120Bind(side,staff){
  groups.forEach((d,i)=>{
   const name=d.dataset.gwGroup,rows=[...d.querySelectorAll('.g90-link')]
   const panel=decorate(d,name,d.icon141)
+  if(!staff&&name==='Automatisierung'){
+   const entry=(id,label)=>{
+    const b=document.createElement('button')
+    b.type='button';b.className='gw-side-link';b.dataset.launch350=id;b.textContent=label
+    b.onclick=()=>{close();if(gwSidebarMobileOpen){gwSidebarMobileOpen=false;gwSidebarSync()}start350(id)}
+    return b
+   }
+   section(panel,'Workflow-Zentrale',[entry('home','Übersicht'),entry('rules','Aktive Workflows'),entry('edit','Workflow erstellen'),entry('templates','Vorlagen')])
+   section(panel,'Überwachung',[entry('inbox','Freigaben & Hinweise'),entry('schedule','Zeitplan & Pausen'),entry('errors','Fehler'),entry('log','Protokoll')])
+  }
   for(const [heading,items] of d.sections)section(panel,heading,items)
   if(!staff&&name==='Finanzwesen'){
    const hub=document.createElement('button')
