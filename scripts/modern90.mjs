@@ -5,7 +5,7 @@ export function modern90(input,ui){
  change("gwCalendarLabels[x.kind]||x.kind)+'</small></div>'+(x.job_id?", "gwCalendarLabels[x.kind]||x.kind)+'</small></div>'+(x.personal110?w110Button('dates','Termine'):x.job_id?")
  
  change(`a.innerHTML=erpStaffNav(allRows)+'<div class="ops-head">`,`a.innerHTML=erpStaffNav(allRows)+await f100Inbox()+'<div class="ops-head">`)
- change('function ownerClearSession(){','function ownerClearSession(){document.getElementById("protocol170")?.remove();f100Close();')
+ change('function ownerClearSession(){','function ownerClearSession(){document.getElementById("master190")?.remove();document.getElementById("protocol170")?.remove();f100Close();')
  change("const panel=await ownerApprovalPanel();", "const panel=await f100List()+r90Fold('Frühere Rechnungsverwaltung',await ownerApprovalPanel().catch(()=>''));")
  change('<h1>Persönliche Freigaben</h1><p class="muted">Testversion Rechnungsverwaltung 3 · PDF, Testversand und Status</p>', '<h1>Rechnungen &amp; Freigaben</h1>')
  change('opTabs()+cockpitPanel(opsTab,d,commission)', "opTabs()+(opsTab==='finance_review'?await f100List():'')+cockpitPanel(opsTab,d,commission)")
@@ -27,7 +27,7 @@ export function modern90(input,ui){
   if(!src.includes(a))throw Error('R90: '+a.slice(0,68))
   src=src.replace(a,()=>b)
  }
- change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(['/erp.html','/r170-online.html','/r161-online.html','/r141-online.html','/r140-online.html','/r90-online.html'].includes(location.pathname)?'login':'home'):'market'")
+ change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(['/erp.html','/r190-online.html','/r170-online.html','/r161-online.html','/r141-online.html','/r140-online.html','/r90-online.html'].includes(location.pathname)?'login':'home'):'market'")
  change("['erp_dashboard','Dashboard','▦','Tagesgeschäft']","['erp_dashboard','Unternehmenscockpit','▦','Meine Zentrale']")
  change("opButton('ERP-Apps','owner_erp_nav')","opButton('Unternehmenscockpit','owner_erp_nav')+opButton('Meine Apps','erp_app','erp_home')")
  change("opButton('Arbeitscockpit','nav','operations')","opButton('Auftragssteuerung','erp_app','cases')")
@@ -42,7 +42,7 @@ export function modern90(input,ui){
  change("render().catch(()=>msg('error',true));",ui+"\nrender().catch(()=>msg('error',true));")
  change("let side=document.getElementById('gw-sidebar');","w110Session(on);r90Session(on);let side=document.getElementById('gw-sidebar');")
  change("const groups=staff?", "const groups=r90Side(staff,row,active);const legacyGroups=staff?")
- change("GEWERKORA<span> ERP</span>","Gewerkora<span> R170</span>")
+ change("GEWERKORA<span> ERP</span>","Gewerkora<span> R190</span>")
  change("side.querySelector('.gw-side-list').scrollTop=y;", "r90BindSide(side);w110Bind(side);f120Bind(side,staff);side.querySelector('.gw-side-list').scrollTop=y;")
  change("if(!used.has(node)&&node.parentNode===root)node.remove();}", "if(!used.has(node)&&node.parentNode===root)node.remove();r90Finish(root)}")
  change("function erpCaseNav(docCount=null){","function erpCaseNav(docCount=null){return r90Nav(docCount)}\nfunction r90OldNav(docCount=null){")
@@ -77,5 +77,14 @@ export function modern90(input,ui){
  src=src.replace(/function gwListKanban[^\n]+/,s=>s.replaceAll("x.disposition==='active'","x.disposition==='active'&&!x.closed"))
  change('class="gw-order-card gw-process-panel"><h3>',"class=\"gw-order-card gw-process-panel\">'+progress170(d)+'<h3>")
  change("'INTERNER ENTWURF - NICHT EXTERN FREIGEGEBEN'","r.close170?'INTERNES ABSCHLUSSPROTOKOLL':'INTERNER ENTWURF - NICHT EXTERN FREIGEGEBEN'")
+ change("erpSection('customer','<div id=\"gw-customer-work\">'","erpSection('customer',buttons190(j.id)+'<div id=\"gw-customer-work\">'")
+
+ change("const r=await ownerActionRpc('gw_erp_commission_tariff_read',{p_job:job});","const r=await ownerActionRpc('gw_erp_commission_tariff_read',{p_job:job});if(job)r.rate190=(await api190('rate')).rate;")
+ change("function gwCommissionFields(t,p,proc){","function gwCommissionFields(t,p,proc){const factor190=100n+BigInt(t.rate190??19);")
+ change("BigInt(p.gross_cents)*100n+59n)/119n","BigInt(p.gross_cents)*100n+factor190/2n)/factor190")
+ change("data-gw-commission-fields data-anchors","data-gw-commission-fields data-rate190=\"'+String(factor190)+'\" data-anchors")
+ change("Testbrutto (19 %)", "Testbrutto ('+String(t.rate190??19)+' %)")
+ change("BigInt(actual)*119n","BigInt(actual)*factor190")
+ change("amount*119n","amount*BigInt(root.dataset.rate190)")
  return Buffer.from(src)
 }

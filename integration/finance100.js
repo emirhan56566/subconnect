@@ -1,4 +1,5 @@
 // Test accounts only. Money is persisted in cents, document versions in the ledger.
+gwFix('R190 check','Rechnungsdaten oder Besteuerung prüfen.','Stammdaten neu übernehmen und Steuerhinweis, Empfänger und Positionen prüfen.')
 const f100Labels={reopen170:'Auftrag wiedereröffnet',draft:'Entwurf',review:'Zur Prüfung',rejected:'Korrektur nötig',approved:'Freigegeben',sent:'Versendet',cancelled:'Storniert',discarded:'Verworfen',new:'Rechnung erstellen',replace:'Ersatzrechnung erstellen',save:'Entwurf speichern',submit:'Zur Freigabe einreichen',withdraw:'Zurückziehen',approve:'Rechnung freigeben',reject:'Zur Korrektur zurückgeben',send:'Versand simulieren',pay:'Zahlung simulieren',refund:'Rückzahlung simulieren',credit:'Teilkorrigieren',cancel:'Rechnung stornieren',remind:'Erinnerung / Mahnung erstellen',extend:'Zahlungsziel verlängern',dispute:'Streitstatus ändern',discard:'Entwurf verwerfen',commission:'Provision bestätigen',settle:'Finanzvorgang abschließen',stage:'Bearbeitung im Test beenden',finish:'Testabschluss bestätigen',import:'Übernahme aus R91',open:'Rechnung öffnen',list:'Rechnungen & Freigaben',close:'Schließen',pdf:'PDF herunterladen'}
 for(const [k,msg,help] of [
  ['plan','Vergütung oder Leistungsabschluss stimmt nicht mit der Rechnung überein.','Vergleiche Bruttobetrag und Vergütungsplanung. Prüfe alle Schritte bis einschließlich Phase 8 und bestätige die PDF-Prüfung.'],
@@ -97,13 +98,14 @@ function f100Step(d,x){
 }
 const f100Groups=[
  ['Rechnungssteller',{issuer:'Unternehmen',address:'Anschrift',contact:'Kontakt',taxId:'Steuernummer / USt-IdNr.'}],
- ['Empfänger',{customer:'Rechnungsempfänger',person:'Ansprechpartner',destination:'Rechnungsanschrift',email:'E-Mail'}],
+ ['Empfänger',{recipient190:'Empfängerart',number190:'Stammnummer',customer:'Rechnungsempfänger',person:'Ansprechpartner',destination:'Rechnungsanschrift',email:'E-Mail'}],
  ['Auftrag und Termine',{order:'Auftragsnummer',project:'Projekt',contract:'Vertrag',date:'Rechnungsdatum',period:'Leistungszeitraum',due:'Zahlungsziel'}],
  ['Provision',{base:'Auftragswert €',fixed:'Grundgebühr €',rate:'Provision %'}],
- ['Zahlungsdaten und Texte',{iban:'IBAN',bic:'BIC',reference:'Verwendungszweck',intro:'Einleitung',terms:'Zahlungsbedingungen',footer:'Fußzeile'}],
+ ['Zahlungsdaten und Texte',{iban:'IBAN',bic:'BIC',reference:'Verwendungszweck',intro:'Einleitung',terms:'Zahlungsbedingungen',notice190:'Steuerhinweis',footer:'Fußzeile'}],
  ['Interne Zuordnung',{trade:'Gewerk',channel:'Marketingkanal',employee:'Mitarbeiter',company:'Fachbetrieb'}]
 ]
 function f100Field(k,l,v='',type='text'){
+ if(k==='tax')return '<label>Steuersatz<select data-field="tax">'+['','0','7','19'].map(t=>'<option value="'+t+'" '+(String(v)===t?'selected':'')+'>'+(t?t+' %':'Wählen')+'</option>').join('')+'</select></label>'
  const att=' data-field="'+k+'" maxlength="1000"'
  return '<label>'+esc(l)+(type==='area'?'<textarea'+att+'>'+esc(v||'')+'</textarea>':'<input type="'+type+'"'+att+' value="'+esc(String(v??''))+'">')+'</label>'
 }
@@ -133,15 +135,15 @@ function f100Calc(d){
  const n=Math.round((Number(x.qty)*Number(x.price)+1e-8)*100)
  const tax=Math.round(n*Number(x.tax)/100)
  net+=n;vat+=tax
- return [x.title,x.qty+' '+x.unit,f100Money(Math.round(Number(x.price)*100)),x.tax+' %',f100Money(n+tax)].join('  ·  ')
+ return [x.title,x.qty+' '+x.unit,f100Money(Math.round(Number(x.price)*100)),d.notice190===small190&&x.tax==='0'?'steuerfrei':x.tax+' %',f100Money(n+tax)].join('  ·  ')
  })
  return {net,vat,gross:net+vat,rows}
 }
 function f100Text(d,num,e){
  const c=f100Calc(d),p=e?.payload
- const lines=['GEWERKORA     /     TESTBELEG · Keine echte Forderung',e?(e.op==='remind'?(p.level===1?'Zahlungserinnerung':'Mahnung '+(p.level-1)):(e.op==='credit'?'Teilgutschrift ':'Stornobeleg ')+p.number):'Rechnung '+(num||'· Entwurf'),e?'Bezug '+num+' · '+p.date:'Rechnungsdatum '+gwCaseDate(d.date),'',d.issuer,d.address,d.contact,d.taxId,'','An '+(d.customer||'…'),d.person,d.destination,d.email,'',d.project,'Auftrag '+(d.order||'–')+' · Vertrag '+(d.contract||'–'),'Leistungszeitraum '+(d.period||'–')]
+ const lines=['GEWERKORA     /     TESTBELEG · Keine echte Forderung',e?(e.op==='remind'?(p.level===1?'Zahlungserinnerung':'Mahnung '+(p.level-1)):(e.op==='credit'?'Teilgutschrift ':'Stornobeleg ')+p.number):'Rechnung '+(num||'· Entwurf'),e?'Bezug '+num+' · '+p.date:'Rechnungsdatum '+gwCaseDate(d.date),'',d.issuer,d.address,d.contact,d.taxId,'','An '+(d.customer||'…'),d.number190?'Stammnummer '+d.number190:'',d.person,d.destination,d.email,d.notice190,'',d.project,'Auftrag '+(d.order||'–')+' · Vertrag '+(d.contract||'–'),'Leistungszeitraum '+(d.period||'–')]
  if(e)return [...lines,p.reason,e.op==='remind'?'Offener Betrag '+f100Money(p.outstanding):'Korrektur brutto '+f100Money(-p.amount),d.iban,d.bic].filter(Boolean)
- return [...lines,d.intro,d.base||d.fixed||d.rate?'Basis '+(d.base||0)+' € · Grundgebühr '+(d.fixed||0)+' € · '+(d.rate||0)+' %':'','Leistung · Menge · Einzelpreis netto · USt. · Brutto',...c.rows,'Netto '+f100Money(c.net)+'   USt. '+f100Money(c.vat),'Gesamt brutto '+f100Money(c.gross),'Fällig am '+gwCaseDate(d.due),d.terms,'IBAN '+(d.iban||'–')+'   BIC '+(d.bic||'–'),d.reference,d.footer].filter(Boolean)
+ return [...lines,d.intro,d.base||d.fixed||d.rate?'Basis '+(d.base||0)+' € · Grundgebühr '+(d.fixed||0)+' € · '+(d.rate||0)+' %':'',d.notice190===small190?'Leistung · Menge · Einzelpreis · Steuer · Betrag':'Leistung · Menge · Einzelpreis netto · USt. · Brutto',...c.rows,d.notice190===small190?'':'Netto '+f100Money(c.net)+'   USt. '+f100Money(c.vat),(d.notice190===small190?'Gesamtbetrag ':'Gesamt brutto ')+f100Money(c.gross),'Fällig am '+gwCaseDate(d.due),d.terms,'IBAN '+(d.iban||'–')+'   BIC '+(d.bic||'–'),d.reference,d.footer].filter(Boolean)
 }
 function f100Preview(d,num,e){
  return (d.logo?'<img alt="Firmenlogo" src="'+esc(d.logo)+'">':'')+f100Text(d,num,e).map((v,i)=>'<div class="f100-p'+i+'">'+esc(v)+'</div>').join('')
@@ -219,10 +221,19 @@ function f100Close(){
  const el=document.querySelector('#finance100')
  if(el){el.close();el.remove()}
 }
-function f100Show(r){
+async function f100Show(r){
+ if(profile?.owner&&['draft','rejected'].includes(r.bill.state)){
+  r.master190=await api190('context',r.job)
+  r.defaults=defaults190(r,r.master190)
+ }
  f100Close()
  const t=r.bill,edit=['draft','rejected'].includes(t.state)
  const d=edit?{...f100Defaults(r),...t.doc}:t.doc
+ if(edit&&r.master190){
+  if(t.doc?.recipient190&&t.doc.recipient190!==r.defaults.recipient190)Object.assign(d,recipient190(r.master190,t.doc.recipient190),t.doc)
+  if(!t.doc?.recipient190&&t.doc?.customer&&t.doc.customer!==r.defaults.customer)Object.assign(d,recipient190(r.master190,'custom'),t.doc)
+  for(const k of ['customer','person','destination','email','number190'])if(!d[k]&&d.recipient190===r.defaults.recipient190&&(!t.doc?.customer||t.doc.customer===r.defaults.customer))d[k]=r.defaults[k]
+ }
  if(edit&&t.replaces&&t.rev===1){const dates=f100Defaults(r);d.date=dates.date;d.due=dates.due}
  const el=document.createElement('dialog');el.id='finance100';el.className='f100'
  el.r100=r;el.logo100=d.logo
@@ -237,6 +248,7 @@ function f100Show(r){
  el.addEventListener('input',()=>{if(edit){el.dirty=true;sheet.innerHTML=f100Preview(f100Doc(el),t.num)}})
  el.addEventListener('cancel',e=>{e.preventDefault();el.querySelector('[data-f100=close]').click()})
  if(edit){
+ if(r.master190)bind190(el,r,d)
  const hint=document.createElement('p');hint.setAttribute('role','status');sheet.before(hint)
  const show=()=>{const v=f100Calc(f100Doc(el)).gross
  hint.textContent=!r.plan?'Vergütung zuerst in der Akte festlegen.':v===r.plan?'Bruttobetrag stimmt mit dem Vergütungsplan überein.':'Abweichung zum Vergütungsplan: '+f100Money(v-r.plan)+' · Positionen, Steuer und vereinbarte Vergütung vor Einreichung prüfen.'}
@@ -296,10 +308,11 @@ document.addEventListener('click',async ev=>{
  return
  }
  if(a==='list'){await run(async()=>{opsCase='';opsTab='approval_review';view='operations'});return}
- if(a==='add'){el.querySelector('[data-lines]').insertAdjacentHTML('beforeend',f100Line({unit:'Stück',qty:'1',price:'0',tax:'19'}));input();return}
+ if(a==='add'){el.querySelector('[data-lines]').insertAdjacentHTML('beforeend',f100Line({unit:'Stück',qty:'1',price:'0',tax:r.defaults?.lines?.[0]?.tax||''}));input();return}
  if(a==='remove'){if(el.querySelectorAll('.f100-line').length<2)throw Error('R100 input');b.closest('.f100-line').remove();input();return}
  if(a==='delLogo'){el.logo100='';input();return}
  if(a==='reload'){
+ if(r.master190){el.querySelector('[data-refresh]').click();return}
  if(!r.defaults)throw Error('R100 case')
  for(const [k,v] of Object.entries(r.defaults)){const f=el.querySelector('[data-field="'+k+'"]');if(f&&v)f.value=v}
  input();return
@@ -314,7 +327,7 @@ document.addEventListener('click',async ev=>{
  if(net==null){el.querySelector('[data-error100]').textContent='Auftragswert außerhalb der Staffel. Bitte Tarifgrenzen prüfen.';return}
  const first=el.querySelector('.f100-line')
  if(!confirm('Tarif '+tariff.id+' · '+f100Money(Number(net))+' netto inkl. Grundgebühr. Erste Position ersetzen? Die vereinbarte Provision bleibt unverändert.'))return
- for(const [k,v] of Object.entries({title:'Vermittlungsprovision · Tarif '+tariff.id,qty:'1',unit:'Pauschale',price:gwCommissionEu(net),tax:'19'}))first.querySelector('[data-field='+k+']').value=v
+ for(const [k,v] of Object.entries({title:'Vermittlungsprovision · Tarif '+tariff.id,qty:'1',unit:'Pauschale',price:gwCommissionEu(net),tax:r.defaults?.lines?.[0]?.tax||''}))first.querySelector('[data-field='+k+']').value=v
  for(const k of ['fixed','rate'])el.querySelector('[data-field='+k+']').value=''
  input();return
  }
@@ -336,16 +349,19 @@ document.addEventListener('click',async ev=>{
  if(a==='record'){
  const [job,id]=ref.split('|')
  const data=await f100RPC(job,'read',Number(id))
- if(b.isConnected)f100Show(data)
+ if(b.isConnected)await f100Show(data)
  return
  }
  if(!r||(!el&&opsCase!==r.job))throw Error('Version changed')
- if(a==='open'){f100Show(r);return}
+ if(a==='open'){await f100Show(r);return}
  const p={confirm:'yes'}
  if(a==='replace'&&t.paid&&!confirm('Ersatzrechnung anlegen? Die offene Rückzahlung bleibt beim stornierten Beleg.'))return
  if(a==='save'||a==='submit'){
  p.doc=f100Doc(el)
  if(a==='submit'){
+ if(r.payer&&p.doc.recipient190!==r.payer&&!confirm('Der Empfänger weicht von der Vergütungsvereinbarung ab. Zuordnung geprüft?'))return
+ const problems=issues190(p.doc,r)
+ if(problems.length){el.querySelector('[data-error100]').textContent='Freigabe blockiert · '+problems.join(', ');el.querySelector('.check190')?.scrollIntoView();return}
  const required=['issuer','address','customer','destination','email','iban','date','due','period','project']
  const missing=required.find(k=>!p.doc[k])
  if(missing){
@@ -378,7 +394,7 @@ document.addEventListener('click',async ev=>{
  })
  if(!r.peer&&(!opsCase||opsCase===r.job)&&!['discard','submit','settle','stage','finish'].includes(a)&&gwWorkspace()&&profile?.owner){
  const fresh=await f100RPC(r.job,'read',saved.id);fresh.defaults=r.defaults
- f100Show(fresh)
+ await f100Show(fresh)
  }
  }catch(err){
  if(el?.isConnected){const issue=gwFixes.get(err.message)||['Speicherung nicht bestätigt.','Akte neu laden und Belegstatus prüfen.'];el.querySelector('[data-error100]').textContent=issue.join(' ')}

@@ -49,7 +49,7 @@ with sync_playwright() as pw:
  for w in [320,390,768,1024,1366]:
   p.set_viewport_size(dict(width=w,height=880))
   assert ev("()=>[...document.querySelectorAll('.gw161')].every(x=>x.scrollWidth<=x.clientWidth+1)"),w
- ev("""()=>{gwCommissionRead=async()=>({id:1,anchors:[[1000000,60000]]}); f100Show({job:'a',bill:{state:'draft',doc:{},rev:1,gross:0,credit:0,paid:0},today:'2026-12-23',plan:71400,eligible:true,history:[]})}""")
+ ev("""()=>{api190=async()=>({company:{tax:'19',regime:'regular'}});gwCommissionRead=async()=>({id:1,anchors:[[1000000,60000]]}); f100Show({job:'a',bill:{state:'draft',doc:{},rev:1,gross:0,credit:0,paid:0},today:'2026-12-23',plan:71400,eligible:true,history:[]})}""")
  p.locator('#finance100 details').filter(has_text='Grundgebühr').locator('summary').click()
  p.locator('[data-field=base]').fill('10000')
  p.locator('[data-f100=tariff]').click()
