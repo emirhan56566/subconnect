@@ -60,7 +60,7 @@ function r90Home(query){
  const strip=(name,items)=>items.length?'<section class="g90-strip"><h2>'+esc(name)+'</h2><div class="erp-app-grid">'+items.map(tile).join('')+'</div></section>':''
  const pick=ids=>ids.map(id=>erpApps.find(a=>a[0]===id)).filter(Boolean)
  const match=erpApps.filter(a=>a[1].toLowerCase().includes(query))
- return '<div class="g90-heading"><div><small>GEWERKORA &nbsp; / &nbsp; R220</small><h1>Meine Apps</h1></div>'+opButton('Unternehmenscockpit öffnen','erp_app','erp_dashboard')+'</div>'+
+ return '<div class="g90-heading"><div><small>GEWERKORA &nbsp; / &nbsp; R280</small><h1>Meine Apps</h1></div>'+opButton('Unternehmenscockpit öffnen','erp_app','erp_dashboard')+'</div>'+
  '<form data-form="erp_app_search" class="g90-appsearch"><input aria-label="Apps suchen" type="search" name="query" value="'+esc(query)+'" placeholder="Welche App suchst du?" maxlength="100"><button>Suchen</button></form>'+
  (query?(strip('Suchergebnisse',match)||'<p>Keine passende App.</p>')+r90Btn('Alle Apps','reset'):
  strip(r90Pins.size?'Favoriten':'Schnellzugriff',pick(r90Pins.size?[...r90Pins]:['cases','orders','customers','companies','erp_documents','approval_review','erp_81']))+
@@ -142,7 +142,7 @@ function renderTabs141(root,active){
 }
 function r90Finish(root){
  if(!gwWorkspace())return
- if(!root.querySelector('[data-g90-bar]'))root.insertAdjacentHTML('afterbegin','<div data-g90-bar>'+r90Btn('☰ Menü','menu')+'<span>Gewerkora · R220</span>'+(profile.owner?opButton('Unternehmenscockpit','erp_app','erp_dashboard',true):'')+'</div>')
+ if(!root.querySelector('[data-g90-bar]'))root.insertAdjacentHTML('afterbegin','<div data-g90-bar>'+r90Btn('☰ Menü','menu')+'<span>Gewerkora · R280</span>'+(profile.owner?opButton('Unternehmenscockpit','erp_app','erp_dashboard',true):'')+'</div>')
  const staff=!!profile.staff_role
  if(!staff&&!opsCase&&erpApps.some(x=>x[0]===opsTab))r90Last=[opsTab,...r90Last.filter(k=>k!==opsTab)].slice(0,5)
  if(!staff&&opsCase&&root.querySelector('.gw-case-window')){

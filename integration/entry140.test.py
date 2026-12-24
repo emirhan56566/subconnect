@@ -20,7 +20,7 @@ p.route("**/*",serve)
 p.goto("http://localhost/")
 ev=p.evaluate
 assert not p.locator("#gw-sidebar").count()
-for path in ('erp.html','r220-online.html','r190-online.html','r170-online.html','r161-online.html','r141-online.html','r140-online.html','r90-online.html'):
+for path in ('erp.html','r280-online.html','r220-online.html','r190-online.html','r170-online.html','r161-online.html','r141-online.html','r140-online.html','r90-online.html'):
  p.goto('http://localhost/'+path)
  assert p.locator('[data-form=login]').count()==1,path
  assert not p.locator('#gw-sidebar,#board140').count()
@@ -60,5 +60,5 @@ for kind,title in [('order','Neuen Auftrag anlegen'),('inquiry','Neue Anfrage an
  assert title in p.locator('#gw-manual-case').inner_text()
 assert ev("""()=>{const el=document.createElement("section");el.innerHTML="<div data-g90-bar></div>";tabs141.set("a","Akte A").set("b","Akte B");renderTabs141(el,"b");const ok=el.querySelector("[data-action=ops_case]").dataset.id==="a" && el.querySelector("[aria-current]").textContent==="Akte B";el.querySelector("button[aria-label*=entfernen]").click();tabs141.clear();return ok && el.querySelectorAll(".tabs141>div").length===1}""")
 assert not errors,errors
-print('PASS · login, owner confirmation, ten areas and five utilities, eight views, owner navigation')
+print('PASS · login, owner confirmation, eleven areas and five utilities, eight views, owner navigation')
 b.close();pw.stop()

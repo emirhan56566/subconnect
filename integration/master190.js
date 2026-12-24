@@ -29,7 +29,7 @@ function field190(k,label,v='',locked=false){
 function launch190(kind,j=null,group=0){
  const el=document.createElement('dialog')
  el.id='master190'
- el.innerHTML='<header><b>Stammdaten · R220</b><button type="button" class="alt">Schließen</button></header><aside>Testbetrieb · Nur fiktive Daten verwenden. Angaben für Dokumente sind für deren Empfänger sichtbar.</aside><main>Wird geladen …</main><output role="status"></output>'
+ el.innerHTML='<header><b>Stammdaten · R280</b><button type="button" class="alt">Schließen</button></header><aside>Testbetrieb · Nur fiktive Daten verwenden. Angaben für Dokumente sind für deren Empfänger sichtbar.</aside><main>Wird geladen …</main><output role="status"></output>'
  document.body.append(el)
  const root=el.querySelector('main'),msg=el.querySelector('output')
  let dirty=false, busy=false, state,logo='',fileBusy=false
@@ -145,7 +145,7 @@ function defaults190(r,m){
 function issues190(d,r){
  const missing=[],c=r.master190?.company||{}
  for(const [k,l] of Object.entries({issuer:'Unternehmen',address:'Geschäftsanschrift',taxId:'Steuernummer oder USt-IdNr.',customer:'Empfänger',destination:'Rechnungsanschrift',email:'E-Mail',iban:'IBAN',date:'Datum',period:'Leistungszeitraum',due:'Zahlungsziel',project:'Projekt'}))if(!d[k]?.trim())missing.push(l)
- if(!c.regime||c.valid>d.date)missing.push('Gültige Besteuerung unter Stammdaten')
+ if(!c.regime||(c.regime!=='small'&&!['0','7','19'].includes(String(c.tax)))||c.valid>d.date)missing.push('Gültige Besteuerung unter Stammdaten')
  if(d.lines.some(x=>!['0','7','19'].includes(x.tax)||!x.title||!(+x.qty>0)||!x.price))missing.push('Positionen und Steuersatz')
  if(c.regime==='small'&&(d.lines.some(x=>x.tax!=='0')||d.notice190!==small190))missing.push('§ 19 ohne Umsatzsteuer und mit Steuerhinweis')
  if(d.lines.some(x=>x.tax==='0')&&!d.notice190)missing.push('Steuerhinweis')

@@ -200,6 +200,12 @@ function f120Bind(side,staff){
   const name=d.dataset.gwGroup,rows=[...d.querySelectorAll('.g90-link')]
   const panel=decorate(d,name,d.icon141)
   for(const [heading,items] of d.sections)section(panel,heading,items)
+  if(!staff&&name==='Finanzwesen'){
+   const hub=document.createElement('button')
+   hub.className='gw-side-link';hub.type='button';hub.textContent='Finanzübersicht · R280'
+   hub.onclick=()=>{close();if(gwSidebarMobileOpen){gwSidebarMobileOpen=false;gwSidebarSync()}start280()}
+   section(panel,'Steuerung',[hub])
+  }
   const view220=({'Meine Zentrale':'mail','Finanzwesen':'finance','Ausschreibung & Vergabe':'tender'})[name]
   if(!staff&&view220){
    const b=document.createElement('button')

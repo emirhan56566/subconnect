@@ -1,6 +1,6 @@
 // Test accounts only. Money is persisted in cents, document versions in the ledger.
 gwFix('R190 check','Rechnungsdaten oder Besteuerung prüfen.','Stammdaten neu übernehmen und Steuerhinweis, Empfänger und Positionen prüfen.')
-const f100Labels={reopen170:'Auftrag wiedereröffnet',draft:'Entwurf',review:'Zur Prüfung',rejected:'Korrektur nötig',approved:'Freigegeben',sent:'Versendet',cancelled:'Storniert',discarded:'Verworfen',new:'Rechnung erstellen',replace:'Ersatzrechnung erstellen',save:'Entwurf speichern',submit:'Zur Freigabe einreichen',withdraw:'Zurückziehen',approve:'Rechnung freigeben',reject:'Zur Korrektur zurückgeben',send:'Versand simulieren',pay:'Zahlung simulieren',refund:'Rückzahlung simulieren',credit:'Teilkorrigieren',cancel:'Rechnung stornieren',remind:'Erinnerung / Mahnung erstellen',extend:'Zahlungsziel verlängern',dispute:'Streitstatus ändern',discard:'Entwurf verwerfen',commission:'Provision bestätigen',settle:'Finanzvorgang abschließen',stage:'Bearbeitung im Test beenden',finish:'Testabschluss bestätigen',import:'Übernahme aus R91',open:'Rechnung öffnen',list:'Rechnungen & Freigaben',close:'Schließen',pdf:'PDF herunterladen'}
+const f100Labels={reopen170:'Auftrag wiedereröffnet',draft:'Entwurf',review:'Zur Prüfung',rejected:'Korrektur nötig',approved:'Freigegeben',sent:'Versendet',cancelled:'Storniert',discarded:'Verworfen',new:'Rechnung erstellen',replace:'Ersatzrechnung erstellen',save:'Entwurf speichern',submit:'Zur Freigabe einreichen',withdraw:'Zurückziehen',approve:'Rechnung freigeben',reject:'Zur Korrektur zurückgeben',send:'Versand vormerken',dispatch280:'Versand simulieren',deliver280:'Zustellung bestätigen',fail280:'Fehlschlag simulieren',pay:'Zahlung simulieren',refund:'Rückzahlung simulieren',credit:'Teilkorrigieren',cancel:'Rechnung stornieren',remind:'Erinnerung / Mahnung erstellen',extend:'Zahlungsziel verlängern',dispute:'Streitstatus ändern',discard:'Entwurf verwerfen',commission:'Provision bestätigen',settle:'Finanzvorgang abschließen',stage:'Bearbeitung im Test beenden',finish:'Testabschluss bestätigen',import:'Übernahme aus R91',open:'Rechnung öffnen',list:'Rechnungen & Freigaben',close:'Schließen',pdf:'PDF herunterladen'}
 for(const [k,msg,help] of [
  ['plan','Vergütung oder Leistungsabschluss stimmt nicht mit der Rechnung überein.','Vergleiche Bruttobetrag und Vergütungsplanung. Prüfe alle Schritte bis einschließlich Phase 8 und bestätige die PDF-Prüfung.'],
  ['input','Die Belegdaten sind unvollständig oder zu umfangreich.','Prüfe Positionen, Menge, Preis und Datum. Nutze maximal 60 Positionen und ein kleines Logo.'],
@@ -11,8 +11,8 @@ for(const [k,msg,help] of [
 ])gwFix('R100 '+k,msg,help)
 const f100Money=c=>Number.isSafeInteger(c)?cockpitMoney(String(c)):'–'
 const f100Due=t=>t.gross-t.credit-t.paid
-const f100Late=t=>t.state==='sent'&&f100Due(t)>0&&t.due<berlinDate()
-const f100Status=t=>!t?'Noch kein Beleg':t.state==='cancelled'?(t.paid?'Storniert · Rückzahlung offen':'Storniert'):t.state!=='sent'?f100Labels[t.state]:t.dispute?'Strittig':f100Due(t)<0?'Überzahlung':!f100Due(t)?'Bezahlt':f100Late(t)?'Überfällig':t.paid?'Teilzahlung':'Zahlung offen'
+const f100Late=t=>t.state==='sent'&&t.delivery280!=='sent'&&f100Due(t)>0&&t.due<berlinDate()
+const f100Status=t=>!t?'Noch kein Beleg':t.state==='cancelled'?(t.paid?'Storniert · Rückzahlung offen':'Storniert'):t.state==='approved'&&t.delivery280==='queued'?'Versand vorgemerkt':t.state==='approved'&&t.delivery280==='failed'?'Versand fehlgeschlagen':t.state==='sent'&&t.delivery280==='sent'?'Zustellung offen':t.state!=='sent'?f100Labels[t.state]:t.dispute?'Strittig':f100Due(t)<0?'Überzahlung':!f100Due(t)?'Bezahlt':f100Late(t)?'Überfällig':t.paid?'Teilzahlung':'Zahlung offen'
 const f100Btn=(a,label='',data='',secondary=false)=>'<button type="button" class="'+(secondary?'alt':'')+'" data-f100="'+a+'" data-ref="'+esc(data)+'">'+esc(label||f100Labels[a]||a)+'</button>'
 const f100Mark='<div class="f100-mark">TESTBETRIEB · Keine Forderung, kein echter Versand oder Geldfluss</div>'
 async function f100RPC(j,op='read',b=null,v=null,p={}){
@@ -22,32 +22,41 @@ async function f100RPC(j,op='read',b=null,v=null,p={}){
  if(!r?.test_only||access!==token||!gwWorkspace())throw Error('unknownSave')
  return r
 }
+function hold280(r){
+ const rules=r.rules280
+ if(r.blocked)return 'Offenen Supportfall vor einer Mahnung klären.'
+ if(['pause','rates'].includes(rules?.hold))return 'Mahnungen pausiert. In der Finanzübersicht unter Offen die Vereinbarung prüfen.'
+ if(rules?.next&&rules.next>r.today)return 'Nächste Mahnprüfung ab '+rules.next+'.'
+ if(r.history?.some(e=>e.op==='remind'&&new Date(e.at).toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})===r.today))return 'Für heute wurde bereits eine Mahnung erstellt.'
+ return ''
+}
 function f100Actions(r){
  if(r.finished)return []
  const t=r.bill
  if(!t)return ['new']
  if(r.peer)return ['approve','reject']
  const due=f100Due(t)
- if(t.state==='cancelled')return [...(t.paid?['refund']:[]),...(r.hasReplacement?[]:['replace'])]
+ if(t.state==='cancelled')return [...(t.paid?['refund']:[]),...(r.hasReplacement||t.paid?[]:['replace'])]
  if(['draft','rejected'].includes(t.state))return ['save','submit','discard']
  if(t.state==='review')return t.doc.reviewer?['withdraw']:['approve','reject','withdraw']
- if(t.state==='approved')return ['send','cancel','credit']
+ if(t.state==='approved')return t.delivery280==='queued'?['dispatch280','fail280','cancel']:['send','cancel','credit']
+ if(t.delivery280==='sent')return ['deliver280','fail280','cancel']
  const a=[]
  if(due>0){
- a.push('pay','extend')
- if(!t.dispute&&f100Late(t)&&t.level<4)a.push('remind')
+ if(!t.dispute)a.push('pay','extend')
+ if(!t.dispute&&f100Late(t)&&t.level<4&&!hold280(r))a.push('remind')
  }
  if(!due&&!t.dispute&&r.eligible&&r.plan===t.gross-t.credit){
  if(!r.checked)a.push('commission')
  else if(!r.settled)a.push('settle')
  }
- if(t.paid)a.push('refund')
+ if(t.paid&&!t.dispute)a.push('refund')
  return [...a,'dispute','credit','cancel']
 }
 function f100Card(r){
  if(r.error)return '<p role="alert">Rechnungen nicht geladen. Sitzung prüfen und Akte neu laden.</p>'
  const t=r.bill
- return '<div class="f100">'+f100Mark+'<strong>'+esc(t?.num||f100Status(t))+'</strong><div>'+esc(t?f100Status(t)+' · '+f100Money(t.gross-t.credit):'Geplante Provision '+f100Money(r.plan))+'</div><div class="f100-row">'+f100Btn(t?'open':'new',t?(t.state==='draft'||t.state==='rejected'?'Entwurf bearbeiten':'Rechnung öffnen'):'Rechnung erstellen')+(t?.state==='cancelled'&&!r.hasReplacement?f100Btn('replace'):'')+f100Btn('list','','',true)+'</div></div>'
+ return '<div class="f100">'+f100Mark+'<strong>'+esc(t?.num||f100Status(t))+'</strong><div>'+esc(t?f100Status(t)+' · '+f100Money(t.gross-t.credit):'Geplante Provision '+f100Money(r.plan))+'</div><div class="f100-row">'+f100Btn(t?'open':'new',t?(t.state==='draft'||t.state==='rejected'?'Entwurf bearbeiten':'Rechnung öffnen'):'Rechnung erstellen')+(t?.state==='cancelled'&&!t.paid&&!r.hasReplacement?f100Btn('replace'):'')+f100Btn('list','','',true)+'</div></div>'
 }
 async function f100Load(d,j,n,c){
  if(d.invoice||d.closed||!profile?.owner)return
@@ -62,10 +71,10 @@ function f100Project(d,r){
  d.finished170=!!r.finished
  const t=r.bill
  const live=t&&!['cancelled','discarded'].includes(t.state)
- const sent=live&&t.state==='sent'
+ const sent=live&&t.state==='sent'&&t.delivery280!=='sent'
  const done=[live&&t.state!=='draft'&&t.state!=='rejected',live&&['approved','sent'].includes(t.state),sent,sent&&!f100Due(t)&&!t.dispute,r.checked,r.settled]
  const names=['Rechnung erstellen','Rechnung prüfen und freigeben','Rechnung versenden','Zahlungseingang überwachen','Provision abrechnen','Finanzvorgang abschließen']
- const guides=['Entwurf bearbeiten und zur Freigabe einreichen.','In Finanzen die Rechnung prüfen und freigeben.','E-Mail prüfen und den Versand simulieren.','Zahlungen, Rückzahlungen und offene Beträge prüfen.',r.plan!==t?.gross-t?.credit?'Vergütungsplanung und Rechnungsbetrag abgleichen.':'Provisionsbetrag abgleichen und bestätigen.','Abrechnung bestätigen und Phase 10 öffnen.']
+ const guides=['Entwurf bearbeiten und zur Freigabe einreichen.','In Finanzen die Rechnung prüfen und freigeben.','E-Mail vormerken, Versand simulieren und Zustellung bestätigen.','Zahlungen, Rückzahlungen und offene Beträge prüfen.',r.plan!==t?.gross-t?.credit?'Vergütungsplanung und Rechnungsbetrag abgleichen.':'Provisionsbetrag abgleichen und bestätigen.','Abrechnung bestätigen und Phase 10 öffnen.']
  const steps=[]
  for(const x of d.steps){
  if(x.phase_no===9){
@@ -114,7 +123,7 @@ function f100Line(x){
 }
 function f100Defaults(r){
  const due=new Date(r.today+'T12:00Z');due.setUTCDate(due.getUTCDate()+14)
- return {issuer:'Gewerkora',date:r.today,due:due.toISOString().slice(0,10),reference:r.defaults?.order,lines:[{title:'Vermittlungsprovision',qty:'1',unit:'Pauschale',price:((r.plan||0)/119).toFixed(2),tax:'19'}],...r.defaults}
+ return {issuer:'Gewerkora',date:r.today,due:due.toISOString().slice(0,10),reference:r.defaults?.order,lines:[{title:'Vermittlungsprovision',qty:'1',unit:'Pauschale',price:'',tax:''}],...r.defaults}
 }
 function f100Fields(root){
  return Object.fromEntries([...root.querySelectorAll('[data-field]')].map(e=>[e.dataset.field,e.value.trim()]))
@@ -201,6 +210,8 @@ function f100Controls(r){
  let out='<p>Plan '+f100Money(r.plan)+' · Beleg '+f100Money(t.gross)+' · Korrekturen '+f100Money(t.credit)+' · Bezahlt '+f100Money(t.paid)+'</p>'
  if(['sent','cancelled'].includes(t.state))out+='<strong>'+(due<0?'Rückzahlung offen ':'Forderung offen ')+f100Money(Math.abs(due))+'</strong> · Frist '+esc(gwCaseDate(t.due))+' · Mahnstufe '+t.level
  if(t.state==='cancelled'&&t.paid)out+='<p>Die Testzahlung bleibt erhalten. Erstattung separat unter Rückzahlung simulieren. Eine Ersatzrechnung übernimmt keine Zahlung.</p>'
+ if(t.state==='approved'&&t.delivery280==='failed')out+='<p>Versand fehlgeschlagen. Empfänger und E-Mail prüfen und neu vormerken.</p>'
+ if(t.dispute)out+='<p>Zahlung strittig. Nach Klärung den Streitstatus ändern.</p>'
  if(t.replaces)out+='<p>Ersatz für '+esc(t.replaces)+'</p>'
  if(r.payer==='supplier'&&acts.includes('save'))out+='<p>Die Vergütungsplanung nennt den Fachbetrieb als Rechnungsempfänger. Bitte dessen Daten prüfen und eintragen.</p>'
  if(!r.eligible)out+='<p>Vor der Freigabe Auftrag übernehmen, Vergütung planen und Phasen 1–8 abschließen.</p>'
@@ -208,10 +219,12 @@ function f100Controls(r){
  if(r.history[0]?.op==='reject')out+='<p>Grund der Rückgabe · '+esc(r.history[0].payload.reason)+'</p>'
  if(acts.includes('approve'))out+='<label><input type="checkbox" data-seen100> Ich habe Rechnungsdaten, Beträge und Vorschau geprüft.</label>'
  if(t.state==='review'&&t.doc.reviewer&&!r.peer)out+='<p>Wartet auf die ausgewählte Prüfperson.</p>'
+ if(t.state==='sent'&&due>0&&hold280(r))out+='<p>'+esc(hold280(r))+'</p>'
+ if(acts.includes('save')&&r.rules280?.threshold>0&&r.plan>=r.rules280.threshold)out+='<p>Vier-Augen-Freigabe erforderlich. Unter „Prüfung und Freigabe“ eine zweite berechtigte Person auswählen.</p>'
  if(acts.includes('send'))out+='<details open><summary>E-Mail · Simulation</summary>'+f100Field('to','Empfänger',t.doc.email)+f100Field('cc','CC')+f100Field('bcc','BCC')+f100Field('subject','Betreff','Rechnung '+t.num)+f100Field('body','Nachricht','Guten Tag,\nanbei erhalten Sie die Rechnung '+t.num+'.\nFreundliche Grüße\n'+t.doc.issuer,'area')+'<p>Anhang · '+esc(t.num)+'.pdf</p><label>Weitere Testanhänge (nur Dateinamen protokolliert)<input type="file" multiple data-files100></label>'+f100Btn('mail','E-Mail-Vorschau','',true)+'<p data-mail100></p></details>'
  if(acts.includes('pay')||acts.includes('refund')||acts.includes('credit'))out+=f100Field('amount','Betrag für Zahlung, Rückzahlung oder Teilkorrektur (€)',(Math.abs(due)/100).toFixed(2).replace('.',','))+f100Field('note','Zahlungsnachweis / Referenz')
  if(acts.includes('extend'))out+=f100Field('due','Neues Zahlungsziel',t.due,'date')
- if(acts.some(a=>['reject','cancel','remind','refund','extend','dispute'].includes(a)))out+=f100Field('reason','Begründung / Mahntext','','area')
+ if(acts.some(a=>['reject','cancel','remind','refund','extend','dispute','fail280'].includes(a)))out+=f100Field('reason','Begründung / Mahntext','','area')
  if(t.credit)out+='<div class="f100-row">'+r.history.filter(e=>['cancel','credit'].includes(e.op)).map(e=>f100Btn('receipt',e.payload.number+' · PDF',e.id,true)).join('')+'</div>'
  if(!r.peer&&r.job)out+=f100Btn('case','Zur Auftragsakte','',true)
  if(r.settled)out+='<p>Finanzvorgang abgeschlossen.</p>'
@@ -265,7 +278,7 @@ document.addEventListener('change',async ev=>{
  reader.onload=()=>{el.logo100=reader.result;el.dispatchEvent(new Event('input'))}
  reader.readAsDataURL(file)
 })
-const f100Filters={'Alle Belege':()=>true,'Entwürfe':t=>t.state==='draft','Zur Prüfung':t=>t.state==='review','Korrekturen':t=>t.state==='rejected','Freigegeben':t=>t.state==='approved','Versendet':t=>t.state==='sent','Zahlungen · offen':t=>t.state==='sent'&&f100Due(t)>0,'Teilzahlungen':t=>t.paid&&f100Due(t)>0,'Rückzahlungen offen':t=>f100Due(t)<0,'Mahnwesen · überfällig':f100Late,'Mahnstufen':t=>t.level>0,'Streitfälle':t=>t.dispute,'Provisionen · bezahlt':t=>t.state==='sent'&&!f100Due(t),'Archiv · Stornobelege':t=>t.credit>0,'Archiv · verworfen':t=>t.state==='discarded'}
+const f100Filters={'Alle Belege':()=>true,'Entwürfe':t=>t.state==='draft','Zur Prüfung':t=>t.state==='review','Korrekturen':t=>t.state==='rejected','Freigegeben':t=>t.state==='approved','Versendet':t=>t.state==='sent','Zahlungen · offen':t=>t.state==='sent'&&t.delivery280!=='sent'&&f100Due(t)>0,'Teilzahlungen':t=>t.paid&&f100Due(t)>0,'Rückzahlungen offen':t=>f100Due(t)<0,'Mahnwesen · überfällig':f100Late,'Mahnstufen':t=>t.level>0,'Streitfälle':t=>t.dispute,'Provisionen · bezahlt':t=>t.state==='sent'&&!f100Due(t),'Archiv · Stornobelege':t=>t.credit>0,'Archiv · verworfen':t=>t.state==='discarded'}
 async function f100Inbox(){
  try{
  const {rows}=await f100RPC(null,'list')
@@ -275,12 +288,12 @@ async function f100Inbox(){
 async function f100List(){
  try{
  const {rows}=await f100RPC(null,'list')
- return '<section class="f100" data-ledger="'+esc(JSON.stringify(rows))+'">'+f100Mark+'<button type="button" data-open220="finance">Zahlungsabgleich &amp; E-Rechnungen</button><div class="f100-grid"><label>Bereich<select data-filter100>'+Object.keys(f100Filters).map(k=>'<option>'+k+'</option>').join('')+'</select></label><label>Suche<input type="search" data-find100 placeholder="Nummer, Auftrag, Empfänger"></label>'+['employee','company','trade','channel'].map((k,i)=>'<label>'+['Mitarbeiter','Fachbetrieb','Gewerk','Marketingkanal'][i]+'<select data-tag100="'+k+'"><option value="">Alle</option>'+[...new Set(rows.map(t=>t.doc[k]).filter(Boolean))].map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></label>').join('')+'<label>Belegdatum ab<input type="date" data-from100></label><label>bis<input type="date" data-until100></label></div><div data-results100>'+f100Rows(rows)+'</div><details><summary>Finanzeinstellungen</summary>Nur Simulation · Nummernkreise GW-TEST und GW-ST-TEST. Standardmäßig prüft der Inhaber. Bei geeigneten Testakten stehen zugewiesene Mitarbeiter mit Finanzfreigabe zur Auswahl. Zahlungsziel und Bankdaten stehen im Rechnungseditor.</details></section>'
+ return '<section class="f100" data-ledger="'+esc(JSON.stringify(rows))+'">'+f100Mark+(profile?.owner?'<button type="button" data-open280>Finanzübersicht · '+rows.filter(t=>t.state==='review').length+' zur Prüfung</button> ':'')+'<button type="button" data-open220="finance">Zahlungsabgleich &amp; E-Rechnungen</button><div class="f100-grid"><label>Bereich<select data-filter100>'+Object.keys(f100Filters).map(k=>'<option>'+k+'</option>').join('')+'</select></label><label>Suche<input type="search" data-find100 placeholder="Nummer, Auftrag, Empfänger"></label>'+['employee','company','trade','channel'].map((k,i)=>'<label>'+['Mitarbeiter','Fachbetrieb','Gewerk','Marketingkanal'][i]+'<select data-tag100="'+k+'"><option value="">Alle</option>'+[...new Set(rows.map(t=>t.doc[k]).filter(Boolean))].map(x=>'<option>'+esc(x)+'</option>').join('')+'</select></label>').join('')+'<label>Belegdatum ab<input type="date" data-from100></label><label>bis<input type="date" data-until100></label></div><div data-results100>'+f100Rows(rows)+'</div><details><summary>Finanzeinstellungen</summary>Nur Simulation · Nummernkreise GW-TEST und GW-ST-TEST. Standardmäßig prüft der Inhaber. Bei geeigneten Testakten stehen zugewiesene Mitarbeiter mit Finanzfreigabe zur Auswahl. Zahlungsziel und Bankdaten stehen im Rechnungseditor.</details></section>'
  }catch{return '<p role="alert">Finanzliste nicht verfügbar. Bitte Inhabersitzung prüfen und neu laden.</p>'}
 }
 function f100Rows(rows){
  const own=rows.filter(t=>!t.peer&&['approved','sent','cancelled'].includes(t.state)),sum=fn=>f100Money(own.reduce((n,t)=>n+fn(t),0))
- const fields={'Ausgestellt':sum(t=>t.gross),'Korrekturen':sum(t=>t.credit),'Zahlungen abzüglich Erstattungen':sum(t=>t.paid),'Offen':sum(t=>t.state==='sent'?Math.max(0,f100Due(t)):0),'Überfällig':sum(t=>f100Late(t)?f100Due(t):0),'Zu erstatten':sum(t=>Math.max(0,-f100Due(t)))}
+ const fields={'Ausgestellt':sum(t=>t.gross),'Korrekturen':sum(t=>t.credit),'Zahlungen abzüglich Erstattungen':sum(t=>t.paid),'Offen':sum(t=>t.state==='sent'&&t.delivery280!=='sent'?Math.max(0,f100Due(t)):0),'Überfällig':sum(t=>f100Late(t)?f100Due(t):0),'Zu erstatten':sum(t=>Math.max(0,-f100Due(t)))}
  return '<h3>Eigene Testbelege · Bruttobeträge</h3><div class="f100-grid">'+Object.entries(fields).map(([k,v])=>'<article>'+k+'<br><strong>'+esc(v)+'</strong></article>').join('')+'</div><h3>'+rows.length+' Belege · '+rows.filter(t=>t.state==='review').length+' zur Prüfung</h3>'+rows.map(t=>'<article class="f100-row"><div><strong>'+esc(t.num||'Entwurf #'+t.id)+'</strong><br>'+esc([t.doc.customer,t.doc.order,t.doc.project].filter(Boolean).join(' · '))+'</div><div>'+esc(f100Status(t))+'<br>'+esc(f100Money(t.gross-t.credit))+'</div>'+f100Btn('record',t.state==='review'?'Prüfung öffnen':'Öffnen',t.job+'|'+t.id)+'</article>').join('')
 }
 document.addEventListener('input',ev=>{
@@ -355,7 +368,7 @@ document.addEventListener('click',async ev=>{
  if(!r||(!el&&opsCase!==r.job))throw Error('Version changed')
  if(a==='open'){await f100Show(r);return}
  const p={confirm:'yes'}
- if(a==='replace'&&t.paid&&!confirm('Ersatzrechnung anlegen? Die offene Rückzahlung bleibt beim stornierten Beleg.'))return
+ if(a==='replace'&&t.paid)throw Error('R280 refund')
  if(a==='save'||a==='submit'){
  p.doc=f100Doc(el)
  if(a==='submit'){
@@ -378,6 +391,10 @@ document.addEventListener('click',async ev=>{
  const raw=body.amount.replace(',','.')
  if(!/^\d{1,7}(\.\d{1,2})?$/.test(raw))throw Error('R100 amount')
  p.amount=Math.round(Number(raw)*100);p.note=body.note
+ if(a==='pay'&&p.amount>f100Due(t)){
+ if(!confirm('Überzahlung von '+f100Money(p.amount-f100Due(t))+' als Guthaben erfassen? Bis zur Rückzahlung bleibt der Abschluss offen.'))return
+ p.excess='yes'
+ }
  }
  if(body.reason)p.reason=body.reason
  if(a==='extend')p.due=body.due

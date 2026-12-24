@@ -84,7 +84,7 @@ const table220=rows=>'<div class="scroll220"><table>'+rows.map((row,i)=>'<tr>'+r
 const download220=(rows,name)=>save29(gwWorkbook(rows),name+'.xlsx')
 function match220(tx,bills){
  const ids=tx.note.toUpperCase().split(/[^A-Z0-9-]+/)
- return bills.filter(b=>ids.includes(b.num.toUpperCase())&&!b.locked&&!b.dispute&&(tx.amount>0?b.state==='sent'&&f100Due(b)>=tx.amount:['sent','cancelled'].includes(b.state)&&b.paid>=-tx.amount))
+ return bills.filter(b=>ids.includes(b.num.toUpperCase())&&!b.locked&&!b.dispute&&(tx.amount>0?b.state==='sent'&&b.delivery280!=='sent'&&f100Due(b)>=tx.amount:['sent','cancelled'].includes(b.state)&&b.paid>=-tx.amount))
 }
 async function request220(path,data){
  check220(profile?.owner&&gwWorkspace(),'Inhabersitzung erforderlich.')
@@ -111,7 +111,7 @@ function start220(section,focus=''){
  if(busy)return
  busy=true;el.setAttribute('aria-busy','true');hint.textContent=''
  try{await fn()}catch(err){
- hint.textContent=err.local220?err.message:/Duplicate220/.test(err.message)?'Referenz bereits erfasst. Kein zweiter Eintrag.':/Conflict220|Version changed/.test(err.message)?'Der Stand hat sich geändert oder die Aktion ist gesperrt. Bitte aktualisieren.':'Aktion nicht bestätigt. Bitte Sitzung, Freigabe, Beträge und aktuellen Status prüfen.'
+ hint.textContent=/^R280 /.test(err.message)?error280(err):err.local220?err.message:/Duplicate220/.test(err.message)?'Referenz bereits erfasst. Kein zweiter Eintrag.':/Conflict220|Version changed/.test(err.message)?'Der Stand hat sich geändert oder die Aktion ist gesperrt. Bitte aktualisieren.':'Aktion nicht bestätigt. Bitte Sitzung, Freigabe, Beträge und aktuellen Status prüfen.'
  hint.scrollIntoView({block:'nearest'})
  }finally{busy=false;el.removeAttribute('aria-busy')}
  }
@@ -207,7 +207,7 @@ function start220(section,focus=''){
  }).join('')
  return
  }
- const active=items.filter(x=>x.state==='sent'&&f100Due(x)>0)
+ const active=items.filter(x=>x.state==='sent'&&x.delivery280!=='sent'&&f100Due(x)>0)
  const sum=a=>f100Money(a.reduce((n,x)=>n+f100Due(x),0))
  if(page==='history'){
  sheet=[['Datum','Transaktion','Rechnung','Zahlung in EUR'],...events.filter(e=>e.action==='reconcile').flatMap(e=>e.data.items.map(x=>[e.data.date,e.ref,x.num,f100Money(Math.sign(e.data.amount)*x.cents)]))]
@@ -226,8 +226,8 @@ function start220(section,focus=''){
  }
  function split(i){
  const t=bank[i],matches=match220(t,items),pos=t.amount>0
- const list=items.filter(b=>!b.locked&&!b.dispute&&(pos?b.state==='sent'&&f100Due(b)>0:['sent','cancelled'].includes(b.state)&&b.paid>0))
- const fields=list.map(b=>input220('b'+b.id,b.num+' · '+(b.customer||'')+' · maximal '+f100Money(pos?f100Due(b):b.paid),'text','inputmode="decimal" value="'+(matches.length===1&&matches[0]===b?(Math.abs(t.amount)/100).toFixed(2):'')+'"')).join('')
+ const list=items.filter(b=>!b.locked&&!b.dispute&&(pos?b.state==='sent'&&b.delivery280!=='sent'&&f100Due(b)>0:['sent','cancelled'].includes(b.state)&&b.paid>0))
+ const fields=list.map(b=>input220('b'+b.id,b.num+' · '+(b.customer||'')+(pos?' · offen ':' · maximal ')+f100Money(pos?f100Due(b):b.paid),'text','inputmode="decimal" value="'+(matches.length===1&&matches[0]===b?(Math.abs(t.amount)/100).toFixed(2):'')+'"')).join('')
  root.innerHTML=button220('bank','Zurück zum Auszug')+'<h3>'+h220(t.ref+' · '+f100Money(t.amount))+'</h3><p>'+h220(t.note)+'</p><p>Positive Teilbeträge in Euro eintragen. Leere Felder bleiben unberührt.</p>'+(fields?'<form data-act="book" data-id="'+i+'">'+fields+'<button>'+(pos?'Testzahlung':'Testrückzahlung')+' verbuchen</button></form>':'Keine passenden offenen oder rückzahlbaren Belege.')
  }
  el.onchange=e=>safe(async()=>{
@@ -317,7 +317,9 @@ function start220(section,focus=''){
  const parts=items.filter(x=>v['b'+x.id]?.trim()).map(x=>({bill:x.id,num:x.num,rev:x.rev,cents:cents220(v['b'+x.id])}))
  check220(parts.length>0&&parts.every(x=>x.cents>0)&&parts.reduce((s,x)=>s+x.cents,0)===Math.abs(tx.amount),'Die Teilbeträge müssen positiv sein und zusammen dem Umsatz entsprechen.')
  if(!confirm(f100Money(tx.amount)+' im Test auf '+parts.map(p=>p.num).join(', ')+' buchen?'))return
- await rpc('reconcile',{ref:tx.ref,date:tx.date,amount:tx.amount,items:parts,confirm:'yes'})
+ const over=tx.amount>0?parts.filter(p=>p.cents>f100Due(items.find(b=>b.id===p.bill))):[]
+ if(over.length&&!confirm('Überzahlung für '+over.map(p=>p.num).join(', ')+' erfassen? Bis zur Rückzahlung bleibt der Abschluss offen.'))return
+ await rpc('reconcile',{excess:over.length?'yes':'no',ref:tx.ref,date:tx.date,amount:tx.amount,items:parts,confirm:'yes'})
  }
  await load(op==='reply'?'Antwortentwurf gespeichert. Kein Versand.':'Intern gespeichert.')
  })

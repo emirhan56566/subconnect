@@ -219,7 +219,7 @@ class Tender55 extends Base55{
  try{this.pool161=await rpc29('gw_flow161',{op:'pool',p:{}})}catch{this.pool161=[]}
  this.page||='home';this.draw(msg)}
  draw(msg=''){
- this.shell('<header class="t-head"><div><small>GEWERKORA · R220 · TESTUMGEBUNG</small><h2>Ausschreibungszentrale</h2></div>'+btn55('refresh','Aktualisieren')+'</header><div class="t-tabs">'+Object.entries(pages55).map(([k,t])=>k===this.page?'<strong>'+t+'</strong>':btn55('page',t,k)).join('')+'</div><section data-body>'+this[this.page]()+'</section>',msg)
+ this.shell('<header class="t-head"><div><small>GEWERKORA · R280 · TESTUMGEBUNG</small><h2>Ausschreibungszentrale</h2></div>'+btn55('refresh','Aktualisieren')+'</header><div class="t-tabs">'+Object.entries(pages55).map(([k,t])=>k===this.page?'<strong>'+t+'</strong>':btn55('page',t,k)).join('')+'</div><section data-body>'+this[this.page]()+'</section>',msg)
  this.oninput=e=>{
  const n=e.target.name
  if(n==='filter'){this.querySelector('[data-firms]').innerHTML=this.firms(e.target.value)}

@@ -7,7 +7,7 @@ const w110Names={
  erp_directory:'Prüfung oder Ablauf in 30 Tagen',erp_tenders55:'Laufende Ausschreibungen',erp_marketing:'Online-Anzeigen',completed:'Heute erledigt',
  urgent:'Sofort',today:'Heute fällig',fresh:'Neu / ungelesen',waiting:'Wartet auf Bestätigung',team:'Teamauslastung',prefs:'Zähler einstellen'
 }
-const w110Flags={shared:'Teamtermin',draft:'Entwurf',review:'Zur Prüfung',rejected:'Korrektur',approved:'Versandbereit',sent:'Offene Forderung',commission:'Provision offen',dispute:'Strittig',refund:'Rückzahlung',urgent:'Dringend',new:'Neu',fixed:'Projekt / Akte',active:'Online',check:'Zur Prüfung',confirmed:'Bestätigt',pending:'Unbestätigt',done:'Erledigt',cancelled:'Abgesagt',assigned:'Zugewiesen',returned:'Zurückgegeben',in_progress:'In Arbeit',submitted:'Eingereicht',accepted:'Abgenommen'}
+const w110Flags={queued280:'Versand vorgemerkt',failed280:'Versand fehlgeschlagen',delivery280:'Zustellung offen',shared:'Teamtermin',draft:'Entwurf',review:'Zur Prüfung',rejected:'Korrektur',approved:'Versandbereit',sent:'Offene Forderung',commission:'Provision offen',dispute:'Strittig',refund:'Rückzahlung',urgent:'Dringend',new:'Neu',fixed:'Projekt / Akte',active:'Online',check:'Zur Prüfung',confirmed:'Bestätigt',pending:'Unbestätigt',done:'Erledigt',cancelled:'Abgesagt',assigned:'Zugewiesen',returned:'Zurückgegeben',in_progress:'In Arbeit',submitted:'Eingereicht',accepted:'Abgenommen'}
 const w110Custom={registrations:['Registrierungen','♙'],bids:['Angebote','▤'],staffbill:['Rechnungsprüfung','▤'],work:['Meine Arbeit','✓'],dates:['Termine','◷'],follow:['Wiedervorlagen','↻'],late:['Überfällig','!'],erp_mail:['Mailzuordnung','✉'],files:['Ablaufende Unterlagen','▧']}
 const w110={user:null,data:null,generation:0,stamp:0,pending:false,again:false,failed:false,scope:'mine',hide:new Set(),key:'work',filter:'',date:'',mode:'list',dirty:false}
 const w110Day=(d,n=0)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10)
@@ -161,7 +161,7 @@ function w110Render(){
  if(!el)return
  const d=w110.data,key=w110.key
  const scroll=el.scrollTop
- const top='<header><div><small>GEWERKORA · R220</small><h2>'+esc(w110Names[key]||'Meine Arbeit')+'</h2></div>'+w110Button('close','Schließen')+'</header>'
+ const top='<header><div><small>GEWERKORA · R280</small><h2>'+esc(w110Names[key]||'Meine Arbeit')+'</h2></div>'+w110Button('close','Schließen')+'</header>'
  if(!d){el.innerHTML=top+'<p>'+(w110.failed?'Arbeitsdaten nicht verfügbar. Sitzung prüfen und erneut laden.':'Arbeitsdaten werden geladen …')+'</p>'+w110Button('refresh','Aktualisieren');return}
  const scope=d.owner?'<label>Ansicht<select data-scope110>'+[['company','Gesamtunternehmen'],['mine','Mein Bereich'],['team','Mitarbeiterzuweisungen']].map(([k,n])=>'<option value="'+k+'" '+(k===w110.scope?'selected':'')+'>'+n+'</option>').join('')+'</select></label>':''
  const bar='<div class="w110-bar">'+scope+w110Button('work','Meine Arbeit')+w110Button('dates','Termine')+((d.owner||d.leader)?w110Button('team','Team'):'')+w110Button('prefs','Zähler')+w110Button('refresh','Aktualisieren')+'</div><small>Stand '+new Date(w110.stamp).toLocaleTimeString('de-DE')+' · '+(d.owner?'Unzugewiesenes zählt zum Inhaber. ':'')+'Aktualisierung jede Minute bei sichtbarer Seite.</small>'
