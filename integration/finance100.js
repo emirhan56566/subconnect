@@ -1,5 +1,5 @@
 // Test accounts only. Money is persisted in cents, document versions in the ledger.
-const f100Labels={draft:'Entwurf',review:'Zur Prüfung',rejected:'Korrektur nötig',approved:'Freigegeben',sent:'Versendet',cancelled:'Storniert',discarded:'Verworfen',new:'Rechnung erstellen',replace:'Ersatzrechnung erstellen',save:'Entwurf speichern',submit:'Zur Freigabe einreichen',withdraw:'Zurückziehen',approve:'Rechnung freigeben',reject:'Zur Korrektur zurückgeben',send:'Versand simulieren',pay:'Zahlung simulieren',refund:'Rückzahlung simulieren',credit:'Teilkorrigieren',cancel:'Rechnung stornieren',remind:'Erinnerung / Mahnung erstellen',extend:'Zahlungsziel verlängern',dispute:'Streitstatus ändern',discard:'Entwurf verwerfen',commission:'Provision bestätigen',settle:'Finanzvorgang abschließen',stage:'Bearbeitung im Test beenden',finish:'Testabschluss bestätigen',import:'Übernahme aus R91',open:'Rechnung öffnen',list:'Rechnungen & Freigaben',close:'Schließen',pdf:'PDF herunterladen'}
+const f100Labels={reopen170:'Auftrag wiedereröffnet',draft:'Entwurf',review:'Zur Prüfung',rejected:'Korrektur nötig',approved:'Freigegeben',sent:'Versendet',cancelled:'Storniert',discarded:'Verworfen',new:'Rechnung erstellen',replace:'Ersatzrechnung erstellen',save:'Entwurf speichern',submit:'Zur Freigabe einreichen',withdraw:'Zurückziehen',approve:'Rechnung freigeben',reject:'Zur Korrektur zurückgeben',send:'Versand simulieren',pay:'Zahlung simulieren',refund:'Rückzahlung simulieren',credit:'Teilkorrigieren',cancel:'Rechnung stornieren',remind:'Erinnerung / Mahnung erstellen',extend:'Zahlungsziel verlängern',dispute:'Streitstatus ändern',discard:'Entwurf verwerfen',commission:'Provision bestätigen',settle:'Finanzvorgang abschließen',stage:'Bearbeitung im Test beenden',finish:'Testabschluss bestätigen',import:'Übernahme aus R91',open:'Rechnung öffnen',list:'Rechnungen & Freigaben',close:'Schließen',pdf:'PDF herunterladen'}
 for(const [k,msg,help] of [
  ['plan','Vergütung oder Leistungsabschluss stimmt nicht mit der Rechnung überein.','Vergleiche Bruttobetrag und Vergütungsplanung. Prüfe alle Schritte bis einschließlich Phase 8 und bestätige die PDF-Prüfung.'],
  ['input','Die Belegdaten sind unvollständig oder zu umfangreich.','Prüfe Positionen, Menge, Preis und Datum. Nutze maximal 60 Positionen und ein kleines Logo.'],
@@ -22,6 +22,7 @@ async function f100RPC(j,op='read',b=null,v=null,p={}){
  return r
 }
 function f100Actions(r){
+ if(r.finished)return []
  const t=r.bill
  if(!t)return ['new']
  if(r.peer)return ['approve','reject']
@@ -54,6 +55,11 @@ async function f100Load(d,j,n,c){
  Object.defineProperty(d,'ledger100',{value:r})
  const t=r.bill
  r.defaults={project:j.title,order:n.order_number||n.inquiry_number,channel:d.ad_source||'',customer:r.payer==='buyer'?c?.name:'',email:r.payer==='buyer'?c?.email:'',destination:r.payer==='buyer'?[c?.street,c?.zip,c?.city].filter(Boolean).join(' '):'',trade:j.trade,period:[d.schedule?.start_on,d.schedule?.end_on].filter(Boolean).join(' – ')}
+ f100Project(d,r)
+}
+function f100Project(d,r){
+ d.finished170=!!r.finished
+ const t=r.bill
  const live=t&&!['cancelled','discarded'].includes(t.state)
  const sent=live&&t.state==='sent'
  const done=[live&&t.state!=='draft'&&t.state!=='rejected',live&&['approved','sent'].includes(t.state),sent,sent&&!f100Due(t)&&!t.dispute,r.checked,r.settled]
