@@ -27,7 +27,8 @@ export function modern90(input,ui){
   if(!src.includes(a))throw Error('R90: '+a.slice(0,68))
   src=src.replace(a,()=>b)
  }
- change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(['/erp.html','/r350-online.html','/r280-online.html','/r220-online.html','/r190-online.html','/r170-online.html','/r161-online.html','/r141-online.html','/r140-online.html','/r90-online.html'].includes(location.pathname)?'login':'home'):'market'")
+ change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(['/erp.html','/workflows.html','/r350-online.html','/r280-online.html','/r220-online.html','/r190-online.html','/r170-online.html','/r161-online.html','/r141-online.html','/r140-online.html','/r90-online.html'].includes(location.pathname)?'login':'home'):'market'")
+ change("erpSearchQuery.length>=2&&!rows.length?", "workflowMatch350(erpSearchQuery)?link350():erpSearchQuery.length>=2&&!rows.length?")
  change("['erp_dashboard','Dashboard','▦','Tagesgeschäft']","['erp_dashboard','Unternehmenscockpit','▦','Meine Zentrale']")
  change("opButton('ERP-Apps','owner_erp_nav')","opButton('Unternehmenscockpit','owner_erp_nav')+opButton('Meine Apps','erp_app','erp_home')")
  change("opButton('Arbeitscockpit','nav','operations')","opButton('Auftragssteuerung','erp_app','cases')")

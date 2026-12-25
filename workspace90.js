@@ -60,9 +60,10 @@ function r90Home(query){
  const strip=(name,items)=>items.length?'<section class="g90-strip"><h2>'+esc(name)+'</h2><div class="erp-app-grid">'+items.map(tile).join('')+'</div></section>':''
  const pick=ids=>ids.map(id=>erpApps.find(a=>a[0]===id)).filter(Boolean)
  const match=erpApps.filter(a=>a[1].toLowerCase().includes(query))
- return '<div class="g90-heading"><div><small>GEWERKORA &nbsp; / &nbsp; R350</small><h1>Meine Apps</h1></div>'+opButton('Unternehmenscockpit öffnen','erp_app','erp_dashboard')+'</div>'+
+ const workflows=workflowMatch350(query)
+ return '<div class="g90-heading"><div><small>GEWERKORA &nbsp; / &nbsp; R350</small><h1>Meine Apps</h1></div>'+(workflows?'':shortcut350())+opButton('Unternehmenscockpit öffnen','erp_app','erp_dashboard')+'</div>'+
  '<form data-form="erp_app_search" class="g90-appsearch"><input aria-label="Apps suchen" type="search" name="query" value="'+esc(query)+'" placeholder="Welche App suchst du?" maxlength="100"><button>Suchen</button></form>'+
- (query?(strip('Suchergebnisse',match)||'<p>Keine passende App.</p>')+r90Btn('Alle Apps','reset'):
+ (query?((workflows?link350():'')+strip('Suchergebnisse',match)||'<p>Keine passende App.</p>')+r90Btn('Alle Apps','reset'):
  strip(r90Pins.size?'Favoriten':'Schnellzugriff',pick(r90Pins.size?[...r90Pins]:['cases','orders','customers','companies','erp_documents','approval_review','erp_81']))+
  strip('Zuletzt geöffnet',pick(r90Last))+
  (r90Recent.length?'<div class="g90-recent"><strong>Letzte Akten</strong>'+r90Recent.map(x=>opButton(x.name,'ops_case',x.id,true)).join('')+'</div>':'')+

@@ -15,10 +15,27 @@ const events350={run:'Manueller Lauf',scheduled:'Zeitplan',created:'Eintrag erst
 const tabs350={home:'Übersicht',inbox:'Freigaben',rules:'Workflows',templates:'Vorlagen',edit:'Erstellen',schedule:'Zeitplan',errors:'Fehler',log:'Protokoll',archive:'Archiv'}
 const priority350={normal:'Normal',high:'Hoch',urgent:'Dringend'}
 const dateTime350=s=>s?new Date(s).toLocaleString('de-DE',{timeZone:'Europe/Berlin',dateStyle:'short',timeStyle:'short'}):'Noch kein Lauf'
-const link350=()=>'<div class="f100-row"><button type="button" data-open350>Workflow-Zentrale öffnen</button></div>'
-document.addEventListener('click',e=>{if(e.target.closest('[data-open350]'))start350()})
+const owner350=()=>!!(profile?.owner&&!profile.staff_role&&ownerSessionReady&&gwWorkspace())
+const shortcut350=()=>owner350()?'<button type="button" data-open350 aria-haspopup="dialog">Workflows</button>':''
+const link350=()=>owner350()?'<div class="f100-row"><button type="button" data-open350 aria-haspopup="dialog">Workflow-Zentrale öffnen</button></div>':''
+function workflowMatch350(value){
+ const q=value.trim().toLocaleLowerCase('de').replace(/[\s-]/g,'')
+ return !!q&&owner350()&&['workflows','workflowzentrale','automatisierung','automationen','arbeitsabläufe'].some(s=>s.includes(q))
+}
+// Only consume the bookmark once, after the normal owner login and second factor.
+let pending350=location.pathname==='/workflows.html'
+function landing350(){
+ if(!pending350||!owner350())return
+ pending350=false
+ queueMicrotask(()=>start350())
+}
+document.addEventListener('click',e=>{
+ if(!e.target.closest('[data-open350]')||!owner350())return
+ if(gwSidebarMobileOpen){gwSidebarMobileOpen=false;gwSidebarSync()}
+ start350()
+})
 function start350(initial='home'){
- if(!profile?.owner||!gwWorkspace()||document.getElementById('auto350'))return
+ if(!owner350()||document.getElementById('auto350'))return
  const el=document.createElement('dialog'),h=h220
  const button=(k,label,id='',cls='')=>'<button type="button" class="'+cls+'" data-wf="'+k+'" data-wid="'+h(id)+'">'+h(label)+'</button>'
  const badge=(s,c='')=>'<span class="tag350 '+c+'">'+h(s)+'</span>'

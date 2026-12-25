@@ -101,6 +101,13 @@ function f120Bind(side,staff){
   d.innerHTML='<summary></summary>'
   return decorate(d,label,icon)
  }
+ function workflowShortcut(){
+  const b=document.createElement('button')
+  b.type='button';b.className='gw-side-link';b.dataset.open350=''
+  b.title='Workflow-Zentrale';b.setAttribute('aria-label','Workflows');b.setAttribute('aria-haspopup','dialog')
+  b.innerHTML=f141Icon('automation')+'<span class="gw-side-label">Workflows</span>'
+  return b
+ }
  const search=shortcut('Apps suchen','search')
  finder.replaceWith(search.parentElement)
  const input=finder.querySelector('input')
@@ -110,8 +117,9 @@ function f120Bind(side,staff){
   const q=input.value.trim().toLocaleLowerCase('de')
   const rows=links.filter(row=>((row.closest('details')?.dataset.gwGroup||'')+' '+(row.parentElement.querySelector('strong')?.textContent||'')+' '+row.firstElementChild.textContent).toLocaleLowerCase('de').includes(q))
   results.replaceChildren()
+  if(!staff&&(!q||workflowMatch350(q)))section(search,'',[workflowShortcut()])
   if(rows.length)section(search,'',rows.map(row=>row.cloneNode(true)))
-  else results.textContent='Keine passende App gefunden.'
+  else if(!results.children.length)results.textContent='Keine passende App gefunden.'
   place()
  }
  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();results.querySelector('.gw-side-link')?.click()}}
@@ -174,6 +182,10 @@ function f120Bind(side,staff){
   layout.splice(2,0,['Stammdaten','folder'])
   const dashboard=list.querySelector('[data-id=erp_dashboard]')
   label(dashboard,'home','Unternehmenscockpit')
+  if(owner350()){
+   dashboard.after(workflowShortcut())
+   landing350()
+  }
   const [alerts]=take('notifications')
   if(alerts){label(alerts.firstElementChild,'bell','Mitteilungen');history.parentElement.after(alerts)}
   items.set('apps',list.querySelector('[data-id=erp_home]'))
