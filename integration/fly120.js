@@ -28,6 +28,7 @@ function f141Icon(key){
  return '<span class="mark141" data-mark141="'+key+'" style="--tone:'+color+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg></span>'
 }
 ;/* R111–120. Reuse the role-specific app buttons and counter sources. */
+let openOps390=location.pathname==='/pruefzentrale.html'
 function f120Bind(side,staff){
  const list=side.querySelector('.gw-side-list')
  let groups=[...list.querySelectorAll('details')]
@@ -108,6 +109,13 @@ function f120Bind(side,staff){
   b.innerHTML=f141Icon('automation')+'<span class="gw-side-label">Workflows</span>'
   return b
  }
+ const areas390=staff?{inbox:'Meine Zentrale'}:{team:'Team & Organisation',flows:'Automatisierung',partners:'Partnernetzwerk',files:'Dokumente & Verträge',finance:'Finanzwesen',inbox:'Meine Zentrale'}
+ function pageButton390(key,label){
+  const b=document.createElement('button')
+  b.type='button';b.className='gw-side-link';b.dataset.center390=key
+  b.setAttribute('aria-haspopup','dialog');b.textContent=label||pages390[key]
+  return b
+ }
  const search=shortcut('Apps suchen','search')
  finder.replaceWith(search.parentElement)
  const input=finder.querySelector('input')
@@ -118,6 +126,7 @@ function f120Bind(side,staff){
   const rows=links.filter(row=>((row.closest('details')?.dataset.gwGroup||'')+' '+(row.parentElement.querySelector('strong')?.textContent||'')+' '+row.firstElementChild.textContent).toLocaleLowerCase('de').includes(q))
   results.replaceChildren()
   if(!staff&&(!q||workflowMatch350(q)))section(search,'',[workflowShortcut()])
+  if(q)section(search,'',Object.keys(areas390).filter(k=>(pages390[k]+' '+areas390[k]+' '+(k==='team'?'Prüfzentrale Vertretung Übergabe':k==='files'?'Scan OCR PDF Archiv':k==='partners'?'Dubletten Kapazitäten':'')).toLocaleLowerCase('de').includes(q)).map(k=>pageButton390(k)))
   if(rows.length)section(search,'',rows.map(row=>row.cloneNode(true)))
   else if(!results.children.length)results.textContent='Keine passende App gefunden.'
   place()
@@ -185,6 +194,7 @@ function f120Bind(side,staff){
   if(owner350()){
    dashboard.after(workflowShortcut())
    landing350()
+   if(openOps390){openOps390=false;queueMicrotask(()=>{if(owner350())launch390()})}
   }
   const [alerts]=take('notifications')
   if(alerts){label(alerts.firstElementChild,'bell','Mitteilungen');history.parentElement.after(alerts)}
@@ -213,6 +223,7 @@ function f120Bind(side,staff){
  groups.forEach((d,i)=>{
   const name=d.dataset.gwGroup,rows=[...d.querySelectorAll('.g90-link')]
   const panel=decorate(d,name,d.icon141)
+  for(const [key,area] of Object.entries(areas390))if(area===name)section(panel,'Prüfzentrale',[pageButton390(key)])
   if(!staff&&name==='Automatisierung'){
    const entry=(id,label)=>{
     const b=document.createElement('button')
@@ -269,6 +280,7 @@ function f120Bind(side,staff){
  if(!staff)list.querySelector("[data-id=erp_search]").title="Globale Suche · Strg + K"
  side.querySelector(".gw-side-head button").title="Menü umschalten · Strg + B"
  work.classList.add('f120-work')
+ if(staff)queueMicrotask(notify390)
  if(staff)r90Last=[erpStaffPage,...r90Last.filter(k=>k!==erpStaffPage)].slice(0,5)
  side.f120={close,place,search:()=>search.parentElement.firstChild.click(),active:()=>current}
  const reduce=document.createElement('button')

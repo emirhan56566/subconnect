@@ -1,0 +1,43 @@
+#ops390{--o-bg:#f5f8fa;--o-panel:#fff;--o-text:#182f42;--o-sub:#486076;--o-line:#d8e2e8;--o-ok:#d9f4ed;--o-main:#086b59;background:var(--o-bg);color:var(--o-text);border:1px solid var(--o-line);border-radius:16px;width:min(1140px,97vw);max-width:97vw;max-height:94dvh;padding:0;overscroll-behavior:contain;overflow:auto;line-height:1.45;box-shadow:0 18px 90px #0f26334a;font:normal 15px/1.45 system-ui,sans-serif}
+.g90-dark #ops390{--o-bg:#101f2a;--o-panel:#1d3343;--o-text:#e8f4f9;--o-sub:#c2d5de;--o-line:#405766;color-scheme:dark}
+#ops390::backdrop{background:#071d30aa}
+#ops390,#ops390 *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere;white-space:normal}
+#ops390 :is(main,header,article,nav,form,pre,output){display:block;position:static;inset:auto;max-width:100%;margin:0;width:auto;height:auto;color:inherit;background:transparent;box-shadow:none;border:none}
+#ops390 :is(main,header){padding:clamp(12px,2vw,24px)}
+#ops390 header{background:var(--o-panel);border-bottom:1px solid var(--o-line)}
+#ops390 header b{font-size:20px;margin-right:auto}
+#ops390 :is(nav,.row390,.inline390){display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+#ops390 nav{padding:0;margin:12px 0 0}
+#ops390 :is(.grid390,.flow390,form,article){display:grid;align-content:start;gap:13px;margin:12px 0}
+#ops390 .grid390{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+#ops390 .flow390{grid-template-columns:1fr auto 1fr 1fr;align-items:center}
+#ops390 .flow390>span{font-size:24px;text-align:center}
+#ops390 :is(article,details){padding:16px;border:1px solid var(--o-line);border-radius:12px;background:var(--o-panel)}
+#ops390 article{margin:0;align-items:start}
+#ops390 article+article,#ops390 main>article,#ops390 details{margin-block:12px}
+#ops390 article :is(form,.grid390){margin:0}
+#ops390 :is(p,h2,h3){margin:0;color:inherit;line-height:1.45;text-transform:none;letter-spacing:normal}
+#ops390 h3{font-size:16px;font-weight:650}
+#ops390 small,#ops390 .empty390{color:var(--o-sub);font-size:13px}
+#ops390 :is(label,input,select,textarea,button,summary){position:static;font:inherit;line-height:1.4;margin:0;color:inherit;max-width:100%}
+#ops390 label{display:grid;gap:5px;font-size:14px}
+#ops390 :is(input:not([type=checkbox]),select,textarea,button){border:1px solid var(--o-line);background:var(--o-panel);border-radius:8px;padding:10px 12px;width:100%;min-height:44px;height:auto}
+#ops390 select{padding-right:26px;text-overflow:ellipsis}
+#ops390 input[type=checkbox]{width:19px;height:19px;min-height:unset;flex:none}
+#ops390 button{background:var(--o-main);border-color:transparent;color:#fff;cursor:pointer;width:fit-content;font-size:14px;font-weight:600;justify-content:center;text-align:center;max-width:100%}
+#ops390 .soft390{background:var(--o-panel);color:inherit;border-color:var(--o-line)}
+#ops390 nav button[aria-pressed=true],#ops390 button:hover{background:#085849;color:#fff}
+#ops390 :focus-visible{outline:3px solid #2699da;outline-offset:2px}
+#ops390 .tag390,#ops390 output:not(:empty){border-radius:7px;background:var(--o-ok);color:#064b42;font-size:13px;padding:6px 9px}
+#ops390 output:not(:empty){border-radius:0;padding:12px 20px;position:sticky;top:0;z-index:2}
+#ops390 .warn390,#ops390 output.bad390{background:#ffeade;color:#892f11}
+#ops390 pre{white-space:pre-wrap;max-height:54vh;overflow:auto;font:14px/1.55 system-ui}
+#ops390 img{max-width:100%;max-height:52vh;object-fit:contain}
+#ops390[aria-busy=true] main{opacity:.72;pointer-events:none}
+#ops390 .row390>label{flex:1 1 200px}
+#ops390 summary{cursor:pointer}
+#ops390 details:not([open])>:not(summary){display:none}
+#gw-sidebar [data-count390]{flex:none;background:#075c50;color:white;font:650 12px/1.5 system-ui;border-radius:12px;padding:1px 6px}
+.gw-erp-compact #gw-sidebar [data-count390]{display:none}
+@media(max-width:820px){#ops390 .flow390{grid-template-columns:1fr}#ops390 .flow390>span{transform:rotate(90deg)}#ops390 nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#ops390 nav button{width:100%;height:100%;padding:7px}#ops390 article{padding:11px}#ops390 header b{width:100%}#ops390 :is(input,textarea,select){font-size:16px}}
+@media(max-width:380px){#ops390 nav{grid-template-columns:1fr}}

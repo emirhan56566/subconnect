@@ -20,10 +20,10 @@ p.route("**/*",serve)
 p.goto("http://localhost/")
 ev=p.evaluate
 assert not p.locator("#gw-sidebar").count()
-for path in ('erp.html','workflows.html','r350-online.html','r280-online.html','r220-online.html','r190-online.html','r170-online.html','r161-online.html','r141-online.html','r140-online.html','r90-online.html'):
+for path in ('erp.html','pruefzentrale.html','r390-online.html','workflows.html','r350-online.html','r280-online.html','r220-online.html','r190-online.html','r170-online.html','r161-online.html','r141-online.html','r140-online.html','r90-online.html'):
  p.goto('http://localhost/'+path)
  assert p.locator('[data-form=login]').count()==1,path
- assert not p.locator('#gw-sidebar,#board140,#auto350,[data-open350]').count()
+ assert not p.locator('#gw-sidebar,#board140,#auto350,#ops390,[data-center390],[data-open350]').count()
 def confirm_owner():
  # Intercept identity and all API responses locally. Exercise real application routing.
  ev("""async()=>{
@@ -33,6 +33,7 @@ def confirm_owner():
   const mock={gw_erp_manual_case_contacts:[],gw_owner_security_status:{mode:'staging_security',real_approvals_enabled:false,legacy_enforcement:false,totp_enrolled:true,aal2:true,fresh_totp:true},
   user:{factors:[{id,status:'verified',factor_type:'totp'}]},challenge:{id},verify:{access_token:'local.'+btoa(JSON.stringify({exp:Math.floor(Date.now()/1000)+3600}))+'.test'},
   gw_owner_session_touch:{unlocked:true},gw_erp_workspace_read:{data:[]},
+  gw_ops390:{people:[],jobs:[],rules:[]},
   gw_auto350:{test_only:true,rules:[],items:[],templates:[],history:[],switch:{stopped:false},scheduler:true},
   gw_owner_actions_unlock:{unlocked:true},gw_cockpit:{hub:{cases:[]},members:[],tasks:[],records:[],offers:[],partners:[]}}
   return new Response(JSON.stringify(mock[key]||{}))
@@ -40,7 +41,7 @@ def confirm_owner():
   profile={owner:true};token='local-only';ownerSessionReady=false
   await render()
  }""")
- assert not p.locator('#gw-sidebar,#board140,#auto350,[data-open350]').count()
+ assert not p.locator('#gw-sidebar,#board140,#auto350,#ops390,[data-center390],[data-open350]').count()
  p.locator('[data-form=owner_mfa_verify] [name=code]').fill('123456')
  p.locator('[data-form=owner_mfa_verify] button').first.click()
  p.locator('#board140 h1').wait_for()
@@ -105,11 +106,16 @@ p.locator('#app [data-open350]').first.click()
 check_workflows()
 assert 'Keine passende App' not in p.locator('#app').inner_text()
 assert ev("""async()=>{erpSearchQuery='Workflows';const html=await erpSearchPanel();return html.includes('data-open350')&&!html.includes('Keine passenden Treffer')}""")
+p.goto('http://localhost/pruefzentrale.html')
+confirm_owner()
+p.locator('#ops390 main [data-do390=app]').wait_for()
+p.locator('#ops390 [data-do390=exit]').click()
 p.goto('http://localhost/workflows.html')
 ev("""()=>{profile={owner:false,staff_role:'staff'};token='local-only';view='staff';gwSidebarSync();start350()}""")
 p.locator('summary[title="Apps suchen"]').click()
 p.locator('#gw-sidebar details[open] .f120-panel input').fill('Workflow')
-assert not p.locator('#auto350,[data-open350],[data-launch350]').count()
+assert not p.locator('#auto350,#ops390,[data-center390]:not([data-center390=inbox]),[data-open350],[data-launch350]').count()
+assert p.locator('#gw-sidebar [data-center390=inbox]').count()>=1
 assert not errors,errors
 print('PASS R350 · protected bookmark, sidebar, dashboard, app and global search, five sizes, staff isolation')
 print('PASS · login, owner confirmation, twelve areas and five utilities, eight views, owner navigation')

@@ -262,6 +262,18 @@ async function f100Show(r){
  el.addEventListener('cancel',e=>{e.preventDefault();el.querySelector('[data-f100=close]').click()})
  if(edit){
  if(r.master190)bind190(el,r,d)
+ const firstIssue=document.createElement('button')
+ firstIssue.type='button';firstIssue.className='alt';firstIssue.textContent='Nächstes fehlendes Feld anzeigen'
+ firstIssue.onclick=()=>{
+  const doc=f100Doc(el),c=r.master190?.company||{}
+  if(!c.regime||!c.valid||c.valid>doc.date){launch190('company',null,3);return}
+  let key=['issuer','address','taxId','customer','destination','email','iban','date','period','due','project'].find(k=>!doc[k]?.trim())
+  let input=key?el.querySelector('[data-head] [data-field="'+key+'"]'):[...el.querySelectorAll('.f100-line [data-field]')].find(x=>['title','qty','tax','price'].includes(x.dataset.field)&&!x.value.trim())
+  if(!input&&doc.lines.some(l=>l.tax==='0')&&!doc.notice190)input=el.querySelector('[data-head] [data-field=notice190]')
+  if(input){const fold=input.closest('details');if(fold)fold.open=true;input.focus();input.scrollIntoView({block:'center'})}
+  else el.querySelector('[data-error100]').textContent=issues190(doc,r).join(' · ')||'Grundangaben vollständig. Vorschau und Vergütungsplan prüfen.'
+ }
+ el.querySelector('[data-head]').before(firstIssue)
  const hint=document.createElement('p');hint.setAttribute('role','status');sheet.before(hint)
  const show=()=>{const v=f100Calc(f100Doc(el)).gross
  hint.textContent=!r.plan?'Vergütung zuerst in der Akte festlegen.':v===r.plan?'Bruttobetrag stimmt mit dem Vergütungsplan überein.':'Abweichung zum Vergütungsplan: '+f100Money(v-r.plan)+' · Positionen, Steuer und vereinbarte Vergütung vor Einreichung prüfen.'}

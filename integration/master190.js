@@ -29,7 +29,7 @@ function field190(k,label,v='',locked=false){
 function launch190(kind,j=null,group=0){
  const el=document.createElement('dialog')
  el.id='master190'
- el.innerHTML='<header><b>Stammdaten · R350</b><button type="button" class="alt">Schließen</button></header><aside>Testbetrieb · Nur fiktive Daten verwenden. Angaben für Dokumente sind für deren Empfänger sichtbar.</aside><main>Wird geladen …</main><output role="status"></output>'
+ el.innerHTML='<header><b>Stammdaten · R390</b><button type="button" class="alt">Schließen</button></header><aside>Testbetrieb · Nur fiktive Daten verwenden. Angaben für Dokumente sind für deren Empfänger sichtbar.</aside><main>Wird geladen …</main><output role="status"></output>'
  document.body.append(el)
  const root=el.querySelector('main'),msg=el.querySelector('output')
  let dirty=false, busy=false, state,logo='',fileBusy=false
@@ -72,6 +72,20 @@ function launch190(kind,j=null,group=0){
   }
   if(co){
    meter()
+   if(!row){
+    const example=document.createElement('button')
+    example.type='button';example.dataset.demo390='';example.textContent='Fiktive Musterfirma einfügen'
+    root.querySelector('progress').after(example)
+    example.onclick=()=>{
+     if(dirty&&!confirm('Fiktive Angaben in leere Felder einfügen?'))return
+     for(const [key,value] of Object.entries({issuer:'Musterbetrieb Test · Einzelunternehmen',form:'Einzelunternehmen',owner:'Max Muster',address:'Testweg 1, 00000 Musterstadt, Deutschland',
+      contact:'test@example.invalid',email:'test@example.invalid',taxNumber:'TEST-KEINE-STEUERNUMMER',valid:'2026-01-01',regime:'regular',tax:'19',iban:'DE00-TEST-KEIN-KONTO',holder:'Max Muster',service:'Vermittlungsprovision'})){
+      const field=f.namedItem(key)
+      if(field&&!field.value&&!field.readOnly)field.value=value
+     }
+     dirty=true;meter();msg.textContent='Musterwerte zur Prüfung eingesetzt. Erst „Unternehmensdaten speichern“ übernimmt sie für die Testumgebung.'
+    }
+   }
    root.querySelector('[data-clear]').onclick=()=>{dirty=true;logo='';meter()}
    form.querySelector('[type=file]').onchange=async e=>{
     const file=e.target.files[0];if(!file)return
@@ -113,6 +127,10 @@ function launch190(kind,j=null,group=0){
     }
     if(!res.saved)throw Error()
     dirty=false;msg.textContent='Gespeichert · '+(co?'Mein Unternehmen':res.code)
+    const invoice=document.querySelector('#finance100 [data-refresh]')
+    if(invoice&&confirm('Gespeicherte Stammdaten in den offenen Entwurf laden? Individuelle Positionen bleiben erhalten.')){
+     el.close();await invoice.reload390();return
+    }
     await load(res.code)
    }catch{fail()}finally{busy=false}
   }
@@ -120,7 +138,7 @@ function launch190(kind,j=null,group=0){
  load()
 }
 function buttons190(j){
- return '<div class="buttons190"><button type="button" data-m190="buyer" data-job="'+esc(j)+'">👤 Als Kunden speichern / zuordnen</button><button type="button" class="alt" data-m190="supplier" data-job="'+esc(j)+'">🛠 Fachbetrieb zuordnen</button></div>'
+ return '<div class="buttons190"><button type="button" data-m190="buyer" data-job="'+esc(j)+'">👤 Als Kunden speichern / zuordnen</button><button type="button" class="alt" data-m190="supplier" data-job="'+esc(j)+'">🛠 Fachbetrieb zuordnen</button>'+(owner350()?shortcut390('files','Dokumentensuche',j)+shortcut390('finance','Rechnungsprüfung',j):'')+'</div>'
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-m190]')
@@ -145,7 +163,10 @@ function defaults190(r,m){
 function issues190(d,r){
  const missing=[],c=r.master190?.company||{}
  for(const [k,l] of Object.entries({issuer:'Unternehmen',address:'Geschäftsanschrift',taxId:'Steuernummer oder USt-IdNr.',customer:'Empfänger',destination:'Rechnungsanschrift',email:'E-Mail',iban:'IBAN',date:'Datum',period:'Leistungszeitraum',due:'Zahlungsziel',project:'Projekt'}))if(!d[k]?.trim())missing.push(l)
- if(!c.regime||(c.regime!=='small'&&!['0','7','19'].includes(String(c.tax)))||c.valid>d.date)missing.push('Gültige Besteuerung unter Stammdaten')
+ if(!c.regime||!c.valid||(c.regime!=='small'&&!['0','7','19'].includes(String(c.tax)))||c.valid>d.date)missing.push('Gültige Besteuerung unter Stammdaten')
+ if(d.due&&d.date&&d.due<d.date)missing.push('Zahlungsziel vor Rechnungsdatum')
+ if(d.date>r.today)missing.push('Rechnungsdatum liegt in der Zukunft')
+ if(d.email&&!/^[^ @]+@[^ @]+[.][^ @]+$/.test(d.email))missing.push('E-Mail-Format')
  if(d.lines.some(x=>!['0','7','19'].includes(x.tax)||!x.title||!(+x.qty>0)||!x.price))missing.push('Positionen und Steuersatz')
  if(c.regime==='small'&&(d.lines.some(x=>x.tax!=='0')||d.notice190!==small190))missing.push('§ 19 ohne Umsatzsteuer und mit Steuerhinweis')
  if(d.lines.some(x=>x.tax==='0')&&!d.notice190)missing.push('Steuerhinweis')
@@ -179,17 +200,29 @@ function bind190(el,r,d){
   assign({...p,reference:[field('order').value,p.number190].filter(Boolean).join(' / ')})
  }
  box.querySelector('[data-party]').onclick=()=>launch190(select.value==='supplier'?'supplier':'buyer',r.job)
- box.querySelector('[data-refresh]').onclick=async()=>{
-  if(!confirm('Absender und Empfänger neu laden? Positionen bleiben erhalten.'))return
+ const refresh=box.querySelector('[data-refresh]')
+ refresh.onclick=()=>{if(confirm('Absender und Empfänger neu laden? Positionen bleiben erhalten.'))return refresh.reload390()}
+ refresh.reload390=async()=>{
   try{
    const m=await api190('context',r.job)
+   if(!el.isConnected)return
+   const before=f100Doc(el),prev=r.defaults
    r.master190=m;bank();r.defaults=defaults190({...r,payer:select.value},m)
-   el.logo100=r.defaults.logo||''
-   assign(r.defaults)
+   const head={...r.defaults}
+   delete head.lines
+   if(select.value==='custom')for(const k of ['customer','person','destination','email','reference'])delete head[k]
+   for(const k of ['period','project','date','due','reference'])if(before[k]&&before[k]!==prev[k])delete head[k]
+   for(const k of ['logo','intro','terms','footer'])if(head[k]===undefined)delete head[k]
+   if(r.defaults.logo||el.logo100===prev.logo)el.logo100=r.defaults.logo||''
+   const first=el.querySelector('.f100-line')
+   if(before.lines.length===1&&first){
+    for(const k of ['tax','price'])if(!before.lines[0][k])first.querySelector('[data-field='+k+']').value=r.defaults.lines[0][k]
+   }
+   assign(head)
   }catch{box.querySelector('output').textContent='Stammdaten konnten nicht geladen werden.'}
  }
  const update=()=>{
-  if(r.master190.company.regime==='small')for(const node of el.querySelectorAll('.f100-line [data-field=tax]'))node.disabled=node.value==='0'
+  for(const node of el.querySelectorAll('.f100-line [data-field=tax]'))node.disabled=r.master190.company.regime==='small'&&node.value==='0'
   const doc=f100Doc(el),missing=issues190(doc,r)
   box.querySelector('output').textContent=(r.payer&&r.payer!==select.value?'Achtung · Abweichung vom vereinbarten Zahler. ':'')+(missing.length?'Bitte prüfen · '+missing.join(', '):'✓ Grundangaben vollständig')
  }
