@@ -16,6 +16,10 @@ export function buildScan390(out){
  for(const src of ['pdfjs-dist/build/pdf.min.mjs','pdfjs-dist/build/pdf.worker.min.mjs','tesseract.js/dist/tesseract.esm.min.js','tesseract.js/dist/worker.min.js',
  'tesseract.js-core/tesseract-core-lstm.wasm.js','tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
  'tesseract.js/dist/tesseract.min.js.LICENSE.txt','tesseract.js/dist/worker.min.js.LICENSE.txt'])copy(src)
+ copy('pdfmake/build/pdfmake.min.js')
+ copy('pdfmake/build/vfs_fonts.js')
+ copy('pdfmake/LICENSE','pdfmake-license.txt')
+ copy('qrcode-generator/dist/qrcode.mjs')
  copy('tesseract.js/LICENSE.md','tesseract-license.txt')
  copy('pdfjs-dist/LICENSE','pdfjs-license.txt')
  copy('tesseract.js-core/LICENSE','tesseract-core-license.txt')

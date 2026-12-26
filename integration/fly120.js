@@ -127,6 +127,7 @@ function f120Bind(side,staff){
   results.replaceChildren()
   if(!staff&&(!q||workflowMatch350(q)))section(search,'',[workflowShortcut()])
   if(q)section(search,'',Object.keys(areas390).filter(k=>(pages390[k]+' '+areas390[k]+' '+(k==='team'?'Prüfzentrale Vertretung Übergabe':k==='files'?'Scan OCR PDF Archiv':k==='partners'?'Dubletten Kapazitäten':'')).toLocaleLowerCase('de').includes(q)).map(k=>pageButton390(k)))
+  if(!staff&&(!q||'belegarchiv speicher stornobelege rechnungsarchiv sicherung'.includes(q)))section(search,'Archiv',[side430()])
   if(rows.length)section(search,'',rows.map(row=>row.cloneNode(true)))
   else if(!results.children.length)results.textContent='Keine passende App gefunden.'
   place()
@@ -194,6 +195,7 @@ function f120Bind(side,staff){
   if(owner350()){
    dashboard.after(workflowShortcut())
    landing350()
+   landing430()
    if(openOps390){openOps390=false;queueMicrotask(()=>{if(owner350())launch390()})}
   }
   const [alerts]=take('notifications')
@@ -224,6 +226,7 @@ function f120Bind(side,staff){
   const name=d.dataset.gwGroup,rows=[...d.querySelectorAll('.g90-link')]
   const panel=decorate(d,name,d.icon141)
   for(const [key,area] of Object.entries(areas390))if(area===name)section(panel,'Prüfzentrale',[pageButton390(key)])
+  if(!staff&&['Dokumente & Verträge','Finanzwesen'].includes(name))section(panel,'Originale & Sicherung',[side430()])
   if(!staff&&name==='Automatisierung'){
    const entry=(id,label)=>{
     const b=document.createElement('button')

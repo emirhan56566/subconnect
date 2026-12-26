@@ -18,7 +18,15 @@ ev("""()=>{
  const native=window.fetch
  window.testEvents400=[]
  window.fetch=async(url,o)=>{
+ if(typeof url==='string'&&url.includes('/functions/v1/gw-vault430?')){
+  const bytes=new TextEncoder().encode('%PDF-1.4 test fixture')
+  return new Response(bytes,{headers:{'x-gw-digest':await gwFileHash(bytes)}})
+ }
  if(typeof url!=='string'||!url.includes('/rest/v1/rpc/'))return native(url,o)
+ if(url.endsWith('gw_vault430')){
+  const t=invoice400Test.bill
+  return new Response(JSON.stringify({test_only:true,rows:[{kind:'invoice',id:'local',title:t.num,bill:t.id,mime:'application/pdf',digest:await gwFileHash(new TextEncoder().encode('%PDF-1.4 test fixture'))}],links:[]}))
+ }
  const data=JSON.parse(o.body)
  if(url.endsWith('gw_output400')){
   testEvents400.push(data)

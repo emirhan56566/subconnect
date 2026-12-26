@@ -80,7 +80,7 @@ function launch390(tab='team',job=''){
  const clean=d=>Object.fromEntries(new FormData(d))
  const empty=t=>'<p class="empty390">'+h(t)+'</p>'
  const tabs=own?Object.entries(pages390):[['inbox',pages390.inbox]]
- dlg.innerHTML='<header>'+row('<b id="title390">Prüfzentrale · R400</b>'+btn('refresh','Aktualisieren','',true)+btn('exit','Schließen','',true))+'<small>Geschützter Testbetrieb · Nur fiktive Daten · Keine externen Aktionen</small><nav aria-label="Prüfbereiche">'+tabs.map(([k,t])=>btn('page',t,k,true)).join('')+'</nav></header><output role="status" aria-live="polite"></output><main></main>'
+ dlg.innerHTML='<header>'+row('<b id="title390">Prüfzentrale · R430</b>'+btn('refresh','Aktualisieren','',true)+btn('exit','Schließen','',true))+'<small>Geschützter Testbetrieb · Nur fiktive Daten · Keine externen Aktionen</small><nav aria-label="Prüfbereiche">'+tabs.map(([k,t])=>btn('page',t,k,true)).join('')+'</nav></header><output role="status" aria-live="polite"></output><main></main>'
  document.body.append(dlg);dlg.showModal()
  const $=s=>dlg.querySelector(s),root=$('main'),out=$('output')
  let state={people:[],jobs:[],rules:[]},working=false,dirty=false,person='',rid='',pid='',firms=[],day='',query='',offset=0,archived='active',loaded=[],current=null,scan=null,routePreview='',dayJob=job
@@ -258,7 +258,7 @@ function launch390(tab='team',job=''){
  }
  async function files(){
   const r=await rpc390('files',{job,q:query,offset,archived});loaded=r.rows
-  root.innerHTML=row(btn('scan','+ Scan / PDF einlesen')+tag((loaded[0]?.total||0)+' Treffer'))+
+  root.innerHTML=row(link430(job)+btn('scan','+ Scan / PDF einlesen')+tag((loaded[0]?.total||0)+' Treffer'))+
    form('search',grid(field('q','Volltext, Titel oder Dokumentart',query,'search','maxlength="120"')+jobs('job',job,'Alle Akten')+
    sel('archived','Ablage',[['active','Aktuell'],['archived','Archiv'],['all','Alle']],archived)),'Suchen')+
    '<p>Auftragsdokumente werden bei der Ausgabe aus ihren Versionsdaten erzeugt. Importierte Dateien bleiben separat. Bei Rechnungen werden die Kopfdaten durchsucht.</p>'+
@@ -288,11 +288,11 @@ function launch390(tab='team',job=''){
  function scanForm(f){
   current=f;scan=null
   root.innerHTML=btn('page','Zur Ablage','files',true)+box('Dokument einlesen',form('scan',
-   '<p>Nur vertrauenswürdige Testdateien bis 12 MB und 12 Seiten. Kein Virenscanner. Der Browser speichert nach deiner Prüfung ausschließlich Text und eine komprimierte Vorschau der ersten Seite. Das Original bleibt bei dir.</p>'+
+   '<p>Nur vertrauenswürdige Testdateien bis 12 MB und 12 Seiten. Kein Virenscanner. Der Browser speichert nach deiner Prüfung den erkannten Text und auf Wunsch eine komprimierte Vorschau der ersten Seite. Für Originale das Belegarchiv nutzen.</p>'+
    '<label>PDF, JPEG oder PNG<input name="upload390" type="file" accept=".pdf,.jpg,.jpeg,.png" required></label>'+
    '<div id="scanInfo390"></div>'+grid(f?'<p>'+h(f.title)+' · Neue Fassung</p>':jobs()+field('title','Titel','','text','maxlength="150" required')+sel('category','Dokumentart',['Angebot','Rechnung','Vertrag','Nachweis','Sonstiges'].map(x=>[x,x])))+
    '<label>Erkannter Text · vor dem Speichern korrigieren<textarea name="body" maxlength="48000" rows="10" required></textarea></label>'+
-   check('checked','Text, Vollständigkeit und Zuordnung geprüft')+check('textOnly','Nur Text ohne Bild speichern'),'Geprüfte Kopie speichern'))
+   check('checked','Text, Vollständigkeit und Zuordnung geprüft')+check('textOnly','Nur Text ohne Bild speichern',true),'Geprüfte Kopie speichern'))
   dlg.scrollTop=0
  }
  async function readScan(input){
