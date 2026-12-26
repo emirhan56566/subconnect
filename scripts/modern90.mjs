@@ -27,7 +27,7 @@ export function modern90(input,ui){
   if(!src.includes(a))throw Error('R90: '+a.slice(0,68))
   src=src.replace(a,()=>b)
  }
- change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(['/erp.html','/workflows.html','/pruefzentrale.html','/r390-online.html','/r350-online.html','/r280-online.html','/r220-online.html','/r190-online.html','/r170-online.html','/r161-online.html','/r141-online.html','/r140-online.html','/r90-online.html'].includes(location.pathname)?'login':'home'):'market'")
+ change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(['/erp.html','/workflows.html','/pruefzentrale.html','/r400-online.html','/r390-online.html','/r350-online.html','/r280-online.html','/r220-online.html','/r190-online.html','/r170-online.html','/r161-online.html','/r141-online.html','/r140-online.html','/r90-online.html'].includes(location.pathname)?'login':'home'):'market'")
  change("erpSearchQuery.length>=2&&!rows.length?", "workflowMatch350(erpSearchQuery)?link350():erpSearchQuery.length>=2&&!rows.length?")
  change("['erp_dashboard','Dashboard','▦','Tagesgeschäft']","['erp_dashboard','Unternehmenscockpit','▦','Meine Zentrale']")
  change("opButton('ERP-Apps','owner_erp_nav')","opButton('Unternehmenscockpit','owner_erp_nav')+opButton('Meine Apps','erp_app','erp_home')")
@@ -43,7 +43,7 @@ export function modern90(input,ui){
  change("render().catch(()=>msg('error',true));",ui+"\nrender().catch(()=>msg('error',true));")
  change("let side=document.getElementById('gw-sidebar');","w110Session(on);r90Session(on);if(!on)document.getElementById('ops390')?.remove();let side=document.getElementById('gw-sidebar');")
  change("const groups=staff?", "const groups=r90Side(staff,row,active);const legacyGroups=staff?")
- change("GEWERKORA<span> ERP</span>","Gewerkora<span> R390</span>")
+ change("GEWERKORA<span> ERP</span>","Gewerkora<span> R400</span>")
  change("side.querySelector('.gw-side-list').scrollTop=y;", "r90BindSide(side);w110Bind(side);f120Bind(side,staff);side.querySelector('.gw-side-list').scrollTop=y;")
  change("if(!used.has(node)&&node.parentNode===root)node.remove();}", "if(!used.has(node)&&node.parentNode===root)node.remove();r90Finish(root)}")
  change("function erpCaseNav(docCount=null){","function erpCaseNav(docCount=null){return r90Nav(docCount)}\nfunction r90OldNav(docCount=null){")
@@ -89,5 +89,11 @@ export function modern90(input,ui){
  change("amount*119n","amount*BigInt(root.dataset.rate190)")
  change("return card('Automatischer Arbeitsablaufstart',","return link350()+card('Automatischer Arbeitsablaufstart',")
  change("const panel=opsTab==='erp_business'?await erpBusinessPanel():await erpAutomationPanel()", "const panel=opsTab==='erp_business'?await erpBusinessPanel():link350()+await erpAutomationPanel()")
+ change('<label><input type="checkbox" name="confirm_doc" required> Arbeitsentwürfe erzeugen, ohne rechtliche oder externe Freigabe.</label><button>Ausgewählte Dokumente erstellen</button>',
+  '<div class="direct400"><button type="button" data-output400>PDF direkt ausgeben</button><small>Aus den zuletzt gespeicherten Auftragsdaten. Ohne neuen Eintrag oder Dateikopie.</small><output data-output-result aria-live="polite"></output><details><summary>Zur Bearbeitung oder internen Prüfung vormerken</summary><label><input type="checkbox" name="confirm_doc" required> Eingabedaten und Versionsbezug in der Akte festhalten. Gleiche Fassungen werden erneut geöffnet.</label><button class="alt">Fassung in der Akte öffnen</button></details></div>')
+ change("opButton('PDF-Datei erstellen','order_doc_export'", "opButton('PDF neu ausgeben','order_doc_export'")
+ change('<label><input type="checkbox" name="confirm_doc" required> Arbeitsentwürfe erzeugen, ohne rechtliche oder externe Freigabe.</label>',
+  '<div class="direct400"><button type="button" data-output400>PDF direkt ausgeben</button><small>Aktuelle gespeicherte Auftragsdaten · keine Ablage</small><output data-output-result aria-live="polite"></output><label><input type="checkbox" name="confirm_doc" required> Für eine interne Prüfung die Eingabedaten in der Akte festhalten</label></div>')
+ change("m==='document'?'Dokumente erstellen'", "m==='document'?'Fassung vormerken'")
  return Buffer.from(src)
 }

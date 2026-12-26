@@ -29,7 +29,7 @@ function field190(k,label,v='',locked=false){
 function launch190(kind,j=null,group=0){
  const el=document.createElement('dialog')
  el.id='master190'
- el.innerHTML='<header><b>Stammdaten · R390</b><button type="button" class="alt">Schließen</button></header><aside>Testbetrieb · Nur fiktive Daten verwenden. Angaben für Dokumente sind für deren Empfänger sichtbar.</aside><main>Wird geladen …</main><output role="status"></output>'
+ el.innerHTML='<header><b>Stammdaten · R400</b><button type="button" class="alt">Schließen</button></header><aside>Testbetrieb · Nur fiktive Daten verwenden. Angaben für Dokumente sind für deren Empfänger sichtbar.</aside><main>Wird geladen …</main><output role="status"></output>'
  document.body.append(el)
  const root=el.querySelector('main'),msg=el.querySelector('output')
  let dirty=false, busy=false, state,logo='',fileBusy=false

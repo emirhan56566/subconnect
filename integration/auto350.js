@@ -41,7 +41,7 @@ function start350(initial='home'){
  const badge=(s,c='')=>'<span class="tag350 '+c+'">'+h(s)+'</span>'
  const date=s=>s?new Date(s+'T12:00Z').toLocaleDateString('de-DE'):'–'
  el.id='auto350';el.setAttribute('aria-labelledby','title350')
- el.innerHTML='<header><b id="title350">Workflow-Zentrale · R390</b>'+shortcut390('flows','Team-Verteilung')+button('reload','Aktualisieren','','light350')+button('exit','Schließen','','light350')+'</header><aside></aside><nav aria-label="Workflow-Bereiche"></nav><output role="status"></output><main>Regeln und Prüfaufträge werden geladen …</main>'
+ el.innerHTML='<header><b id="title350">Workflow-Zentrale · R400</b>'+shortcut390('flows','Team-Verteilung')+button('reload','Aktualisieren','','light350')+button('exit','Schließen','','light350')+'</header><aside></aside><nav aria-label="Workflow-Bereiche"></nav><output role="status"></output><main>Regeln und Prüfaufträge werden geladen …</main>'
  document.body.append(el);el.showModal()
  const $=s=>el.querySelector(s),root=$('main'),nav=$('nav'),hint=$('output')
  let d,page=initial,edit=null,dirty=false,working=false,filter='',area='',search='',archive=[],more=false

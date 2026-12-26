@@ -80,7 +80,7 @@ function launch390(tab='team',job=''){
  const clean=d=>Object.fromEntries(new FormData(d))
  const empty=t=>'<p class="empty390">'+h(t)+'</p>'
  const tabs=own?Object.entries(pages390):[['inbox',pages390.inbox]]
- dlg.innerHTML='<header>'+row('<b id="title390">Prüfzentrale · R390</b>'+btn('refresh','Aktualisieren','',true)+btn('exit','Schließen','',true))+'<small>Geschützter Testbetrieb · Nur fiktive Daten · Keine externen Aktionen</small><nav aria-label="Prüfbereiche">'+tabs.map(([k,t])=>btn('page',t,k,true)).join('')+'</nav></header><output role="status" aria-live="polite"></output><main></main>'
+ dlg.innerHTML='<header>'+row('<b id="title390">Prüfzentrale · R400</b>'+btn('refresh','Aktualisieren','',true)+btn('exit','Schließen','',true))+'<small>Geschützter Testbetrieb · Nur fiktive Daten · Keine externen Aktionen</small><nav aria-label="Prüfbereiche">'+tabs.map(([k,t])=>btn('page',t,k,true)).join('')+'</nav></header><output role="status" aria-live="polite"></output><main></main>'
  document.body.append(dlg);dlg.showModal()
  const $=s=>dlg.querySelector(s),root=$('main'),out=$('output')
  let state={people:[],jobs:[],rules:[]},working=false,dirty=false,person='',rid='',pid='',firms=[],day='',query='',offset=0,archived='active',loaded=[],current=null,scan=null,routePreview='',dayJob=job
@@ -119,14 +119,33 @@ function launch390(tab='team',job=''){
   info(msg);dlg.scrollTop=0
  }
  const trace=(kind,ref)=>btn('versions','Verlauf',kind+'|'+ref,true)
+ const soon400=day=>day&&Date.parse(day)-Date.parse(today())<=14*86400000
+ const permitted400=m=>m?.ready&&m.permit?.active==='yes'&&m.permit.version===m.version&&m.permit.start<=today()&&m.permit.until>=today()
+ function access400(m){
+  if(!m.active)return 'Konto deaktiviert'
+  if(!m.enabled)return 'Rollenprofil deaktiviert'
+  if(!m.passed)return 'Einarbeitung offen'
+  if(!m.released)return 'Rollenfreigabe offen'
+  if(!m.ready)return 'Pflichtnachweis prüfen · '+(m.required||'Unterlagen')
+  if(m.permit?.active!=='yes')return 'Workflow-Zugriff aus'
+  if(m.version!==m.permit.version)return 'Profil geändert · neu prüfen'
+  if(m.permit.start>today())return 'Beginn am '+m.permit.start
+  if(m.permit.until<today())return 'Zugriff abgelaufen'
+  return 'Zugriff bis '+m.permit.until
+ }
  function team(){
   const m=selected()||state.people[0]
   if(!m){root.innerHTML=box('Mitarbeiter einrichten',empty('Noch kein Rollenprofil. Zuerst ein Testkonto anlegen, zuweisen und freigeben.')+btn('app','Mitarbeiter öffnen','r26_people'));return}
   person=m.uid
-  const p=m.permit||{},effective=p.active==='yes'&&m.ready&&p.version===m.version&&p.start<=today()&&p.until>=today()
+  const p=m.permit||{},effective=permitted400(m)
   const deputy=state.people.find(a=>a.uid===m.deputy)
   root.innerHTML=row(sel('selectPerson','Mitarbeiter',users(),person)+btn('app','Rollen und Vertretung','r26_people',true))+
-  row(tag(m.ready?'Profil freigegeben':'Profil gesperrt',!m.ready)+tag(m.assigned.length+' Zuständigkeiten')+tag(effective?'Workflow-Zugriff aktiv':'Workflow-Zugriff inaktiv',!effective))+
+  row(tag(m.ready?'Profil freigegeben':'Profil gesperrt',!m.ready)+tag(m.assigned.length+' Zuständigkeiten')+tag(access400(m),!effective||soon400(p.until)))+
+  '<details><summary>Team prüfen · '+state.people.filter(permitted400).length+' von '+state.people.length+' mit gültiger Workflow-Freigabe</summary>'+
+    state.people.map(t=>row(btn('person400',t.name,t.uid,true)+tag(access400(t),!permitted400(t)||soon400(t.permit?.until))+
+    (t.proof_until?tag('Nachweis bis '+t.proof_until,soon400(t.proof_until)):'')+
+    tag(t.finance?'Finanzmodul freigegeben':'Finanzmodul gesperrt')+tag(t.mail?'Postfach freigegeben':'Postfach gesperrt'))).join('')+'</details>'+
+  (m.deputy&&m.start<=today()&&m.end>=today()&&!permitted400(deputy)?'<p class="tag390 warn390">Die aktuelle Vertretung kann keine Hinweise erhalten. Ersatz und Aktenrechte prüfen.</p>':'')+
   grid(box('Befristete Workflow-Rechte',form('permit',sel('active','Hinweise für berechtigte Akten',[['no','Aus'],['yes','Zulassen']],p.active)+
    grid(field('start','Beginn',p.start||today(),'date','required')+field('until','Ende',p.until||today(),'date','required'))+
    '<p>Neue Rollen oder ein abgelaufener Nachweis stoppen den Zugriff. Keine zusätzlichen Aktenrechte.</p>','Zugriff speichern')+trace('permit',person))+
@@ -144,7 +163,14 @@ function launch390(tab='team',job=''){
   const title=row(btn('base','Grundregeln & Fehler öffnen','',true)+tag(state.stopped?'Zeitplan pausiert':'Zeitsteuerung freigegeben',state.stopped)+tag(state.minutes+' Min. geschätzte Ersparnis'))
   if(!r){root.innerHTML=title+empty('Keine Aktenregeln vorhanden.');return}
   const p=r.route||{}
-  root.innerHTML=title+sel('selectRule','Bestehende Regel',options.map(t=>[t.id,t.title+(t.enabled?'':' · pausiert')]),r.id)+
+  const active=t=>t.enabled&&t.route?.active==='yes'&&t.route.rule_version===t.rule_version&&!state.stopped
+  const pending=options.filter(t=>t.enabled&&!active(t)&&t.unresolved)
+  root.innerHTML=title+row(tag(options.filter(active).length+' aktive Verteilungen')+tag(state.people.filter(permitted400).length+' freigegebene Personen')+
+    btn('page','Team prüfen','team',true))+
+   (pending.length?'<details><summary>'+pending.length+' Regeln mit offenen Aktenhinweisen ohne aktive Verteilung</summary>'+
+    pending.map(t=>row(btn('rule400',t.title,t.id,true)+tag(t.unresolved+' offen',true))).join('')+'</details>':'')+
+   sel('selectRule','Bestehende Regel',options.map(t=>[t.id,t.title+(t.enabled?'':' · pausiert')]),r.id)+
+   (p.active==='yes'&&p.rule_version!==r.rule_version?'<p class="tag390 warn390">Grundregel geändert. Verteilung gestoppt. Erst simulieren und erneut bestätigen.</p>':'')+
    form('route','<div class="flow390">'+box('1 · Wenn',sel('priority','Priorität',[['all','Alle'],['normal','Normal'],['high','Hoch'],['urgent','Dringend']],p.priority)+
    sel('timing','UND Fälligkeit',[['all','Unabhängig vom Datum'],['due','Heute oder überfällig']],p.timing))+
    '<span aria-hidden="true">→</span>'+box('2 · Dann',sel('target','Bearbeiter',[['','Phasenzuständigkeit'],...users()],p.target))+
@@ -166,9 +192,31 @@ function launch390(tab='team',job=''){
  const firm=()=>firms.find(z=>z.id===pid)
  const entry=(m,k,key=m.id)=>m.entries?.find(e=>e.kind===k&&e.ref===key)||{rev:0,data:{}}
  const master=m=>entry(m,'alias').data.canonical
+ const create400=()=>'<details '+(!firms.length?'open':'')+'><summary>+ Fachbetrieb anlegen</summary>'+
+   form('partner400',grid(field('name','Firmenname','','text','minlength="2" maxlength="160" required')+field('website','Website (optional)','','url','placeholder="https://…" maxlength="500"')+
+    field('trade','Gewerk','','text','required minlength="2" maxlength="120"')+field('region','Region','','text','required minlength="2" maxlength="100"')+
+    field('available','Freie Plätze',0,'number','min="0" max="999" required')+field('valid','Verfügbarkeit gültig bis',today(),'date','min="'+today()+'" required'))+
+    field('source','Herkunft der Testdaten','Fiktiver Testbetrieb','text','minlength="3" maxlength="250" required')+
+    check('rights','Fiktive Angaben und Nutzungsrechte geprüft')+'<small>Die Anlage löst keine Einladung oder Freigabe aus.</small>','Betrieb anlegen')+'</details>'
+ let find400='',filter400='all'
+ function candidates400(){
+  const q=find400.trim().toLocaleLowerCase('de')
+  const results=firms.filter(x=>!master(x)&&[x.name,x.trade,x.region,x.website].join(' ').toLocaleLowerCase('de').includes(q)).map(x=>{
+   const cap=entry(x,'capacity',x.id+'/'+day).data
+   const slots=cap.slots??(x.valid>=day?x.slots:null)
+   const expired=(x.certs||[]).some(z=>z.expires&&z.expires<day)
+   const warning=(x.certs||[]).some(z=>soon400(z.expires))||soon400(x.valid)
+   const blocked=!!(x.blocked||x.held||!x.verified||!x.valid||x.valid<day||expired)
+   return {x,slots,warning,blocked,available:!blocked&&slots>0}
+  }).filter(a=>filter400==='all'||filter400==='free'&&a.available||filter400==='check'&&(a.warning||a.blocked))
+  .sort((a,b)=>Number(b.available)-Number(a.available)||Number(a.blocked)-Number(b.blocked)||(b.slots||0)-(a.slots||0)||a.x.name.localeCompare(b.x.name,'de'))
+  $('#matches400').innerHTML='<small>'+results.length+' Treffer am '+h(day)+' · bis zu 25 angezeigt</small>'+
+   results.slice(0,25).map(({x,slots,blocked,warning})=>row(btn('firm400',x.name,x.id,true)+h([x.trade,x.region].filter(Boolean).join(' · '))+
+   tag(blocked?'Freigabe prüfen':slots==null?'Kapazität offen':slots+' frei',blocked||!slots)+(warning?tag('Frist prüfen',true):''))).join('')
+ }
  function partners(){
   const m=firm()||firms.find(x=>!master(x))||firms[0]
-  if(!m){root.innerHTML=box('Fachbetriebe',empty('Noch keine Einträge im Betriebsverzeichnis.')+btn('app','Betrieb anlegen','erp_tenders55'));return}
+  if(!m){root.innerHTML=box('Fachbetriebe',empty('Noch keine Einträge im Betriebsverzeichnis.')+create400()+btn('app','Bieterportal & Verzeichnis','erp_tenders55',true));return}
   pid=m.id;day=day||today()
   const cap=entry(m,'capacity',pid+'/'+day).data,status=entry(m,'check').data
   const family=firms.filter(x=>x.id===m.id||master(x)===m.id)
@@ -186,7 +234,9 @@ function launch390(tab='team',job=''){
   const slots=(m.entries||[]).filter(e=>e.kind==='capacity'&&e.data.day>=today()).sort((a,b)=>a.data.day.localeCompare(b.data.day))
   const prices=family.flatMap(t=>t.prices||[]).sort((a,b)=>b.answered.localeCompare(a.answered))
   const blocked=m.held||m.blocked||!m.verified||!m.valid||m.valid<today()
-  root.innerHTML=row(sel('selectFirm','Fachbetrieb',firms.map(t=>[t.id,t.name+(master(t)?' · gebündelt':'')+' · '+(t.region||t.id.slice(-5))]),pid)+btn('app','Bieterportal & Verzeichnis','erp_tenders55',true))+
+  root.innerHTML=create400()+'<details><summary>Verfügbarkeit und Fristen vergleichen · '+h(day)+'</summary>'+grid(
+    field('find400','Firma, Gewerk oder Region',find400,'search')+sel('filter400','Vorauswahl',[['all','Alle Hauptakten'],['free','Freigegeben mit Kapazität'],['check','Frist oder Sperre prüfen']],filter400))+'<div id="matches400"></div></details>'+
+   row(sel('selectFirm','Fachbetrieb',firms.map(t=>[t.id,t.name+(master(t)?' · gebündelt':'')+' · '+(t.region||t.id.slice(-5))]),pid)+btn('app','Bieterportal & Verzeichnis','erp_tenders55',true))+
    row(tag(blocked?'Zugang prüfen / gesperrt':'Verzeichnis freigegeben',blocked)+tag(m.trade||'Gewerk offen')+tag('Gültig bis '+(m.valid||'–'))+tag('Verbund · '+family.length))+
    grid(box('Angebotsverhalten','<p>'+inv+' Einladungen · '+rate(sum('answered'),inv)+' Antworten · '+rate(sum('bids'),inv)+' Angebote</p><p>Ø Antwortzeit des Betriebs · '+h(m.hours==null?'–':m.hours+' Std.')+'</p>'+
     '<details><summary>Preisentwicklung · Angebotssummen</summary><small>Projektumfang und Mengen können abweichen.</small>'+prices.map(v=>'<p>'+h(v.title)+' · '+h(format(v.answered))+' · '+h(f100Money(Number(v.total)))+'</p>').join('')+'</details>')+
@@ -204,24 +254,30 @@ function launch390(tab='team',job=''){
     '<p>'+h(family.slice(1).map(z=>z.name).join(', ')||'Kein zugeordneter Zweiteintrag')+'</p>'+
     (related.length?form('alias',sel('canonical','Diesen Betrieb bündeln unter',related.map(t=>[t.id,t.name+' · '+t.id.slice(-6)]))+note(),'Geprüfte Dublette bündeln'):empty('Keine weiteren Treffer für Name oder Domain.'))+
     '<small>Historien bleiben erhalten. Die Zweitakte wird für neue Gebote gesperrt.</small>'+trace('alias',pid)))
+  candidates400()
  }
  async function files(){
   const r=await rpc390('files',{job,q:query,offset,archived});loaded=r.rows
   root.innerHTML=row(btn('scan','+ Scan / PDF einlesen')+tag((loaded[0]?.total||0)+' Treffer'))+
    form('search',grid(field('q','Volltext, Titel oder Dokumentart',query,'search','maxlength="120"')+jobs('job',job,'Alle Akten')+
    sel('archived','Ablage',[['active','Aktuell'],['archived','Archiv'],['all','Alle']],archived)),'Suchen')+
-   '<p>Auftragsdokumente, eingelesene Kopien und Testrechnungen. Bei Rechnungen werden die Kopfdaten durchsucht.</p>'+
+   '<p>Auftragsdokumente werden bei der Ausgabe aus ihren Versionsdaten erzeugt. Importierte Dateien bleiben separat. Bei Rechnungen werden die Kopfdaten durchsucht.</p>'+
    grid(loaded.map((f,i)=>box(f.title,row(tag(f.category)+tag(f.state)+
    (f.archive?tag(f.archive.hold==='yes'?'Gesperrt':'Prüfung '+f.archive.until,f.archive.until<=today()):''))+
-   '<p>'+h(state.jobs.find(z=>z.id===f.job)?.label||'Aktenbezug')+'</p><small>'+h(format(f.changed))+' · '+Math.ceil(f.bytes/1024)+' KB'+(f.source_size?' aus '+Math.ceil(f.source_size/1024)+' KB':'')+'</small>'+btn('file','Öffnen',i,true))).join('')||empty('Keine passenden Unterlagen.'))+
+   '<p>'+h(state.jobs.find(z=>z.id===f.job)?.label||'Aktenbezug')+'</p><small>'+h(format(f.changed))+(f.source_size?' · '+Math.ceil(f.bytes/1024)+' KB aus '+Math.ceil(f.source_size/1024)+' KB':'')+'</small>'+row(btn('file','Öffnen',i,true)+fileActions400(f,i)))).join('')||empty('Keine passenden Unterlagen.'))+
    row((offset?btn('prev','Zurück'):'')+(loaded[0]?.total>offset+60?btn('next','Weiter'):''))
+ }
+ function fileActions400(f,i){
+  if(f.ref.startsWith('d:'))return btn('pdf400','PDF neu ausgeben',i)
+  if(f.ref.startsWith('b:'))return invoiceAction400({state:f.state,job:f.job,id:f.ref.slice(2)})
+  return ''
  }
  async function detail(f){
   current=f
   const r=await rpc390('file',{ref:f.ref}),doc=r.versions[0],prev=r.versions[1],a=f.archive||{}
   if(!doc||doc.stamp!==f.stamp)throw Error('R390 changed')
   root.innerHTML=row(btn('page','Zur Ablage','files',true)+(f.ref.startsWith('s:')?btn('revision','Neue Fassung'):'')+
-   (f.ref.startsWith('b:')?f100Btn('record','Testbeleg öffnen',f.job+'|'+f.ref.slice(2)):'')+trace('archive',f.ref))+
+   (f.ref.startsWith('b:')?f100Btn('record','Testbeleg öffnen',f.job+'|'+f.ref.slice(2)):'')+fileActions400(f,loaded.indexOf(f))+trace('archive',f.ref))+
    box(doc.title,grid((r.image?'<img alt="Vorschau der ersten Seite" src="data:image/jpeg;base64,'+h(r.image)+'">':'')+'<pre>'+h(doc.body)+'</pre>'))+
    (prev?box('Änderungen zur Vorversion','<pre>'+h(changes390(prev.body,doc.body))+'</pre>'):'')+
    r.versions.slice(1).map(d=>'<details><summary>'+h(format(d.changed)+' · '+d.title)+'</summary><pre>'+h(d.body)+'</pre></details>').join('')+
@@ -265,7 +321,7 @@ function launch390(tab='team',job=''){
    row(tag(rows.length+' Testbelege')+tag(rows.filter(problem).length+' zu prüfen',rows.some(problem)))+
    grid(rows.sort((a,b)=>Number(!!problem(b))-Number(!!problem(a))).map(f=>box(f.num||'Rechnungsentwurf',row(tag(f100Status(f))+(problem(f)?tag(problem(f),true):'')+
      (f.cancel_record?tag('Stornierung protokolliert'):''))+'<p>'+h(f.customer||'Empfänger offen')+' · '+h(f.cno||'ohne Nummer')+'</p><p>'+h(f100Money(f.gross))+' brutto · '+h(f100Money(f100Due(f)))+' Restbetrag</p>'+
-     (f.replaces?'<p>Ersatz für '+h(f.replaces)+'</p>':'')+f100Btn('record','Prüfen und bearbeiten',f.job+'|'+f.id))).join('')||empty('Noch kein Testbeleg. In der Auftragsakte unter „Rechnung & Zahlung“ beginnen.'))
+     (f.replaces?'<p>Ersatz für '+h(f.replaces)+'</p>':'')+row(f100Btn('record',issued400(f)?'Vorgang öffnen':f.state==='review'?'Prüfung öffnen':'Entwurf bearbeiten',f.job+'|'+f.id)+invoiceAction400(f)))).join('')||empty('Noch kein Testbeleg. In der Auftragsakte unter „Rechnung & Zahlung“ beginnen.'))
  }
 
  async function submit(f){
@@ -274,10 +330,20 @@ function launch390(tab='team',job=''){
   if(k==='rights'){
    const r=await rpc390('rights',{person,job:p.job})
    const labels={direct:'Bearbeiten',approve:'Prüfen',submit:'Einreichen',read:'Lesen',none:'Gesperrt'}
-   $('#rights390').innerHTML='<p>Workflow · separate Freigabe je Schritt</p>'+r.rights.map(t=>row('<span>'+h(t.n+' · '+steps390[t.n-1])+'</span>'+tag(labels[t.right]||'Gesperrt',t.right==='none')+(t.route?tag('Hinweise'):''))).join('')
+   $('#rights390').innerHTML='<p>Workflow · separate Freigabe je Schritt</p>'+r.rights.map(t=>row('<span>'+h(t.n+' · '+steps390[t.n-1])+'</span>'+tag(labels[t.right]||'Gesperrt',t.right==='none')+h(t.assigned?who(t.assigned):'Unbesetzt')+(t.route?tag('Hinweise'):''))).join('')
    return
   }
-  if(k==='permit'){
+  if(k==='partner400'){
+   if(p.rights!=='yes')check220(false,'Bitte Datenquelle und Nutzungsrechte bestätigen.')
+   const normalize=v=>v.trim().toLowerCase().replace(/\s+/g,' ')
+   const host=v=>normalize(v||'').replace(/^https?:\/\/(www\.)?/,'').split('/')[0]
+   if(firms.some(t=>normalize(t.name)===normalize(p.name)||p.website&&host(p.website)===host(t.website)))check220(false,'Name oder Website ist bereits vorhanden. Bestehende Akte prüfen.')
+   if(p.website&&!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(p.website))check220(false,'Eine gültige HTTPS-Adresse verwenden oder das Feld leer lassen.')
+   await ownerSessionCheck()
+   const saved=await ownerActionRpc('gw_tender55',{p_op:'import',p_data:{rows:[{name:p.name,trade:p.trade,region:p.region,slots:p.available,website:p.website,valid:p.valid,source:p.source}],rights:true}})
+   if(saved?.count!==1)throw Error('R390 changed')
+   dirty=false;firms=(await rpc390('partners')).rows;pid=firms.find(t=>normalize(t.name)===normalize(p.name))?.id||''
+  }else if(k==='permit'){
    if(!confirm('Befristeten Workflow-Zugriff für '+m.name+' speichern?'))return
    await send(k,{...p,person,version:m.version,rev:m.rev})
   }else if(k==='handover'){
@@ -287,7 +353,7 @@ function launch390(tab='team',job=''){
   }else if(k==='route'){
    if(p.active==='yes'&&routePreview!==JSON.stringify(p)){await simulate(f);info('Vorschau prüfen. Erneut auf „Version speichern“ klicken, um zu aktivieren.');return}
    if(!confirm('Verteilung für diese Regel als neue Version speichern?'))return
-   await send(k,{...p,rule:rid,rev:route().rev})
+   await send(k,{...p,rule:rid,rule_version:route().rule_version,rev:route().rev})
   }else if(k==='scan'){
    if(!scan||scan.truncated||p.checked!=='yes'||(!p.job&&!current))check220(false,'Bitte eine vollständige Datei einlesen, Akte wählen und Prüfung bestätigen.')
    const r=await send(k,{...scan,image:p.textOnly?'':scan.image,title:current?.title||p.title,category:current?.category||p.category,
@@ -305,17 +371,19 @@ function launch390(tab='team',job=''){
  }
  async function simulate(f){
   const p=clean(f)
-  const r=await rpc390('preview',{...p,rule:rid})
+  const r=await rpc390('preview',{...p,rule:rid,rule_version:route().rule_version})
   routePreview=JSON.stringify(p)
-  $('#preview390').innerHTML=box('Simulation · '+r.rows.length+' offene Hinweise',r.rows.map(t=>row(tag('Schritt '+t.stepno)+h(branches[t.branch]+' → '+who(t.person)))).join('')||empty('Keine passenden offenen Hinweise. Zeitplan und Grundregel prüfen.'))
+  $('#preview390').innerHTML=box('Simulation · '+r.rows.length+' offene Hinweise',r.rows.map(t=>row(tag('Schritt '+t.stepno)+h(state.jobs.find(j=>j.id===t.jobid)?.label||'Akte')+tag(branches[t.branch]+' → '+who(t.person),!t.person))).join('')||empty('Keine passenden offenen Hinweise. Zeitplan und Grundregel prüfen.'))
  }
  dlg.addEventListener('input',e=>{
+  if(e.target.name==='find400'){find400=e.target.value;candidates400()}
   if(e.target.closest('form[data-op]:not([data-op=rights],[data-op=search])'))dirty=true
   if(e.target.closest('form[data-op=route]')){routePreview='';$('#preview390').replaceChildren()}
   if(e.target.name==='body'||e.target.name==='job'&&tab==='files'&&scan)e.target.form.elements.checked.checked=false
  })
  dlg.addEventListener('change',e=>{
   const n=e.target.name,v=e.target.value
+  if(n==='filter400'){filter400=v;candidates400();return}
   if(n==='upload390'){run390(()=>readScan(e.target));return}
   if(!['selectPerson','selectRule','selectFirm','chooseDay','dayJob','financeJob'].includes(n))return
   const old={selectPerson:person,selectRule:rid,selectFirm:pid,chooseDay:day,dayJob,financeJob:job}[n]
@@ -335,9 +403,13 @@ function launch390(tab='team',job=''){
   const b=e.target.closest('button[data-do390]')
   if(!b||working)return
   const k=b.dataset.do390,v=b.dataset.val
-  if(!['versions','simulate'].includes(k)&&!safe())return
+  if(!['versions','simulate','pdf400'].includes(k)&&!safe())return
   run390(async()=>{
+   if(k==='firm400'){pid=v;dirty=false;return partners()}
+   if(k==='pdf400'){const f=loaded[Number(v)];return info(await output400(f.job,null,f.ref.slice(2),f.stamp))}
    if(k==='exit'){dlg.close();return}
+   if(k==='person400'){person=v;return show('team')}
+   if(k==='rule400'){rid=v;return show('flows')}
    if(k==='page'||k==='refresh'){if(v==='files')offset=0;return show(v||tab)}
    if(k==='simulate')return simulate(b.form)
    if(k==='done'){const [item,version,rev]=v.split('|');await send('done',{item,version,rev});notify390();return show(tab,'Hinweis bestätigt.')}

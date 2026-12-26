@@ -202,7 +202,7 @@ function f100Editor(d,r){
 function f100History(r){
  return '<details><summary>Verlauf und Belege ('+r.history.length+')</summary>'+r.history.map(e=>{
  const p=e.payload
- return '<article><b>V'+e.rev+' · '+esc(f100Labels[e.op]||e.op)+'</b><br>'+esc(gwProcessDate(e.at))+' · '+esc(e.actor)+'<p>'+esc([p.number,p.reason,p.amount?f100Money(p.amount):'',p.note,p.due,p.to,p.cc,p.bcc,p.subject,p.body,p.attachment,Array.isArray(p.files)?p.files.join(', '):''].filter(Boolean).join(' · '))+'</p>'+(['cancel','credit','remind'].includes(e.op)?f100Btn('receipt','Beleg als PDF',e.id):p.doc?f100Btn('version','Entwurf als PDF',e.id,true):'')+'</article>'
+ return '<article><b>V'+e.rev+' · '+esc(f100Labels[e.op]||e.op)+'</b><br>'+esc(gwProcessDate(e.at))+' · '+esc(e.actor)+'<p>'+esc([p.number,p.reason,p.amount?f100Money(p.amount):'',p.note,p.due,p.to,p.cc,p.bcc,p.subject,p.body,p.attachment,Array.isArray(p.files)?p.files.join(', '):''].filter(Boolean).join(' · '))+'</p>'+(['cancel','credit','remind'].includes(e.op)?f100Btn('receipt','Beleg als PDF',e.id):p.doc&&!issued400(r.bill)?f100Btn('version','Entwurf als PDF',e.id,true):'')+'</article>'
  }).join('')+'</details>'
 }
 function f100Controls(r){
@@ -250,7 +250,7 @@ async function f100Show(r){
  if(edit&&t.replaces&&t.rev===1){const dates=f100Defaults(r);d.date=dates.date;d.due=dates.due}
  const el=document.createElement('dialog');el.id='finance100';el.className='f100'
  el.r100=r;el.logo100=d.logo
- el.innerHTML='<header class="f100-row"><strong>'+esc(t.num||'Rechnung erstellen')+' · '+esc(f100Status(t))+'</strong>'+f100Btn('close','','',true)+'</header>'+f100Mark+'<div class="f100-split"><section>'+(edit?f100Editor(d,r):'')+'<div data-operations>'+f100Controls(r)+'</div>'+f100History(r)+'</section><section><div class="f100-row"><strong>Belegvorschau</strong>'+f100Btn('pdf','','',true)+'</div><div class="f100-sheet"></div></section></div><p role="alert" data-error100></p>'
+ el.innerHTML='<header class="f100-row"><strong>'+esc(t.num||'Rechnung erstellen')+' · '+esc(f100Status(t))+'</strong>'+f100Btn('close','','',true)+'</header>'+f100Mark+'<div class="f100-split"><section>'+(issued400(t)?'<div class="issued400"><strong>🔒 Rechnung festgeschrieben</strong><p>Die Ausgabe verwendet den Stand der Freigabe. Zahlungen und Korrekturbelege werden separat erfasst.</p></div>':edit?f100Editor(d,r):'')+'<div data-operations>'+f100Controls(r)+'</div>'+f100History(r)+'</section><section><div class="f100-row"><strong>Belegvorschau</strong>'+f100Btn('pdf',issued400(t)?'Original-PDF':'PDF herunterladen','',true)+'</div><div class="f100-sheet"></div></section></div><p role="alert" data-error100></p>'
  document.body.append(el)
  const sheet=el.querySelector('.f100-sheet')
  if(r.original&&!edit){
@@ -306,7 +306,7 @@ async function f100List(){
 function f100Rows(rows){
  const own=rows.filter(t=>!t.peer&&['approved','sent','cancelled'].includes(t.state)),sum=fn=>f100Money(own.reduce((n,t)=>n+fn(t),0))
  const fields={'Ausgestellt':sum(t=>t.gross),'Korrekturen':sum(t=>t.credit),'Zahlungen abzüglich Erstattungen':sum(t=>t.paid),'Offen':sum(t=>t.state==='sent'&&t.delivery280!=='sent'?Math.max(0,f100Due(t)):0),'Überfällig':sum(t=>f100Late(t)?f100Due(t):0),'Zu erstatten':sum(t=>Math.max(0,-f100Due(t)))}
- return '<h3>Eigene Testbelege · Bruttobeträge</h3><div class="f100-grid">'+Object.entries(fields).map(([k,v])=>'<article>'+k+'<br><strong>'+esc(v)+'</strong></article>').join('')+'</div><h3>'+rows.length+' Belege · '+rows.filter(t=>t.state==='review').length+' zur Prüfung</h3>'+rows.map(t=>'<article class="f100-row"><div><strong>'+esc(t.num||'Entwurf #'+t.id)+'</strong><br>'+esc([t.doc.customer,t.doc.order,t.doc.project].filter(Boolean).join(' · '))+'</div><div>'+esc(f100Status(t))+'<br>'+esc(f100Money(t.gross-t.credit))+'</div>'+f100Btn('record',t.state==='review'?'Prüfung öffnen':'Öffnen',t.job+'|'+t.id)+'</article>').join('')
+ return '<h3>Eigene Testbelege · Bruttobeträge</h3><div class="f100-grid">'+Object.entries(fields).map(([k,v])=>'<article>'+k+'<br><strong>'+esc(v)+'</strong></article>').join('')+'</div><h3>'+rows.length+' Belege · '+rows.filter(t=>t.state==='review').length+' zur Prüfung</h3>'+rows.map(t=>'<article class="f100-row"><div><strong>'+esc(t.num||'Entwurf #'+t.id)+'</strong><br>'+esc([t.doc.customer,t.doc.order,t.doc.project].filter(Boolean).join(' · '))+'</div><div>'+esc(f100Status(t))+'<br>'+esc(f100Money(t.gross-t.credit))+'</div>'+f100Btn('record',t.state==='review'?'Prüfung öffnen':issued400(t)?'Vorgang öffnen':'Öffnen',t.job+'|'+t.id)+invoiceAction400(t)+'</article>').join('')
 }
 document.addEventListener('input',ev=>{
  const el=ev.target.closest?.('[data-ledger]');if(!el)return
@@ -362,6 +362,12 @@ document.addEventListener('click',async ev=>{
  el.querySelector('[data-field=price]').value=price.toFixed(2);el.querySelector('[data-field=qty]').value='1';input();return
  }
  if(a==='mail'){el.querySelector('[data-mail100]').textContent=[body.to,body.cc,body.bcc,body.subject,body.body,t.num+'.pdf'].filter(Boolean).join('\n');return}
+ if(a==='issued400'||a==='pdf'&&issued400(t)){
+  b.disabled=true
+  if(a==='issued400')return await invoicePdf400(...ref.split('|'))
+  return await invoicePdf400(r.job,t.id)
+ }
+ if(a==='version'&&issued400(t))throw Error('R400 locked')
  if(['pdf','receipt','version'].includes(a)){
  const e=r.history.find(x=>x.id===Number(ref)),draft=el.querySelector('[data-head]')
  const doc=e?.payload.doc||(draft?f100Doc(el):t.doc)

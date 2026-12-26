@@ -16,9 +16,22 @@ ev("""()=>{
  ownerSessionCheck=async()=>{}
  window.model={company:{},buyer:{name:'Beispiel',address:'Musterweg 1',code:'KD-01',email:'test@example.invalid'},project:'Testauftrag'}
  const native=window.fetch
+ window.testEvents400=[]
  window.fetch=async(url,o)=>{
  if(typeof url!=='string'||!url.includes('/rest/v1/rpc/'))return native(url,o)
  const data=JSON.parse(o.body)
+ if(url.endsWith('gw_output400')){
+  testEvents400.push(data)
+  return new Response(JSON.stringify({test_only:true,rows:[{job_id:data.p_job,title:'Auftragsbestätigung',body:'Leistung Nr. 500',revision:data.p_revision||'Direktausgabe',numbers:{order_number:'TEST'}}]}))
+ }
+ if(url.endsWith('gw_tender55')){
+  testEvents400.push(data)
+  return new Response(JSON.stringify({count:1}))
+ }
+ if(url.endsWith('gw_finance100')){
+  testEvents400.push(data)
+  return new Response(JSON.stringify(invoice400Test))
+ }
  if(url.endsWith('gw_master190')){
   if(data.op==='save')model.company=data.p.data
   return new Response(JSON.stringify(data.op==='context'?model:data.op==='list'?{context:model,rows:[]}:{saved:true,code:'COMPANY'}))
@@ -50,6 +63,7 @@ try:
  p.locator('#board140 [data-center390]').click();wait()
  node('form[data-op=rights] select').select_option(index=1);submit('rights')
  assert node('#rights390 .row390').count()==35
+ assert 'Workflow-Zugriff aus' in node('main').inner_text()
  node('select[name=active]').select_option('yes');submit('permit');check('team')
  click('page','flows')
  opt=ev("""()=>[...document.querySelector('[name=selectRule]').options].find(o=>o.textContent.includes('Fachbetrieb nachverfolgen')).value""")
@@ -67,8 +81,21 @@ try:
  check('partners')
  node('details').evaluate_all("ds=>ds.forEach(d=>d.open=true)")
  check('partners expanded')
+ node('[name=find400]').fill('Firma A')
+ assert node('[data-do390=firm400]').count()==1
+ node('[name=filter400]').select_option('free')
+ assert node('[data-do390=firm400]').count()==1
+ register=node('form[data-op=partner400]')
+ for key,value in [('name','Testwerk'),('trade','Dach'),('region','Bonn')]:
+  register.locator('[name='+key+']').fill(value)
+ register.locator('[name=rights]').check()
+ submit('partner400')
+ assert ev("()=>testEvents400[0].p_op==='import'&&testEvents400[0].p_data.rows[0].name==='Testwerk'")
  click('page','files')
  check('files')
+ with p.expect_download(timeout=6000) as export:
+  click('pdf400')
+ assert export.value.path().read_bytes().startswith(b'%PDF')
  click('scan')
  out=io.BytesIO();pdf=Canvas(out);pdf.drawString(40,710,'ANGEBOT Musterbau 12345 Dachdecker 5000 Euro');pdf.save()
  def upload(filename,mime,buf):
@@ -101,6 +128,39 @@ try:
  assert 'Musterbetrieb' in fld('issuer').input_value()
  assert fld('destination').input_value()=='Musterweg 1'
  assert fld('tax').input_value()=='19'
+ ev("""async()=>{
+  const j='20000000-0000-4000-8000-000000000002'
+  const doc={issuer:'Musterbetrieb',customer:'Alt',date:'2026-12-26',due:'2027-01-02',destination:'Altweg',
+   lines:[{title:'Leistung',price:'100',qty:'1',unit:'Stk',tax:'19'}]}
+  window.invoice400Test={job:j,test_only:true,plan:11900,finished:true,eligible:true,bill:{id:123,job:j,num:'GW-TEST-400',layout400:1,doc,gross:11900,
+   paid:11900,credit:0,state:'sent',delivery280:'delivered',due:doc.due},history:[{op:'submit',id:10,rev:1,at:'2026-12-26',payload:{doc}}]}
+  await f100Show(invoice400Test)
+ }""")
+ assert not p.locator('#finance100 [data-head],#finance100 [data-f100=version],#finance100 [data-f100=save]').count()
+ assert 'festgeschrieben' in p.locator('#finance100').inner_text()
+ def download_invoice():
+  with p.expect_download(timeout=6000) as down:
+   p.locator('#finance100 [data-f100=pdf]').click()
+  return down.value.path().read_bytes()
+ original=download_invoice()
+ ev("()=>{model.buyer.name='NEUER NAME';model.company.issuer='Neue Firma'}")
+ assert original.startswith(b'%PDF') and original==download_invoice()
+ assert ev("()=>testEvents400.filter(x=>x.op).every(x=>x.op==='read')")
+ ev("""()=>{f100Close();const j=invoice400Test.job
+  const article=document.createElement('article')
+  article.id='print400Test'
+  erpCaseTab='documents';article.innerHTML=erpOrderDocsPanel({id:j},null,{draft_only:true,rows:[]},{order_number:'AU-Test'},null)
+  document.body.append(article)
+  article.querySelector('#gw-order-doc-generator').open=true
+ }""")
+ p.locator('#print400Test [name=kind_order_confirmation]').check()
+ with p.expect_download(timeout=6000) as quick:
+  p.locator('#print400Test [data-output400]').click()
+ assert quick.value.path().read_bytes().startswith(b'%PDF')
+ assert ev("()=>testEvents400.at(-1).p_kinds[0]==='order_confirmation'")
+ assert 'Keine neue Ablage' in p.locator('#print400Test [data-output-result]').inner_text()
+ ev("()=>document.getElementById('print400Test').remove()")
+ print('OK R400 · partner comparison, read-only output, frozen invoice and repeat PDF')
  assert bridge({'op':'fixture_member'})['ok']
  ev("""()=>{f100Close();profile={owner:false,staff_role:'staff'};view='staff';gwSidebarKey='';gwSidebarSync()}""")
  p.locator('#gw-sidebar [data-center390=inbox]').first.evaluate('b=>b.click()')

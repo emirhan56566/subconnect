@@ -20,7 +20,7 @@ p.route("**/*",serve)
 p.goto("http://localhost/")
 ev=p.evaluate
 assert not p.locator("#gw-sidebar").count()
-for path in ('erp.html','pruefzentrale.html','r390-online.html','workflows.html','r350-online.html','r280-online.html','r220-online.html','r190-online.html','r170-online.html','r161-online.html','r141-online.html','r140-online.html','r90-online.html'):
+for path in ('erp.html','pruefzentrale.html','r400-online.html','r390-online.html','workflows.html','r350-online.html','r280-online.html','r220-online.html','r190-online.html','r170-online.html','r161-online.html','r141-online.html','r140-online.html','r90-online.html'):
  p.goto('http://localhost/'+path)
  assert p.locator('[data-form=login]').count()==1,path
  assert not p.locator('#gw-sidebar,#board140,#auto350,#ops390,[data-center390],[data-open350]').count()
