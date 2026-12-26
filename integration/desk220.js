@@ -97,7 +97,7 @@ function start220(section,focus='',transfer350=null){
  if(!profile?.owner||!gwWorkspace())return
  const el=document.createElement('dialog')
  el.id='desk220'
- el.innerHTML='<header><b>'+D220[section]+'</b>'+button220('refresh','Aktualisieren')+button220('exit','Schließen')+'</header><aside>Testbetrieb · Nur fiktive Daten. Keine externe Vergabe, Zustellung oder Geldbewegung.</aside><nav></nav><output role="status"></output><main>Wird geladen …</main>'
+ el.innerHTML='<header><b>'+D220[section]+'</b>'+(section!=='finance'&&!document.getElementById('hub480')&&typeof link480==='function'?link480(section==='mail'?'mail':'lots','Vertriebszentrale'):'')+button220('refresh','Aktualisieren')+button220('exit','Schließen')+'</header><aside>Testbetrieb · Nur fiktive Daten. Keine externe Vergabe, Zustellung oder Geldbewegung.</aside><nav></nav><output role="status"></output><main>Wird geladen …</main>'
  document.body.append(el);el.showModal()
  const $=s=>el.querySelector(s),root=$('main'),nav=$('nav'),hint=$('output')
  let data,items=[],page='',index=0,offset=0,q='',busy=false,dirty=false,bank=[],receipt=null,sheet=[],thread=null
@@ -120,11 +120,13 @@ function start220(section,focus='',transfer350=null){
  if(!el.isConnected)return
  check220(res?.test&&Array.isArray(res.rows),'Daten nicht verfügbar.')
  data=res;items=data.rows.slice(0,section==='mail'?200:undefined)
+ const mailFocus=section==='mail'&&focus?items.findIndex(t=>t.id===focus):-1
  if(focus){index=Math.max(0,items.findIndex(t=>t.id===focus));focus=''}
  dirty=false;thread=null;hint.textContent=msg
  if(section==='tender')tenders()
  if(section==='mail'){
   inbox()
+  if(mailFocus>=0&&!transfer350)await showThread(mailFocus)
   if(transfer350){
    const source=transfer350;transfer350=null
    const target=items.findIndex(m=>m.id===source.message&&m.job===source.job&&['Eingang','Geprüft'].includes(m.state))

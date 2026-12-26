@@ -196,7 +196,7 @@ function open430(job='',bill=null,qr=''){
  const opts=map=>Object.entries(map).map(([v,n])=>'<option value="'+h430(v)+'">'+h430(n)+'</option>').join('')
  const chosen=(x)=>x.id===qr||bill&&x.bill===bill&&x.kind==='invoice'
  dlg.id='vault430';dlg.setAttribute('aria-labelledby','title430')
- dlg.innerHTML='<header>'+bar('<div><small>GEWERKORA &nbsp; / &nbsp; R430 &nbsp; · &nbsp; TESTBETRIEB</small><h2 id="title430">Belegarchiv</h2></div>'+btn('close','Schließen'))+
+ dlg.innerHTML='<header>'+bar('<div><small>GEWERKORA &nbsp; / &nbsp; R480 &nbsp; · &nbsp; TESTBETRIEB</small><h2 id="title430">Belegarchiv</h2></div>'+btn('close','Schließen'))+
  '<nav>'+btn('docs','Belege')+btn('add','+ Original ablegen')+btn('capacity','Speicher')+btn('backup','Sicherung')+btn('log','Protokoll')+'</nav></header><output role="status" aria-live="polite"></output><main></main>'
  document.body.append(dlg);dlg.showModal()
  const $=q=>dlg.querySelector(q),main=$('main'),status=$('output')
@@ -313,7 +313,7 @@ function open430(job='',bill=null,qr=''){
  dlg.onclick=e=>{
   const b=e.target.closest('[data-a430]');if(!b)return
   const k=b.dataset.a430,v=b.dataset.i430
-  if(k==='close'){dlg.close();return}
+  if(k==='close'){dlg.close();dlg.remove();return}
   run(async()=>{
    if(!state)await refresh()
    const x=find(v)

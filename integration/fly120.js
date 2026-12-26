@@ -127,6 +127,7 @@ function f120Bind(side,staff){
   results.replaceChildren()
   if(!staff&&(!q||workflowMatch350(q)))section(search,'',[workflowShortcut()])
   if(q)section(search,'',Object.keys(areas390).filter(k=>(pages390[k]+' '+areas390[k]+' '+(k==='team'?'Prüfzentrale Vertretung Übergabe':k==='files'?'Scan OCR PDF Archiv':k==='partners'?'Dubletten Kapazitäten':'')).toLocaleLowerCase('de').includes(q)).map(k=>pageButton390(k)))
+  if(!staff&&(!q||'vertriebszentrale postfach anzeigen werbeerfolg angebote'.includes(q)))section(search,'Vertrieb',[side480('home')])
   if(!staff&&(!q||'belegarchiv speicher stornobelege rechnungsarchiv sicherung'.includes(q)))section(search,'Archiv',[side430()])
   if(rows.length)section(search,'',rows.map(row=>row.cloneNode(true)))
   else if(!results.children.length)results.textContent='Keine passende App gefunden.'
@@ -196,6 +197,7 @@ function f120Bind(side,staff){
    dashboard.after(workflowShortcut())
    landing350()
    landing430()
+   landing480()
    if(openOps390){openOps390=false;queueMicrotask(()=>{if(owner350())launch390()})}
   }
   const [alerts]=take('notifications')
@@ -244,6 +246,8 @@ function f120Bind(side,staff){
    hub.onclick=()=>{close();if(gwSidebarMobileOpen){gwSidebarMobileOpen=false;gwSidebarSync()}start280()}
    section(panel,'Steuerung',[hub])
   }
+  const page480=({'Meine Zentrale':'mail','Marketing & Wachstum':'market','Ausschreibung & Vergabe':'lots'})[name]
+  if(page480&&(!staff||page480==='mail'))section(panel,'Vertriebszentrale',[side480(page480,staff)])
   const view220=({'Meine Zentrale':'mail','Finanzwesen':'finance','Ausschreibung & Vergabe':'tender'})[name]
   if(!staff&&view220){
    const b=document.createElement('button')

@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {existsSync, readFileSync, copyFileSync, mkdirSync,writeFileSync} from 'node:fs'
+import {cpSync, existsSync, readFileSync, copyFileSync, mkdirSync,writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
@@ -16,6 +16,8 @@ export function buildScan390(out){
  for(const src of ['pdfjs-dist/build/pdf.min.mjs','pdfjs-dist/build/pdf.worker.min.mjs','tesseract.js/dist/tesseract.esm.min.js','tesseract.js/dist/worker.min.js',
  'tesseract.js-core/tesseract-core-lstm.wasm.js','tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
  'tesseract.js/dist/tesseract.min.js.LICENSE.txt','tesseract.js/dist/worker.min.js.LICENSE.txt'])copy(src)
+ cpSync(path('postal-mime/dist/esm'),join(dir,'mime'),{recursive:true})
+ copy('postal-mime/LICENSE.txt','mime-license.txt')
  copy('pdfmake/build/pdfmake.min.js')
  copy('pdfmake/build/vfs_fonts.js')
  copy('pdfmake/LICENSE','pdfmake-license.txt')
