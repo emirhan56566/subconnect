@@ -20,7 +20,12 @@ p.route("**/*",serve)
 p.goto("http://localhost/")
 ev=p.evaluate
 assert not p.locator("#gw-sidebar").count()
-ev("""()=>{profile={owner:true};token='test';ownerSessionReady=true;ownerLastActivity=ownerSessionStarted=Date.now();view='operations';opsTab='erp_home';nav();gwSidebarSync();window.show=(html)=>{let f=document.createElement('section');f.innerHTML=html;gwReplace(document.getElementById('app'),f)};show(opTabs()+erpHome())}""")
+# Keep the offline session valid during the 60-second lease check on slower machines.
+ev("""()=>{
+ const native=window.fetch
+ window.fetch=(url,o)=>String(url).endsWith('/rest/v1/rpc/gw_owner_session_touch')?
+  Promise.resolve(new Response(JSON.stringify({unlocked:true}))):native(url,o)
+ profile={owner:true};token='local.'+btoa(JSON.stringify({exp:Math.floor(Date.now()/1000)+3600}))+'.test';ownerSessionReady=true;ownerLastActivity=ownerSessionStarted=Date.now();view='operations';opsTab='erp_home';nav();gwSidebarSync();window.show=(html)=>{let f=document.createElement('section');f.innerHTML=html;gwReplace(document.getElementById('app'),f)};show(opTabs()+erpHome())}""")
 day=p.locator('[data-gw-group="Meine Zentrale"] summary')
 panel=p.locator('#gw-sidebar details[open] .f120-panel')
 day.hover()
