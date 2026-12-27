@@ -127,6 +127,7 @@ function f120Bind(side,staff){
   results.replaceChildren()
   if(!staff&&(!q||workflowMatch350(q)))section(search,'',[workflowShortcut()])
   if(q)section(search,'',Object.keys(areas390).filter(k=>(pages390[k]+' '+areas390[k]+' '+(k==='team'?'Prüfzentrale Vertretung Übergabe':k==='files'?'Scan OCR PDF Archiv':k==='partners'?'Dubletten Kapazitäten':'')).toLocaleLowerCase('de').includes(q)).map(k=>pageButton390(k)))
+  if(owner350()&&(!q||'kundenzentrale kunden crm verlauf wiedervorlage dubletten'.includes(q)))section(search,'CRM',[side550()])
   if(owner350()&&(!q||'auftragszentrale 360 fristen massenbearbeitung'.includes(q)))section(search,'Aufträge',[side540()])
   if(owner350()&&(!q||'gewerkora live leitstand prozesslandschaft deutschlandkarte'.includes(q)))section(search,'Live',[side520()])
   if(!staff&&(!q||'vertriebszentrale postfach anzeigen werbeerfolg angebote'.includes(q)))section(search,'Vertrieb',[side480('home')])
@@ -202,6 +203,7 @@ function f120Bind(side,staff){
    landing480()
    landing520()
    landing540()
+   landing550()
    if(openOps390){openOps390=false;queueMicrotask(()=>{if(owner350())launch390()})}
   }
   const [alerts]=take('notifications')
@@ -271,6 +273,7 @@ function f120Bind(side,staff){
    section(panel,'Verzeichnis',[entry('buyer','👥 Kunden'),entry('supplier','🛠 Fachbetriebe')])
   }
   if(panel.querySelector('.active'))d.classList.add('f120-active')
+  if(owner350()&&name==='Kunden & Vertrieb')section(panel,'Kundenverwaltung',[side550()])
   if(owner350()&&name==='Auftragssteuerung')section(panel,'Auftragsverwaltung',[side540()])
   if(!staff&&name==='Auftragssteuerung'){
    const box=document.createElement('div')

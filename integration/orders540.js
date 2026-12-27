@@ -1,4 +1,4 @@
-// R531–R540. Data is kept inside the owner dialog. No local cache of orders or contact details.
+// R531–R550. Data is kept inside the owner dialog. No local cache of orders or contact details.
 const orderLink540=(job='')=>owner350()?`<button type="button" class="alt" data-order540="${esc(job)}" aria-haspopup="dialog">${job?'360°-Ansicht':'Auftragszentrale'}</button>`:''
 function side540(){
  const b=document.createElement('button')
@@ -19,7 +19,7 @@ function orders540(initial=''){
  if(!owner350()||document.getElementById('orders540'))return
  const dlg=document.createElement('dialog'),user=profile
  dlg.id='orders540';dlg.setAttribute('aria-labelledby','orderTitle540')
- dlg.innerHTML=`<header><div><small>GEWERKORA · R540 · TESTBETRIEB</small><h2 id="orderTitle540">Auftragszentrale</h2></div>
+ dlg.innerHTML=`<header><div><small>GEWERKORA · R550 · TESTBETRIEB</small><h2 id="orderTitle540">Auftragszentrale</h2></div>
  <div class="tools540"><button type="button" data-do="refresh">Aktualisieren</button><button type="button" data-do="exit">Schließen</button></div></header>
  <output role="status" aria-live="polite"></output><div class="body540"></div>`
  document.body.append(dlg);dlg.showModal()
@@ -112,7 +112,7 @@ function orders540(initial=''){
    <div><b>${pct170(s)} % · ${completed?'Abgeschlossen':'Prozessfortschritt'}</b><progress max="100" value="${pct170(s)}"></progress></div></div>
   <div class="panels540">
    <section><h3>Kunde und Auftrag</h3><b>${dash(d.customer)}</b><p>${dash(d.email)}<br>${dash(d.phone)}</p><details><summary>Beschreibung und Budget</summary><p>${dash(d.description)}</p>Budget · ${price(d.budget)}</details>
-    <div class="tools540">${action('customer','Kunde')}${action('scope','Leistungen')}${action('budget','Termine')}</div></section>
+    <div class="tools540">${button('crm','Kundenakte im CRM')}${action('customer','Kunde')}${action('scope','Leistungen')}${action('budget','Termine')}</div></section>
    <section><h3>Termine und Bearbeitung</h3>
     ${summary('Wiedervorlage',date(d.followup))}${summary('Ausführung',date(s.schedule?.start_on)+' bis '+date(s.schedule?.end_on))}
     ${summary('Nächste Aktion',d.next||s.next?.title)}<div class="tools540">${action('tasks','Aufgaben bearbeiten')}</div></section>
@@ -239,6 +239,7 @@ function orders540(initial=''){
   if(!b)return
   const {do:act,key}=b.dataset
   if(act==='exit')return close()
+  if(act==='crm'&&!locked){const id=detail.id;exit();crm550(id);return}
   if(locked)return
   request(async()=>{
    if(act==='case')return refresh(key)

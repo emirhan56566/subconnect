@@ -5,7 +5,7 @@ export function modern90(input,ui){
  change("gwCalendarLabels[x.kind]||x.kind)+'</small></div>'+(x.job_id?", "gwCalendarLabels[x.kind]||x.kind)+'</small></div>'+(x.personal110?w110Button('dates','Termine'):x.job_id?")
  
  change(`a.innerHTML=erpStaffNav(allRows)+'<div class="ops-head">`,`a.innerHTML=erpStaffNav(allRows)+await f100Inbox()+'<div class="ops-head">`)
- change('function ownerClearSession(){','function ownerClearSession(){document.getElementById("orders540")?.remove();document.getElementById("live520")?.remove();document.getElementById("hub480")?.remove();document.getElementById("vault430")?.remove();document.getElementById("ops390")?.remove();document.getElementById("auto350")?.remove();document.getElementById("money280")?.remove();document.getElementById("desk220")?.remove();document.getElementById("master190")?.remove();document.getElementById("protocol170")?.remove();f100Close();')
+ change('function ownerClearSession(){','function ownerClearSession(){document.getElementById("crm550")?.remove();document.getElementById("orders540")?.remove();document.getElementById("live520")?.remove();document.getElementById("hub480")?.remove();document.getElementById("vault430")?.remove();document.getElementById("ops390")?.remove();document.getElementById("auto350")?.remove();document.getElementById("money280")?.remove();document.getElementById("desk220")?.remove();document.getElementById("master190")?.remove();document.getElementById("protocol170")?.remove();f100Close();')
  change("if(err.error==='TESTER_NOT_APPROVED')", "if(err.message==='R430 pending')throw Error('R430 pending');if(err.error==='TESTER_NOT_APPROVED')")
  change("return '<div id=\"gw-case-file-panel\">'","return '<div id=\"gw-case-file-panel\">'+link430(job)")
  change("const panel=await ownerApprovalPanel();", "const panel=await f100List()+r90Fold('Frühere Rechnungsverwaltung',await ownerApprovalPanel().catch(()=>''));")
@@ -30,7 +30,7 @@ export function modern90(input,ui){
   src=src.replace(a,()=>b)
  }
  change("if(cfg.cloud&&location.hash){", "let requested430=cfg.cloud&&location.hash.match(/^#beleg=([0-9a-f-]{36})$/i)?.[1];if(cfg.cloud&&location.hash){")
- change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(['/erp.html','/auftraege.html','/r540-online.html','/workflows.html','/pruefzentrale.html','/zentrale.html','/live.html','/r520-online.html','/r480-online.html','/r430-online.html','/r400-online.html','/r390-online.html','/r350-online.html','/r280-online.html','/r220-online.html','/r190-online.html','/r170-online.html','/r161-online.html','/r141-online.html','/r140-online.html','/r90-online.html'].includes(location.pathname)?'login':'home'):'market'")
+ change("view=cfg.cloud?'home':'market'", "view=cfg.cloud?(['/erp.html','/kunden.html','/r550-online.html','/auftraege.html','/r540-online.html','/workflows.html','/pruefzentrale.html','/zentrale.html','/live.html','/r520-online.html','/r480-online.html','/r430-online.html','/r400-online.html','/r390-online.html','/r350-online.html','/r280-online.html','/r220-online.html','/r190-online.html','/r170-online.html','/r161-online.html','/r141-online.html','/r140-online.html','/r90-online.html'].includes(location.pathname)?'login':'home'):'market'")
  change("erpSearchQuery.length>=2&&!rows.length?", "workflowMatch350(erpSearchQuery)?link350():erpSearchQuery.length>=2&&!rows.length?")
  change("['erp_dashboard','Dashboard','▦','Tagesgeschäft']","['erp_dashboard','Unternehmenscockpit','▦','Meine Zentrale']")
  change("opButton('ERP-Apps','owner_erp_nav')","opButton('Unternehmenscockpit','owner_erp_nav')+opButton('Meine Apps','erp_app','erp_home')")
@@ -46,7 +46,7 @@ export function modern90(input,ui){
  change("render().catch(()=>msg('error',true));",ui+"\nrender().catch(()=>msg('error',true));")
  change("let side=document.getElementById('gw-sidebar');","w110Session(on);r90Session(on);if(!on)document.getElementById('live520')?.remove();if(!on)document.getElementById('hub480')?.remove();if(!on)document.getElementById('vault430')?.remove();if(!on)document.getElementById('ops390')?.remove();let side=document.getElementById('gw-sidebar');")
  change("const groups=staff?", "const groups=r90Side(staff,row,active);const legacyGroups=staff?")
- change("GEWERKORA<span> ERP</span>","Gewerkora<span> R540</span>")
+ change("GEWERKORA<span> ERP</span>","Gewerkora<span> R550</span>")
  change("side.querySelector('.gw-side-list').scrollTop=y;", "r90BindSide(side);w110Bind(side);f120Bind(side,staff);side.querySelector('.gw-side-list').scrollTop=y;")
  change("if(!used.has(node)&&node.parentNode===root)node.remove();}", "if(!used.has(node)&&node.parentNode===root)node.remove();r90Finish(root)}")
  change("function erpCaseNav(docCount=null){","function erpCaseNav(docCount=null){return r90Nav(docCount)}\nfunction r90OldNav(docCount=null){")
@@ -81,7 +81,7 @@ export function modern90(input,ui){
  src=src.replace(/function gwListKanban[^\n]+/,s=>s.replaceAll("x.disposition==='active'","x.disposition==='active'&&!x.closed"))
  change('class="gw-order-card gw-process-panel"><h3>',"class=\"gw-order-card gw-process-panel\">'+progress170(d)+'<h3>")
  change("'INTERNER ENTWURF - NICHT EXTERN FREIGEGEBEN'","r.close170?'INTERNES ABSCHLUSSPROTOKOLL':'INTERNER ENTWURF - NICHT EXTERN FREIGEGEBEN'")
- change("erpSection('customer','<div id=\"gw-customer-work\">'","erpSection('customer',buttons190(j.id)+'<div id=\"gw-customer-work\">'")
+ change("erpSection('customer','<div id=\"gw-customer-work\">'","erpSection('customer',buttons190(j.id)+(j.pilot?'':crmLink550(j.id))+'<div id=\"gw-customer-work\">'")
 
  change("const r=await ownerActionRpc('gw_erp_commission_tariff_read',{p_job:job});","const r=await ownerActionRpc('gw_erp_commission_tariff_read',{p_job:job});if(job)r.rate190=(await api190('rate')).rate;")
  change("function gwCommissionFields(t,p,proc){","function gwCommissionFields(t,p,proc){if(t.rate190==null)return '<p role=alert>Bitte zuerst unter Stammdaten die Besteuerung und den gültigen Steuersatz speichern.</p>';const factor190=100n+BigInt(t.rate190);")
@@ -100,5 +100,6 @@ export function modern90(input,ui){
  change("m==='document'?'Dokumente erstellen'", "m==='document'?'Fassung vormerken'")
  change(`<div class="gw-list-toolbar"><form data-form="ops:search"`,`<div class="gw-list-toolbar">'+(scope==='orders'?orderLink540():'')+'<form data-form="ops:search"`)
  change(`html+=erpSection('overview','<gw-hub job=`,`if(caseNums?.order_number&&!j.pilot)html+=erpSection('overview',orderLink540(j.id));html+=erpSection('overview','<gw-hub job=`)
+ change("if(opsTab==='customers'){html+=await renderCustomerAccess();","if(opsTab==='customers'){html+=crmLink550();html+=await renderCustomerAccess();")
  return Buffer.from(src)
 }
