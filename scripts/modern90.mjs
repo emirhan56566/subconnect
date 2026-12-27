@@ -46,7 +46,7 @@ export function modern90(input,ui){
  change("render().catch(()=>msg('error',true));",ui+"\nrender().catch(()=>msg('error',true));")
  change("let side=document.getElementById('gw-sidebar');","w110Session(on);r90Session(on);if(!on)document.getElementById('live520')?.remove();if(!on)document.getElementById('hub480')?.remove();if(!on)document.getElementById('vault430')?.remove();if(!on)document.getElementById('ops390')?.remove();let side=document.getElementById('gw-sidebar');")
  change("const groups=staff?", "const groups=r90Side(staff,row,active);const legacyGroups=staff?")
- change("GEWERKORA<span> ERP</span>","Gewerkora<span> R520</span>")
+ change("GEWERKORA<span> ERP</span>","Gewerkora<span> R530</span>")
  change("side.querySelector('.gw-side-list').scrollTop=y;", "r90BindSide(side);w110Bind(side);f120Bind(side,staff);side.querySelector('.gw-side-list').scrollTop=y;")
  change("if(!used.has(node)&&node.parentNode===root)node.remove();}", "if(!used.has(node)&&node.parentNode===root)node.remove();r90Finish(root)}")
  change("function erpCaseNav(docCount=null){","function erpCaseNav(docCount=null){return r90Nav(docCount)}\nfunction r90OldNav(docCount=null){")

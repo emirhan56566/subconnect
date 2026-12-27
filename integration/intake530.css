@@ -1,0 +1,44 @@
+#intake530,.result530,.summary530{overflow-wrap:anywhere;box-sizing:border-box;min-width:0}
+#intake530{--accent:#08655c;margin:24px auto;max-width:760px;padding:clamp(16px,4vw,36px);scroll-margin-top:106px}
+#intake530.urgent530{--accent:#9a3914}
+#intake530 *,.result530 *{box-sizing:border-box;min-width:0;max-width:100%}
+#intake530 [hidden]{display:none!important}
+#intake530 .heading530,.buttons530{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#intake530 .heading530{font-size:14px;color:var(--accent);font-weight:750}
+#intake530 h2{font-size:clamp(21px,4vw,32px);line-height:1.16;margin:18px 0}
+#intake530 .steps530{display:flex;gap:6px;margin-top:12px}
+#intake530 .steps530 button{flex:1;background:transparent;box-shadow:none;padding:6px 1px;border-radius:0;border:0;border-top:4px solid #d5e0e6;opacity:1;color:#516478;font-size:13px;font-weight:600;white-space:normal}
+#intake530 .steps530 :is([aria-current],[data-past=true]){border-color:var(--accent);color:var(--accent)}
+#intake530 .steps530 [aria-current]{background:#edf5f5}
+#intake530 button,.result530 button{min-height:44px;white-space:normal;height:auto;line-height:1.3}
+#intake530 form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#intake530 :is(input:not([type=checkbox]),textarea,select){font-size:16px;min-height:46px;width:100%;margin:4px 0;scroll-margin:160px 0 90px}
+#intake530 :is(input,textarea,select)[aria-invalid]{border-color:#b83218;outline-color:#b83218}
+#intake530 label{margin:4px 0;line-height:1.4;display:block}
+#intake530 input[type=checkbox]{width:20px;height:20px;vertical-align:middle;margin:0 6px 0 0}
+#intake530 small,.summary530 small{display:block;color:#475c70;font-size:13px;line-height:1.5}
+#intake530 :is(fieldset,aside),.summary530,.hint530{display:block;background:#f3f7fa;color:#142f46;border:1px solid #d7e3eb;border-radius:14px;padding:16px;margin:10px 0}
+#intake530 aside{padding:10px 14px}
+#intake530 legend{font-weight:bold;color:var(--accent);padding:0 5px}
+#intake530 [data-error530]:not(:empty){border-left:4px solid #b83218;padding:12px;background:#fff2ec;color:#852d10}
+#intake530 [data-list530]>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0}
+#intake530 [data-list530] img{width:60px;height:60px;object-fit:contain}
+#intake530 .buttons530 button[type=submit]{background:var(--accent);color:white;flex:1}
+#intake530 .hint530{border-left:4px solid var(--accent)}
+#intake530 .details{white-space:pre-line}
+.summary530 progress{display:block;width:100%;height:14px;accent-color:#08655c;margin:12px 0}
+.result530 textarea{width:100%;min-height:86px;font-size:16px}
+.result530 code{white-space:normal;word-break:break-all}
+@media(max-width:600px){
+ #intake530{padding:14px;margin:10px 0;width:100%;scroll-margin-top:144px}
+ #intake530 .steps530 button{font-size:11px}
+ #intake530 :is(fieldset,aside),.summary530{margin:8px 0;padding:10px}
+ #intake530 .buttons530{flex-wrap:wrap}
+ #intake530 .buttons530 button,.result530 button{width:100%;flex-basis:100%}
+ #intake530 .buttons530 button[type=submit]{flex-basis:100%}
+ :is(#quickstart,[data-form=guest_track],[data-form=track_restored]) :is(input,button,select){font-size:16px;min-height:44px;min-width:0;max-width:100%}
+}
+@media(max-width:420px){
+ footer#footer>div,footer#footer>div>div,footer#footer button{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+ footer#footer,footer#footer>div:has(>div){grid-template-columns: minmax(0,1fr)!important}
+}
