@@ -1,0 +1,151 @@
+CREATE TABLE gewerkora_erp.customer_budget_offer_reviews(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ job_id uuid NOT NULL REFERENCES gewerkora_v2.jobs(id),
+ offer_id uuid NOT NULL REFERENCES gewerkora_v2.offers(id),
+ budget_revision bigint NOT NULL REFERENCES gewerkora_erp.customer_budget_versions(id),
+ basis text NOT NULL CHECK(basis IN ('gross','net','unknown')),
+ start_on date,end_on date,note text NOT NULL CHECK(length(note)<=1000),
+ actor_id uuid NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),
+ CHECK(start_on IS NULL OR end_on IS NULL OR start_on<=end_on)
+);
+CREATE INDEX customer_budget_offer_reviews_lookup ON gewerkora_erp.customer_budget_offer_reviews(job_id,offer_id,budget_revision,id DESC);
+ALTER TABLE gewerkora_erp.customer_budget_offer_reviews ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON gewerkora_erp.customer_budget_offer_reviews FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION gewerkora_erp.budget_offer_read_record(p_job uuid) RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog AS $fn$
+ SELECT coalesce(jsonb_agg(jsonb_build_object('offer_id',o.id,'name',c.name,'amount_cents',o.amount_cents::text,'revision',coalesce(v.id::text,'0'),'basis',v.basis,'start_on',v.start_on,'end_on',v.end_on,'note',v.note) ORDER BY o.id),'[]') FROM gewerkora_v2.offers o JOIN gewerkora_v2.companies c ON c.id=o.company_id LEFT JOIN LATERAL(SELECT * FROM gewerkora_erp.customer_budget_offer_reviews r WHERE r.job_id=p_job AND r.offer_id=o.id AND r.budget_revision=(SELECT id FROM gewerkora_erp.customer_budget_versions WHERE job_id=p_job ORDER BY id DESC LIMIT 1) ORDER BY id DESC LIMIT 1)v ON true WHERE o.job_id=p_job
+$fn$;
+CREATE FUNCTION gewerkora_erp.budget_offer_record(p_job uuid,p_offer uuid,p_budget bigint,p_expected bigint,p_basis text,p_start date,p_end date,p_note text,p_actor uuid) RETURNS jsonb LANGUAGE plpgsql SET search_path=pg_catalog AS $fn$
+DECLARE b bigint;r bigint;v bigint;
+BEGIN
+ IF p_actor IS NULL OR p_basis NOT IN ('gross','net','unknown') OR length(coalesce(p_note,''))>1000 OR (p_start IS NOT NULL AND p_end IS NOT NULL AND p_start>p_end) OR (p_start IS NOT NULL AND p_start NOT BETWEEN '2000-01-01'::date AND '2100-12-31'::date) OR (p_end IS NOT NULL AND p_end NOT BETWEEN '2000-01-01'::date AND '2100-12-31'::date) THEN RAISE EXCEPTION 'Invalid offer timing';END IF;
+ PERFORM 1 FROM gewerkora_v2.jobs WHERE id=p_job AND kind IN ('request','sos','direct') FOR UPDATE;IF NOT FOUND THEN RAISE EXCEPTION 'Case required';END IF;
+ IF EXISTS(SELECT 1 FROM gewerkora_erp.case_list_disposition WHERE job_id=p_job AND state<>'active') THEN RAISE EXCEPTION 'Case is archived';END IF;
+ SELECT id INTO b FROM gewerkora_erp.customer_budget_versions WHERE job_id=p_job ORDER BY id DESC LIMIT 1;
+ IF b IS NULL OR b IS DISTINCT FROM p_budget OR NOT EXISTS(SELECT 1 FROM gewerkora_v2.offers WHERE id=p_offer AND job_id=p_job) THEN RAISE EXCEPTION 'Budget version changed' USING ERRCODE='40001';END IF;
+ SELECT id INTO r FROM gewerkora_erp.customer_budget_offer_reviews WHERE job_id=p_job AND offer_id=p_offer AND budget_revision=b ORDER BY id DESC LIMIT 1;
+ IF coalesce(r,0) IS DISTINCT FROM p_expected THEN RAISE EXCEPTION 'Budget version changed' USING ERRCODE='40001';END IF;
+ INSERT INTO gewerkora_erp.customer_budget_offer_reviews(job_id,offer_id,budget_revision,basis,start_on,end_on,note,actor_id) VALUES(p_job,p_offer,b,p_basis,p_start,p_end,btrim(coalesce(p_note,'')),p_actor) RETURNING id INTO v;
+ INSERT INTO gewerkora_v2.audit_log(actor,action,entity_id) VALUES(p_actor,'erp.budget.offer_review',p_job);
+ RETURN jsonb_build_object('recorded',true,'external_action',false,'revision',v::text);
+END $fn$;
+CREATE FUNCTION gewerkora_erp.budget_offer_save(p_job uuid,p_offer uuid,p_budget bigint,p_expected bigint,p_basis text,p_start date,p_end date,p_note text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $fn$
+DECLARE sid uuid:=gewerkora_admin_security.require_lease();BEGIN IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Owner required';END IF;RETURN gewerkora_erp.budget_offer_record(p_job,p_offer,p_budget,p_expected,p_basis,p_start,p_end,p_note,auth.uid());END $fn$;
+CREATE FUNCTION public.gw_erp_budget_offer_save(p_job uuid,p_offer uuid,p_budget bigint,p_expected bigint,p_basis text,p_start date,p_end date,p_note text) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path=pg_catalog AS $fn$ SELECT gewerkora_erp.budget_offer_save(p_job,p_offer,p_budget,p_expected,p_basis,p_start,p_end,p_note) $fn$;
+REVOKE ALL ON FUNCTION gewerkora_erp.budget_offer_read_record(uuid),gewerkora_erp.budget_offer_record(uuid,uuid,bigint,bigint,text,date,date,text,uuid),gewerkora_erp.budget_offer_save(uuid,uuid,bigint,bigint,text,date,date,text),public.gw_erp_budget_offer_save(uuid,uuid,bigint,bigint,text,date,date,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION gewerkora_erp.budget_offer_save(uuid,uuid,bigint,bigint,text,date,date,text),public.gw_erp_budget_offer_save(uuid,uuid,bigint,bigint,text,date,date,text) TO authenticated;
+CREATE OR REPLACE FUNCTION gewerkora_erp.process_state(p_job uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE j gewerkora_v2.jobs%rowtype; nums jsonb; snap jsonb; contact_data jsonb; request_data jsonb; contact_ok boolean; candidate_data jsonb; candidate_count bigint; qualified boolean; qualified_available boolean; contacted boolean; offer_data jsonb; offer_count bigint; award_data jsonb; doc_data jsonb; proof_data jsonb; proof_doc boolean; report_doc boolean; offer_doc boolean; contract_doc boolean; drafts bigint; fee_data jsonb; invoice_data jsonb; active_invoice boolean; approved boolean; sent boolean; paid boolean; payment_revision text; support_data jsonb; open_support bigint; open_tasks bigint; step_rows jsonb; out_rows jsonb; basis_hash text; preclose boolean; closed boolean; close_review record; n int; done int; phase_done int; nxt jsonb; pilot boolean; schedule_data jsonb; activity_data jsonb; offer_amount text; offer_label text; commission_ref text; lv_rev bigint; lv_payload jsonb; lv_basis jsonb; lv_hash text; lv_review bigint; lv_customer bigint; lv_ok boolean; lv_current_approved boolean; budget_data jsonb; budget_offer_data jsonb;
+BEGIN
+ SELECT * INTO STRICT j FROM gewerkora_v2.jobs WHERE id=p_job AND kind IN ('request','sos','direct');
+ budget_data:=gewerkora_erp.budget_snapshot(p_job);budget_offer_data:=gewerkora_erp.budget_offer_read_record(p_job); nums:=gewerkora_erp.case_number_info(p_job); snap:=gewerkora_erp.order_close_snapshot(p_job);pilot:=gewerkora_erp.is_pilot_case(p_job);
+ SELECT to_jsonb(c),length(btrim(c.contact_name))>0 AND (c.contact_email IS NOT NULL OR c.contact_phone IS NOT NULL) INTO contact_data,contact_ok FROM gewerkora_v2.request_contacts c WHERE c.job_id=p_job;
+ SELECT to_jsonb(r) INTO request_data FROM gewerkora_v2.test_request_details r WHERE r.job_id=p_job;
+ SELECT to_jsonb(s) INTO schedule_data FROM gewerkora_erp.process_schedules s WHERE s.job_id=p_job;
+ SELECT o.amount_cents::text INTO offer_amount FROM gewerkora_v2.awards a JOIN gewerkora_v2.offers o ON o.id=a.offer_id WHERE a.job_id=p_job;
+ SELECT id::text INTO commission_ref FROM gewerkora_v2.commissions WHERE job_id=p_job ORDER BY created_at DESC LIMIT 1;
+ SELECT count(*),coalesce(bool_or(q.qualification='reviewed' AND length(btrim(q.evidence))>0),false),coalesce(bool_or(q.qualification='reviewed' AND length(btrim(q.evidence))>0 AND q.capacity='available'),false),coalesce(bool_or(c.status IN ('contacted','interested','declined','shortlisted')),false),coalesce(jsonb_agg(jsonb_build_array(c.id,c.status,to_jsonb(q)) ORDER BY c.id),'[]'::jsonb) INTO candidate_count,qualified,qualified_available,contacted,candidate_data FROM gewerkora_v2.case_candidates c LEFT JOIN gewerkora_v2.candidate_checks q ON q.candidate_id=c.id WHERE c.job_id=p_job;
+ SELECT count(*),coalesce(jsonb_agg(to_jsonb(o) ORDER BY o.id),'[]'::jsonb) INTO offer_count,offer_data FROM gewerkora_v2.offers o WHERE o.job_id=p_job;
+ SELECT to_jsonb(a) INTO award_data FROM gewerkora_v2.awards a WHERE a.job_id=p_job;
+ WITH latest AS (SELECT DISTINCT ON(document_id) id,document_id,kind,state,title FROM gewerkora_erp.order_doc_versions WHERE job_id=p_job ORDER BY document_id,id DESC)
+ SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.document_id),'[]'::jsonb),coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.document_id) FILTER(WHERE kind IN ('mediation_evidence','service_evidence','completion_report')),'[]'::jsonb),
+ count(*) FILTER(WHERE state='draft'),coalesce(bool_or(kind IN ('mediation_evidence','service_evidence','completion_report') AND state='reviewed'),false),coalesce(bool_or(kind='completion_report' AND state='reviewed'),false),coalesce(bool_or(kind='offer' AND state='reviewed'),false),coalesce(bool_or(kind IN ('mediation_agreement','commission_agreement','order_confirmation') AND state='reviewed'),false)
+ INTO doc_data,proof_data,drafts,proof_doc,report_doc,offer_doc,contract_doc FROM latest x;
+ SELECT to_jsonb(f) INTO fee_data FROM gewerkora_erp.fee_plans f WHERE job_id=p_job ORDER BY id DESC LIMIT 1;
+ SELECT jsonb_build_object('id',d.id,'number',d.document_number,'gross_cents',d.gross_cents::text,'due_on',l.due_on,'cancelled',exists(SELECT 1 FROM gewerkora_billing.test_documents c WHERE c.original_id=d.id AND c.kind='cancellation'),'created_at',d.created_at) INTO invoice_data FROM gewerkora_erp.case_invoices l JOIN gewerkora_billing.test_documents d ON d.id=l.document_id WHERE l.job_id=p_job;
+ active_invoice:=invoice_data IS NOT NULL AND NOT coalesce((invoice_data->>'cancelled')::boolean,true);
+ SELECT exists(SELECT 1 FROM gewerkora_admin_security.approval_events a WHERE a.target_id=(invoice_data->>'id')::uuid AND a.kind='test_invoice_review' AND a.outcome='test_review_only') INTO approved;
+ SELECT exists(SELECT 1 FROM gewerkora_admin_security.invoice_status_history h WHERE h.document_id=(invoice_data->>'id')::uuid AND h.status IN ('sent','delivered')) OR exists(SELECT 1 FROM gewerkora_admin_security.invoice_mail_attempts a JOIN gewerkora_admin_security.invoice_mail_events e ON e.attempt_id=a.id WHERE a.document_id=(invoice_data->>'id')::uuid AND e.event='accepted' AND NOT EXISTS(SELECT 1 FROM gewerkora_admin_security.invoice_mail_events e2 WHERE e2.attempt_id=a.id AND e2.delivery_status IN ('bounced','failed','complained','canceled','suppressed'))) INTO sent;
+ SELECT coalesce(sum(cents),0)=(invoice_data->>'gross_cents')::bigint,coalesce(max(id),0)::text INTO paid,payment_revision FROM gewerkora_erp.payment_entries WHERE document_id=(invoice_data->>'id')::uuid;
+ SELECT count(*) FILTER(WHERE coalesce(e.state,'open')<>'resolved'),coalesce(jsonb_agg(jsonb_build_array(t.id,e.id,e.state) ORDER BY t.id),'[]'::jsonb) INTO open_support,support_data FROM gewerkora_erp.support_tickets t LEFT JOIN LATERAL(SELECT id,state FROM gewerkora_erp.support_events WHERE ticket_id=t.id ORDER BY id DESC LIMIT 1)e ON true WHERE t.job_id=p_job;
+ SELECT count(*) INTO open_tasks FROM gewerkora_v2.case_tasks WHERE job_id=p_job AND done_at IS NULL;
+ SELECT id,payload INTO lv_rev,lv_payload FROM gewerkora_erp.lv_versions WHERE job_id=p_job ORDER BY id DESC LIMIT 1;
+ lv_basis:=coalesce(to_jsonb(lv_rev::text),'null'::jsonb);
+ lv_hash:=encode(sha256(convert_to(lv_basis::text,'UTF8')),'hex');
+ SELECT e.id INTO lv_review FROM (SELECT * FROM gewerkora_erp.process_events WHERE job_id=p_job AND step_key='lv_review' ORDER BY id DESC LIMIT 1)e WHERE action='confirm' AND evidence_hash=lv_hash;
+ SELECT e.id INTO lv_customer FROM (SELECT * FROM gewerkora_erp.process_events WHERE job_id=p_job AND step_key='lv_customer' ORDER BY id DESC LIMIT 1)e WHERE action='confirm' AND evidence_hash=lv_hash;
+ lv_ok:=coalesce(lv_rev IS NOT NULL AND length(btrim(lv_payload->>'description'))>0 AND jsonb_array_length(lv_payload->'positions')>0,false);
+ WITH definitions(ord,phase_no,phase_key,phase_title,step_key,title,guide,tab,mode,eligible,basis) AS (VALUES
+(1,1,'intake','Anfrageeingang','request','Anfrage erfasst','Vorgang muss tatsächlich in der Datenbank vorhanden sein.','overview','auto',coalesce((true),false),coalesce((to_jsonb(j.created_at)),'null'::jsonb)),
+(2,1,'intake','Anfrageeingang','inquiry_number','Anfragenummer vergeben','Die Nummer wird automatisch aus der Vorgangsnummerierung übernommen.','overview','auto',coalesce((nums->>'inquiry_number' is not null),false),coalesce((nums->'inquiry_number'),'null'::jsonb)),
+(3,1,'intake','Anfrageeingang','contact','Kontaktdaten aufgenommen','Name und erreichbaren Kontakt erfassen; bloße Existenz ist noch keine Identitätsprüfung.','customer','auto',coalesce((contact_ok),false),coalesce((contact_data),'null'::jsonb)),
+(4,2,'qualification','Anfrageprüfung','customer_review','Kundendaten geprüft','Identität und Erreichbarkeit plausibilisieren, Rückfragen klären und Ergebnis dokumentieren.','customer','manual',coalesce((contact_ok),false),coalesce((contact_data),'null'::jsonb)),
+(5,2,'qualification','Anfrageprüfung','scope_review','Leistungsumfang geklärt','Gewerk, Leistungsbeschreibung und Ort mit dem Auftraggeber klären.','scope','manual',coalesce((true),false),coalesce((jsonb_build_array(j.title,j.sector,j.region,j.public_description)),'null'::jsonb)),
+(6,2,'qualification','Anfrageprüfung','budget_review','Budget und Termine geklärt','Budget, Starttermin und Frist bestätigen oder begründet als noch offen vereinbaren.','budget','manual',coalesce((budget_data->>'ready')::boolean,false),jsonb_build_array(budget_data->'revision',j.budget_cents,j.deadline,request_data)),
+(7,2,'qualification','Anfrageprüfung','lv_created','Leistungsverzeichnis erstellt','Kundenanforderungen und mindestens eine konkrete Leistungsposition im Leistungsverzeichnis erfassen.','scope','auto',lv_ok,lv_basis),
+(8,2,'qualification','Anfrageprüfung','lv_review','Leistungspositionen auf Vollständigkeit geprüft','Mengen, Materialien, Ausschlüsse und offene Fragen kontrollieren. Unbekannte Angaben ausdrücklich kennzeichnen.','scope','manual',lv_ok,lv_basis),
+(9,2,'qualification','Anfrageprüfung','lv_customer','Kundenanforderungen bestätigt','Tatsächliche Abstimmung mit dem Kunden dokumentieren; keine automatische Zustimmung.','scope','manual',lv_ok,lv_basis),
+(10,2,'qualification','Anfrageprüfung','lv_approved','Leistungsverzeichnis intern freigegeben','Nach Vollständigkeitsprüfung und Kundenabstimmung aktuelle Version intern freigeben. Kein externer Versand.','scope','manual',lv_ok AND lv_review IS NOT NULL AND lv_customer IS NOT NULL,jsonb_build_array(lv_basis,lv_review,lv_customer)),
+(11,3,'research','Fachbetriebsrecherche','candidates','Geeignete Fachbetriebe erfasst','Mindestens einen passenden Fachbetrieb im Vorgang recherchieren und zuordnen.','partners','auto',coalesce((candidate_count>0),false),coalesce((candidate_data),'null'::jsonb)),
+(12,3,'research','Fachbetriebsrecherche','qualification_review','Qualifikationen geprüft','Mindestens einen geeigneten Betrieb mit geprüftem Nachweis erfassen; die fachliche Eignung zusätzlich prüfen.','partners','manual',coalesce((qualified),false),coalesce((candidate_data),'null'::jsonb)),
+(13,3,'research','Fachbetriebsrecherche','capacity','Verfügbarkeit bestätigt','Beim geeigneten, geprüften Betrieb die bestätigte Kapazität dokumentieren.','partners','auto',coalesce((qualified_available),false),coalesce((candidate_data),'null'::jsonb)),
+(14,4,'contact','Kontaktaufnahme','contacted','Kontaktaufnahme dokumentiert','Fachbetrieb kontaktieren und Status auf kontaktiert, interessiert, abgelehnt oder Vorauswahl setzen.','partners','auto',coalesce((contacted),false),coalesce((candidate_data),'null'::jsonb)),
+(15,4,'contact','Kontaktaufnahme','response','Rückmeldungen dokumentiert','Tatsächliche Rückmeldungen mit Datum und Inhalt festhalten.','communication','manual',coalesce((contacted),false),coalesce((candidate_data),'null'::jsonb)),
+(16,4,'contact','Kontaktaufnahme','offers','Angebot hinterlegt','Mindestens ein Angebot erfassen oder geprüften Angebotsentwurf als Nachweis hinterlegen.','offers','auto',coalesce((offer_count>0 or offer_doc),false),coalesce((jsonb_build_array(offer_data,doc_data)),'null'::jsonb)),
+(17,5,'selection','Angebotsvergleich & Auswahl','compare','Angebote verglichen','Preis, Leistungsumfang, Qualifikation und Kapazität vergleichen; bei Einzelangebot Auswahl begründen.','offers','manual',coalesce((offer_count>0 or offer_doc),false),coalesce((jsonb_build_array(offer_data,candidate_data,doc_data,lv_basis,budget_data->'revision',budget_offer_data)),'null'::jsonb)),
+(18,5,'selection','Angebotsvergleich & Auswahl','decision','Kundenentscheidung dokumentiert','Auswahlentscheidung des Kunden mit Nachweis festhalten. Keine automatische Auftragsvergabe.','offers','manual',coalesce((offer_count>0 or offer_doc),false),coalesce((jsonb_build_array(offer_data,candidate_data,award_data,lv_basis,budget_data->'revision',budget_offer_data)),'null'::jsonb)),
+(19,6,'contract','Auftrag & Verträge','order_number','Auftragsnummer vergeben','Anfrage intern in einen Auftrag übernehmen oder manuell anlegen.','overview','auto',coalesce((nums->>'order_number' is not null),false),coalesce((nums->'order_number'),'null'::jsonb)),
+(20,6,'contract','Auftrag & Verträge','contract_review','Vertragsgrundlagen geprüft','Vermittlungsbedingungen, Rollen und erforderliche Unterlagen prüfen und intern dokumentieren; keine rechtliche Freigabe.','contracts','manual',coalesce((nums->>'order_number' is not null and contract_doc),false),coalesce((jsonb_build_array(award_data,doc_data)),'null'::jsonb)),
+(21,6,'contract','Auftrag & Verträge','fee','Vergütung geplant','Gebührenschuldner, Bruttobetrag und Bedingungen im Vergütungsentwurf hinterlegen.','contracts','auto',coalesce((fee_data is not null),false),coalesce((fee_data),'null'::jsonb)),
+(22,7,'delivery','Auftragsbegleitung','schedule','Termine abgestimmt','Verbindliche Ausführungstermine und Zuständigkeit mit den Beteiligten abstimmen und dokumentieren.','budget','manual',coalesce((nums->>'order_number' is not null AND schedule_data->>'start_on' is not null AND schedule_data->>'end_on' is not null),false),jsonb_build_array(j.deadline,request_data,schedule_data,budget_data->'revision')),
+(23,7,'delivery','Auftragsbegleitung','monitor','Leistungsfortschritt dokumentiert','Rückmeldungen, Abweichungen und nächste Schritte nachvollziehbar dokumentieren.','communication','manual',coalesce((nums->>'order_number' is not null),false),coalesce((nums->'order_number'),'null'::jsonb)),
+(24,7,'delivery','Auftragsbegleitung','support','Offene Supportfälle geklärt','Offene Beschwerden und Supportfälle prüfen; auch bei keinem Fall ausdrücklich bestätigen.','support','manual',coalesce((open_support=0),false),coalesce((support_data),'null'::jsonb)),
+(25,8,'completion','Leistungsabschluss','success','Vermittlungserfolg bestätigt','Vereinbarte Erfolgsbedingungen anhand von Rückmeldung und Nachweis prüfen.','communication','manual',coalesce((fee_data is not null),false),coalesce((jsonb_build_array(fee_data,award_data,proof_data)),'null'::jsonb)),
+(26,8,'completion','Leistungsabschluss','proof','Abschlussnachweise vorhanden','Aktuellen Vermittlungs-, Leistungsnachweis oder Abschlussbericht erstellen und intern prüfen.','documents','auto',coalesce((proof_doc),false),coalesce((proof_data),'null'::jsonb)),
+(27,9,'finance','Rechnung & Zahlung','invoice','Rechnung generiert','Nur aktive, verknüpfte Testrechnung; Storno oder Widerruf öffnet den Schritt erneut.','finance','auto',coalesce((active_invoice),false),coalesce((invoice_data),'null'::jsonb)),
+(28,9,'finance','Rechnung & Zahlung','approval','Rechnung freigegeben','Original-PDF prüfen und in der Auftragsakte freigeben.','finance','auto',coalesce((active_invoice and approved),false),coalesce((invoice_data),'null'::jsonb)),
+(29,9,'finance','Rechnung & Zahlung','sent','Testversand dokumentiert','Erfolgreichen Testversand oder ausdrücklich dokumentierten manuellen Testversand prüfen. Kein echter Kundenversand.','finance','auto',coalesce((active_invoice and approved and sent),false),coalesce((invoice_data),'null'::jsonb)),
+(30,9,'finance','Rechnung & Zahlung','paid','Zahlung vollständig erfasst','Zahlung im Testledger vollständig erfassen. Teilzahlung reicht nicht.','finance','auto',coalesce((active_invoice and approved and paid),false),coalesce((invoice_data),'null'::jsonb)),
+(31,9,'finance','Rechnung & Zahlung','commission','Provision kontrolliert','Freigegebenen und vollständig bezahlten Testbetrag mit der Provisionsübersicht abgleichen und bestätigen.','finance','manual',coalesce((active_invoice and approved and paid),false),coalesce((jsonb_build_array(invoice_data,payment_revision)),'null'::jsonb)),
+(32,10,'close','Endgültiger Abschluss','tasks','Keine offenen Pflichtaufgaben','Alle offenen Vorgangsaufgaben erledigen. Aufgaben dürfen nicht einfach als Nachweis der Prozessphase gelten.','tasks','auto',coalesce((open_tasks=0),false),coalesce((to_jsonb(open_tasks)),'null'::jsonb)),
+(33,10,'close','Endgültiger Abschluss','report','Abschlussdokumentation erstellt','Aktuellen Abschlussbericht intern prüfen; ungeprüfte Dokumententwürfe bereinigen.','documents','auto',coalesce((report_doc and drafts=0),false),coalesce((doc_data),'null'::jsonb)),
+(34,10,'close','Endgültiger Abschluss','internal_stage','Interne Bearbeitung beendet','Erst nach Prüfung aller operativen Aufgaben die interne Phase auf Erledigt setzen.','overview','auto',coalesce((snap->>'stage'='done'),false),coalesce((snap->'stage'),'null'::jsonb)),
+(35,10,'close','Endgültiger Abschluss','closed','Abschlussprüfung bestätigt','Alle Pflichtschritte und Abschlussbedingungen prüfen und die interne Abschlussprüfung bestätigen.','overview','closure',coalesce((false),false),coalesce((null::jsonb),'null'::jsonb))
+), hashed AS (SELECT d.*,encode(sha256(convert_to(d.basis::text,'UTF8')),'hex') hash FROM definitions d),
+ ranked AS (SELECT h.*,e.action,e.note,e.actor_id,e.created_at,e.due_on,e.evidence_hash,
+ (SELECT jsonb_build_object('id',t.id,'due_on',t.due_on,'assignee',a.assignee,'state',a.state) FROM gewerkora_erp.process_task_links l JOIN gewerkora_v2.case_tasks t ON t.id=l.task_id LEFT JOIN gewerkora_v2.staff_assignments a ON a.task_id=t.id WHERE l.job_id=p_job AND l.step_key=h.step_key AND t.done_at IS NULL ORDER BY t.created_at DESC LIMIT 1) task
+ FROM hashed h LEFT JOIN LATERAL (SELECT action,note,actor_id,created_at,due_on,evidence_hash FROM gewerkora_erp.process_events WHERE job_id=p_job AND step_key=h.step_key ORDER BY id DESC LIMIT 1)e ON true)
+ SELECT jsonb_agg(jsonb_build_object('ord',ord,'phase_no',phase_no,'phase_key',phase_key,'phase_title',phase_title,'key',step_key,'title',title,'guide',guide,'tab',tab,'mode',mode,'eligible',eligible,'hash',hash,'done',CASE WHEN mode='auto' THEN eligible WHEN mode='manual' THEN eligible AND coalesce(action='confirm' AND evidence_hash=hash,false) ELSE false END,'note',note,'actor',actor_id,'recorded_at',created_at,'waiting',coalesce(action='waiting' AND evidence_hash=hash,false),'due_on',coalesce(task->>'due_on',due_on::text),'task',task,'pilot_block',pilot AND phase_no=9) ORDER BY ord) INTO step_rows FROM ranked;
+ SELECT coalesce(bool_and((x->>'done')::boolean),false),encode(sha256(convert_to(jsonb_agg(jsonb_build_array(x->>'key',x->>'hash',x->>'done',x->>'recorded_at') ORDER BY (x->>'ord')::int)::text,'UTF8')),'hex') INTO preclose,basis_hash FROM jsonb_array_elements(step_rows)x WHERE x->>'key'<>'closed';
+ SELECT snapshot,created_at,actor_id INTO close_review FROM gewerkora_erp.order_closure_reviews WHERE job_id=p_job ORDER BY id DESC LIMIT 1;
+ closed:=preclose AND gewerkora_erp.order_close_ready(snap) AND coalesce(close_review.snapshot=snap||jsonb_build_object('process_hash',basis_hash),false);
+ SELECT jsonb_agg(CASE WHEN x->>'key'='closed' THEN x||jsonb_build_object('done',closed,'eligible',preclose AND gewerkora_erp.order_close_ready(snap),'recorded_at',CASE WHEN closed THEN close_review.created_at END,'actor',CASE WHEN closed THEN close_review.actor_id END) ELSE x END ORDER BY (x->>'ord')::int) INTO out_rows FROM jsonb_array_elements(step_rows)x;
+ SELECT count(*),count(*) FILTER(WHERE (x->>'done')::boolean) INTO n,done FROM jsonb_array_elements(out_rows)x;
+ SELECT count(*) INTO phase_done FROM (SELECT x->>'phase_no' FROM jsonb_array_elements(out_rows)x GROUP BY 1 HAVING bool_and((x->>'done')::boolean))z;
+ SELECT x INTO nxt FROM jsonb_array_elements(out_rows)x WHERE NOT (x->>'done')::boolean ORDER BY (x->>'ord')::int LIMIT 1;
+ -- Show only actual timestamps from source records; no invented completion dates.
+ SELECT jsonb_agg(CASE WHEN x->>'mode'='auto' AND (x->>'done')::boolean THEN x||jsonb_build_object('recorded_at',CASE x->>'key'
+ WHEN 'request' THEN j.created_at
+ WHEN 'inquiry_number' THEN (SELECT assigned_at FROM gewerkora_erp.case_numbers WHERE job_id=p_job AND kind='inquiry')
+ WHEN 'order_number' THEN (SELECT assigned_at FROM gewerkora_erp.case_numbers WHERE job_id=p_job AND kind='order')
+ WHEN 'candidates' THEN (SELECT min(created_at) FROM gewerkora_v2.case_candidates WHERE job_id=p_job)
+ WHEN 'capacity' THEN (SELECT max(q.checked_at) FROM gewerkora_v2.candidate_checks q JOIN gewerkora_v2.case_candidates c ON c.id=q.candidate_id WHERE c.job_id=p_job AND q.qualification='reviewed' AND q.capacity='available')
+ WHEN 'fee' THEN (fee_data->>'created_at')::timestamptz
+ WHEN 'proof' THEN (SELECT max(created_at) FROM gewerkora_erp.order_doc_versions v WHERE v.job_id=p_job AND v.kind IN ('mediation_evidence','service_evidence','completion_report') AND v.state='reviewed' AND NOT EXISTS(SELECT 1 FROM gewerkora_erp.order_doc_versions newer WHERE newer.document_id=v.document_id AND newer.id>v.id))
+ WHEN 'report' THEN (SELECT max(created_at) FROM gewerkora_erp.order_doc_versions v WHERE v.job_id=p_job AND v.kind='completion_report' AND v.state='reviewed' AND NOT EXISTS(SELECT 1 FROM gewerkora_erp.order_doc_versions newer WHERE newer.document_id=v.document_id AND newer.id>v.id))
+ WHEN 'invoice' THEN (invoice_data->>'created_at')::timestamptz
+ WHEN 'approval' THEN (SELECT max(recorded_at) FROM gewerkora_admin_security.approval_events WHERE target_id=(invoice_data->>'id')::uuid AND kind='test_invoice_review' AND outcome='test_review_only')
+ WHEN 'paid' THEN (SELECT max(recorded_at) FROM gewerkora_erp.payment_entries WHERE document_id=(invoice_data->>'id')::uuid)
+ ELSE NULL END) ELSE x END ORDER BY (x->>'ord')::int) INTO out_rows FROM jsonb_array_elements(out_rows)x;
+ SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.created_at DESC),'[]'::jsonb) INTO activity_data FROM (
+ SELECT e.created_at,e.actor_id,coalesce(x->>'title',e.step_key) title,e.action,e.note FROM gewerkora_erp.process_events e LEFT JOIN LATERAL (SELECT y x FROM jsonb_array_elements(out_rows)y WHERE y->>'key'=e.step_key LIMIT 1) z ON true WHERE e.job_id=p_job
+ UNION ALL SELECT l.created_at,l.actor,l.action,'audit',null FROM gewerkora_v2.audit_log l WHERE l.entity_id=p_job
+ UNION ALL SELECT j.created_at,null,'Anfrage eingegangen','intake',null
+ UNION ALL SELECT n.assigned_at,null,CASE n.kind WHEN 'order' THEN 'Auftragsnummer vergeben' ELSE 'Anfragenummer vergeben' END,'evidence',n.code FROM gewerkora_erp.case_numbers n WHERE n.job_id=p_job
+ UNION ALL SELECT c.created_at,c.created_by,'Fachbetrieb erfasst','evidence',c.name FROM gewerkora_v2.case_candidates c WHERE c.job_id=p_job
+ UNION ALL SELECT q.checked_at,q.checked_by,'Fachbetriebsprüfung aktualisiert','evidence',c.name FROM gewerkora_v2.candidate_checks q JOIN gewerkora_v2.case_candidates c ON c.id=q.candidate_id WHERE c.job_id=p_job
+ UNION ALL SELECT v.created_at,v.actor_id,CASE v.state WHEN 'reviewed' THEN 'Dokument intern geprüft' WHEN 'deleted' THEN 'Dokument entfernt' ELSE 'Dokumententwurf gespeichert' END,'evidence',v.title FROM gewerkora_erp.order_doc_versions v WHERE v.job_id=p_job
+ UNION ALL SELECT t.done_at,null,'Aufgabe erledigt','evidence',t.title FROM gewerkora_v2.case_tasks t WHERE t.job_id=p_job AND t.done_at IS NOT NULL
+ UNION ALL SELECT l.created_at,l.actor_id,'Testrechnung verknüpft','evidence',invoice_data->>'number' FROM gewerkora_erp.case_invoices l WHERE l.job_id=p_job
+ UNION ALL SELECT e.recorded_at,e.actor_id,'Testrechnung freigegeben','evidence',invoice_data->>'number' FROM gewerkora_admin_security.approval_events e WHERE e.target_id=(invoice_data->>'id')::uuid AND e.kind='test_invoice_review' AND e.outcome='test_review_only'
+ UNION ALL SELECT e.recorded_at,e.actor_id,'Testzahlung erfasst','evidence',e.note FROM gewerkora_erp.payment_entries e WHERE e.document_id=(invoice_data->>'id')::uuid
+ UNION ALL SELECT d.created_at,null,'Testrechnung storniert / widerrufen','evidence',d.document_number FROM gewerkora_billing.test_documents d WHERE d.original_id=(invoice_data->>'id')::uuid AND d.kind='cancellation'
+ UNION ALL SELECT c.created_at,c.actor_id,'Interne Abschlussprüfung bestätigt','evidence',null FROM gewerkora_erp.order_closure_reviews c WHERE c.job_id=p_job
+ ORDER BY created_at DESC LIMIT 12)a;
+ SELECT coalesce((x->>'done')::boolean,false) INTO lv_current_approved FROM jsonb_array_elements(out_rows)x WHERE x->>'key'='lv_approved';
+ RETURN jsonb_build_object('budget',budget_data,'budget_offers',budget_offer_data,'lv',jsonb_build_object('revision',lv_rev::text,'approved',coalesce(lv_current_approved,false),'positions',coalesce(jsonb_array_length(lv_payload->'positions'),0)),'schedule',schedule_data,'request_start',request_data->>'requested_start','request_end',request_data->>'latest_start_local','selected_amount_cents',offer_amount,'commission_ref',commission_ref,'activities',activity_data,'job_id',p_job,'internal_only',true,'pilot',pilot,'steps',out_rows,'phase_count',10,'phase_done',phase_done,'step_count',n,'step_done',done,'next',nxt,'preclose_ready',preclose,'closed',closed,'process_hash',basis_hash,'invoice',invoice_data,'fee_gross_cents',fee_data->>'gross_cents','open_tasks',open_tasks,'overdue_tasks',(SELECT count(*) FROM gewerkora_v2.case_tasks WHERE job_id=p_job AND done_at IS NULL AND due_on<(now() AT TIME ZONE 'Europe/Berlin')::date),'documents',(SELECT coalesce(jsonb_agg(x),'[]'::jsonb) FROM jsonb_array_elements(doc_data)x WHERE x->>'state'<>'deleted'));
+END $function$;

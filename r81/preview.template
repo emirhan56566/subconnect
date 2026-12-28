@@ -1,0 +1,45 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';style-src 'unsafe-inline'; base-uri 'none';form-action 'none'"><title>Gewerkora · Abrechnung testen</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f6;color:#122f40;font:16px/1.5 system-ui}header{background:#112e40;color:white}header div,main{max-width:880px;margin:auto;padding:20px}header div,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header b{font-size:23px;letter-spacing:-.8px}header small{color:#8ce5c5}h1{font-size:clamp(23px,4vw,32px);line-height:1.2;letter-spacing:-.6px;margin:6px 0}h2{font-size:19px;margin:0 0 12px}small,.muted{color:#516a76}section,article{background:white;border:1px solid #dfe7ed;border-radius:16px;padding:20px;margin:14px 0}article{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}article b{display:block;font-size:clamp(18px,4vw,26px)}button,input{font:inherit;border:0;border-radius:9px;padding:11px 14px;max-width:100%}button{background:#087363;color:white;cursor:pointer;font-weight:600}button:hover{filter:brightness(.93)}button:disabled{opacity:.55;cursor:default}input{background:#f6f9fa;border:1px solid #bbcbd3;width:150px}button.alt{color:#173e4e;background:#e8f0f3}button+button{margin-top:5px}.line{padding:10px 0;border-bottom:1px solid #ecf1f3}mark{background:#e4f6ee;color:#086455;border-radius:20px;padding:5px 12px;font-size:14px}progress{width:100%;height:9px;accent-color:#087363}output{color:#a03928;display:block}li{padding-bottom:6px}label{display:block;margin:10px 0}p{margin:8px 0 14px}@media(max-width:500px){main{padding:14px}section,article{padding:15px}button{width:100%}article div:last-child{width:100%;color:#087363}}
+</style>
+<header><div><b>Gewerkora</b><small>R80 · OFFLINE-DEMO</small></div></header>
+<main><small>AU-2026-000001 &nbsp; / &nbsp; NEUWIED</small><h1>Malerarbeiten abrechnen</h1>
+<p class="muted">Fiktiver Auftrag über 10.000 € netto. Du kannst den Ablauf ohne Anmeldung testen. Alle Änderungen verfallen beim Neuladen.</p>
+<article><div><small>Rechnung brutto</small><b>714,00 €</b></div><div><small>Bezahlt</small><b id="paid"></b></div><div><small>Offener Betrag</small><b id="left"></b></div><progress id="meter" aria-label="Bezahlt" value="0" max="71400"></progress></article>
+<section><div class="line"><h2>Dein nächster Schritt</h2><mark id="status"></mark></div>
+<p id="info"></p><button id="step"></button>
+<form id="payment" hidden><label>Testzahlung in Euro <input id="amount" inputmode="decimal" value="200,00" required></label><button>Betrag zuordnen</button> <button class="alt" type="button" id="rest">Restbetrag übernehmen</button><output id="error" role="alert"></output></form></section>
+<section><h2>Vermittlungsprovision</h2><small>Beispielrechnung mit frei angenommenem Satz</small>
+<div class="line">Grundbetrag <b>200,00 €</b></div><div class="line">4 % von 10.000 € <b>400,00 €</b></div><div class="line">Netto <b>600,00 €</b></div><div class="line">19 % Umsatzsteuer <b>114,00 €</b></div><div class="line">Gesamtbetrag <b>714,00 €</b></div>
+<div id="files" hidden><p>TEST-2026-000001 · Beispiel Malerbetrieb GmbH</p><button data-ext="pdf">PDF</button> <button data-ext="xml" class="alt">UBL-XML</button> <button data-ext="eml" class="alt">Testmail speichern</button></div></section>
+<section><h2>Verlauf</h2><ol id="log"></ol><button id="reset" class="alt">Beispiel zurücksetzen</button></section>
+<small>Simulation mit vorbereiteten Dateien aus dem lokalen R80-Modul. Keine Verbindung zu GitHub, Bank, E-Mail oder ERP. Keine echten Buchungen. Kein Versand.</small></main>
+<script>
+const files=FILES_HERE
+const $=id=>document.getElementById(id), euro=n=>(n/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'})
+let phase=0,sum=0
+const titles=['Abnahme prüfen','Bereit zur Abrechnung','Testrechnung erstellt','Zahlung offen','Bezahlt']
+const actions=['Nachweis bestätigen','Testrechnung anzeigen','Testausgang simulieren']
+const hints=['Im Beispiel liegen Abschlussnachweis und Abschlussbericht vor. Bestätige die Prüfung für diese Simulation.','Prüfe die Beispielprovision weiter unten und öffne die vorbereitete Testrechnung.','PDF und XML stehen unter der Provision bereit. Die Simulation übergibt die Beispielmail nur an den fiktiven Testausgang.','Buche zuerst 200 € und übernimm anschließend den Restbetrag.','Die Rechnung ist vollständig ausgeglichen. Der Auftrag ist in dieser Demo abgeschlossen.']
+function log(t){const li=document.createElement('li');li.textContent=t;$('log').append(li)}
+function draw(){
+ $('paid').textContent=euro(sum);$('left').textContent=euro(71400-sum);$('meter').value=sum
+ $('status').textContent=phase===3&&sum?'Teilbezahlt':titles[phase];$('info').textContent=hints[phase]
+ $('step').hidden=phase>=3;$('step').textContent=actions[phase]||'';$('payment').hidden=phase!==3;$('files').hidden=phase<2
+ $('error').textContent=''
+}
+$('step').onclick=()=>{if(phase>=3)return;log(['Nachweise geprüft','Testrechnung geöffnet','Testausgang simuliert'][phase++]);draw()}
+$('rest').onclick=()=>{$('amount').value=((71400-sum)/100).toFixed(2).replace('.',',')}
+$('payment').onsubmit=ev=>{
+ ev.preventDefault();if(phase!==3)return
+ const x=$('amount').value.trim().replace(',','.'),n=Math.round(Number(x)*100)
+ if(!/^\d{1,5}(\.\d{1,2})?$/.test(x)||n<=0||n>71400-sum){$('error').textContent='Bitte einen positiven Betrag bis '+euro(71400-sum)+' eingeben.';return}
+ sum+=n;log(euro(n)+' zugeordnet');if(sum===71400){phase=4;log('Vollständig bezahlt')};$('rest').onclick();draw()
+}
+$('reset').onclick=()=>{phase=0;sum=0;$('log').replaceChildren();log('Abschlussbericht liegt vor');$('amount').value='200,00';draw()}
+for(const el of document.querySelectorAll('[data-ext]'))el.onclick=()=>{
+ const ext=el.dataset.ext,link=document.createElement('a')
+ link.href='data:'+({pdf:'application/pdf',xml:'application/xml',eml:'message/rfc822'})[ext]+';base64,'+files[ext];link.download='TEST-2026-000001.'+ext;link.click()
+}
+$('reset').onclick()
+</script></html>

@@ -1,0 +1,3 @@
+# Batch test bank reconciliation
+
+Read-only CSV/text batch of up to 100 fictitious EUR credit transactions with explicit confirmation. Exact invoice reference and outstanding amount, ambiguous reference, partial, excess, paid, duplicate rows and multiple rows matching one document are classified separately. No persistence of statement inputs, no payment posting, no account connection and no production processing. Owner lease required. The case link opens the existing invoice view. CSV format: Verwendungszweck;Betrag with a decimal comma or dot, no thousands separators.

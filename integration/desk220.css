@@ -1,0 +1,22 @@
+#desk220{box-sizing:border-box;width:min(970px,96vw);max-height:92dvh;background:#f7fafc;color:#172c41;overflow:auto;overflow-wrap:anywhere;line-height:1.45;border:0;border-radius:16px;padding:clamp(12px,2vw,24px)}
+#desk220::backdrop{background:#0b223aaa}
+#desk220 :is(header,nav){display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:none;color:inherit;position:static;padding:8px 0}
+#desk220 header b{margin-right:auto;font-size:1.15rem}
+#desk220 :is(main,section,aside,article,form,pre,details){display:block;position:static;margin:10px 0;width:auto;max-width:100%;min-width:0;box-sizing:border-box;color:inherit;padding:0;white-space:normal}
+#desk220 :is(article,form,details){padding:14px;background:white;border-radius:12px;border:1px solid #dfe7ef}
+#desk220 pre{white-space:pre-wrap;font:inherit}
+#desk220 nav form{flex:1 1 270px;margin:0}
+#desk220 label{display:grid;min-width:0;max-width:100%;margin:7px 0;gap:4px;font-size:14px;font-weight:600}
+#desk220 :is(button,input,textarea,select){min-width:0;max-width:100%;box-sizing:border-box;padding:9px 13px;border-radius:9px;font:inherit;white-space:normal;height:auto;line-height:1.4;overflow-wrap:anywhere}
+#desk220 :is(input,textarea,select){width:100%;border:1px solid #aebfce;background:white;color:#16293b}
+#desk220 textarea{min-height:110px}
+#desk220 button{margin:3px 4px 3px 0;background:#05694e;color:white;border:0;cursor:pointer}
+#desk220 button:hover{background:#124735}
+#desk220 nav button,#desk220 [data-do=refresh],#desk220 [data-do=exit]{background:#e2ecf6;color:#163653}
+#desk220 :is(aside,output:not(:empty)){padding:10px;border-radius:9px;color:#153a61;background:#e6eff9;display:block}
+#desk220 output:not(:empty){position:sticky;top:0;background:#fff0c8;color:#714313;z-index:2}
+#desk220 .scroll220{overflow:auto;max-height:52vh}
+#desk220 table{background:white;border-collapse:collapse;min-width:100%;font-size:14px}
+#desk220 :is(th,td){min-width:94px;padding:10px;text-align:left;border-bottom:1px solid #e4ecf1}
+#desk220 th{background:#e2ecf6;position:sticky;top:0}
+#desk220[aria-busy=true] main{opacity:.72;pointer-events:none}

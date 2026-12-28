@@ -1,0 +1,23 @@
+#money280{width:min(1140px,96vw)}
+#money280 .grid280{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:12px;min-width:0;margin:10px 0}
+#money280 .grid280>*{margin:0;min-width:0}
+#money280 .grid280 strong{display:block;color:#154238;font-size:1.28rem;line-height:1.4;margin:6px 0}
+#money280 .grid280 small{font-size:.92rem;color:#40566c}
+#money280 nav button[aria-current]{background:#154238;color:white}
+#money280 header,#money280 nav{gap:6px}
+#money280 h3{margin:20px 0 8px;font-size:1.06rem}
+#money280 .bar280{display:grid;grid-template-columns:1fr 2fr 1fr;gap:12px;align-items:center;margin:10px 0}
+#money280 progress{width:100%;accent-color:#077556}
+#money280 .bar280 b{text-align:right}
+#money280 summary{cursor:pointer;color:#0b584c}
+#money280 main>label{max-width:400px}
+#money280 form:has(input[type=hidden]) label:has(input[type=hidden]){display:none}
+#money280 button:focus-visible{outline:3px solid #367cc4;outline-offset:2px}
+#money280 nav button{margin:0}
+@media(max-width:580px){
+ #money280 nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #money280 header b{flex-basis:100%}
+ #money280 nav button{font-size:.9rem;padding:8px;align-self:stretch}
+ #money280 .bar280{grid-template-columns:1fr 1fr}
+ #money280 progress{grid-row:2;grid-column:1/-1}
+}

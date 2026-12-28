@@ -1,0 +1,15 @@
+#master190{width:min(820px,96vw);box-sizing:border-box;max-height:91dvh;overflow:auto;background:#fff;color:#132b38;border:0;border-radius:18px;padding:clamp(12px,3vw,26px);line-height:1.45;overflow-wrap:anywhere}
+#master190::backdrop{background:#11283999}
+#master190 header,.buttons190{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0}
+#master190 header{background:white;color:#132b38;justify-content:space-between;position:static}
+#master190 main{display:block;padding:0;min-width:0}
+#master190 aside,.check190{display:block;position:static;width:auto;padding:12px;background:#eff6fc;color:#163961;border-radius:10px}
+#master190 output:not(:empty),.check190 output{display:block;position:sticky;bottom:0;background:#fff2cc;color:#523812;padding:10px;border-radius:8px}
+#master190 details{border-top:1px solid #dfe7ed;padding:12px 0}
+#master190 summary{font-weight:650;cursor:pointer}
+#master190 .fields190{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:14px 0}
+#master190 label{display:grid;gap:4px;min-width:0}
+#master190 :is(input,textarea,select,progress){box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+#master190 :is(input,textarea,select){padding:10px;border-radius:8px;border:1px solid #bbcbd6;color:#173040;background:white}
+#master190 button,.buttons190 button{height:auto;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:10px 13px;line-height:1.4}
+#master190 progress{accent-color:#078263}

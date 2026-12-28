@@ -1,0 +1,1 @@
+select cron.schedule('gw-v39-rge','25 */6 * * *',$job$select gewerkora_v2.run_rge();$job$);

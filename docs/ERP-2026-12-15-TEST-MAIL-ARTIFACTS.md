@@ -1,0 +1,3 @@
+# Test inbox: reply drafts and attachment links
+
+Assigned test messages can now produce an unsent reply draft and upload a private test attachment directly from the order communication tab. Existing candidate and archive write routines enforce case membership, file limits, SHA-256, audit logs, active-case and pilot guards. The source link and resulting artifact are recorded atomically. No live mailbox or provider calls, no actual sending, no OCR or signature, no production approval. Source-link rows contain IDs only; include them in retention/privacy review before production.

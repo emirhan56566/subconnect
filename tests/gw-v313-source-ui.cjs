@@ -1,0 +1,17 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'..','marketplace-staging.js'),'utf8');
+const start=src.indexOf('const gwSourceReason='),end=src.indexOf('function catalogCard',start);
+assert.ok(start>0&&end>start);
+const esc=v=>String(v??'').replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[x]);
+const {gwSourceSafeLink,gwSourceCredit}=new Function('esc',src.slice(start,end)+';return {gwSourceSafeLink,gwSourceCredit};')(esc);
+assert.equal(gwSourceSafeLink('javascript:alert(1)','Bad'),'');
+assert.equal(gwSourceSafeLink('https://user:password@example.org','Bad'),'');
+assert.ok(gwSourceSafeLink('https://example.org','<link>').includes('&lt;link&gt;'));
+assert.ok(gwSourceCredit({publisher:'DILA',license_name:'Licence Ouverte',attribution:'<script>',source_file_name:'BOAMP-file.xml',source_file_date:'2026-12-17',terms_url:'https://example.org'}).includes('BOAMP-file.xml'));
+assert.ok(!gwSourceCredit({attribution:'<script>'}).includes('<script>'));
+assert.equal(gwSourceCredit({source:'unknown'}),'');
+assert.ok(src.includes("gwSourceCredit(j)+originalLink(j)")&&src.includes("gwSourceCredit(r)+originalLink(r)"));
+assert.ok(src.includes("opsTab==='erp_sources'")&&src.includes("action==='gw_source_action'")&&src.includes("['erp_sources','Partner- und Quellenzentrale'"));
+console.log('8 source center rendering, safe URL and integration checks passed.');

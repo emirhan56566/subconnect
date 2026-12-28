@@ -1,0 +1,7 @@
+create or replace function gewerkora_admin_security.approval_overview() returns jsonb language plpgsql security definer set search_path=pg_catalog as $gw$
+declare sid uuid:=gewerkora_admin_security.owner_session(); active boolean;
+begin
+ select exists(select 1 from gewerkora_admin_security.action_leases where session_id=sid and actor_id=auth.uid() and last_activity>now()-interval '15 minutes' and opened_at>now()-interval '8 hours') and gewerkora_admin_security.mfa_state(sid)->>'aal2'='true' into active;
+ if not coalesce(active,false) then return jsonb_build_object('unlocked',false,'idle_seconds',900,'test_invoices','[]'::jsonb,'quality_scopes','[]'::jsonb,'events','[]'::jsonb);end if;
+ return jsonb_build_object('unlocked',coalesce(active,false),'idle_seconds',900,'test_invoices',(select coalesce(jsonb_agg(to_jsonb(d)),'[]'::jsonb) from (select id,document_number,gross_cents::text,kind from gewerkora_billing.test_documents order by document_number desc limit 20)d),'quality_scopes',(select coalesce(jsonb_agg(to_jsonb(s)),'[]'::jsonb) from (select q.id,c.name,q.trade,q.work_country from gewerkora_quality.scopes q join gewerkora_v2.companies c on c.id=q.company_id order by q.created_at desc limit 20)s),'events',(select coalesce(jsonb_agg(to_jsonb(e)),'[]'::jsonb) from (select kind,outcome,recorded_at,payload_hash from gewerkora_admin_security.approval_events order by recorded_at desc limit 20)e));
+end $gw$;

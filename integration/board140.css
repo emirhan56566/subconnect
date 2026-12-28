@@ -1,0 +1,61 @@
+#app .b140{container-type:inline-size;color:var(--g-ink);margin:14px 0;--blue140:#5485ce;--jade140:#108776}
+#app .b140 :is(h1,h2,p,header,article,details,summary,nav,button,small){position:static;margin:0;text-transform:none;letter-spacing:normal;box-shadow:none}
+#app .b140 small{font-size:12px;line-height:1.55;display:block;color:var(--g-muted);font-weight:450}
+#app .b140 small:empty{display:none}
+#app .b140 h1{font-size:clamp(21px,3cqw,30px);line-height:1.2;letter-spacing:-.03em}
+#app .b140 h2{color:var(--g-ink);font-size:17px;font-weight:680;line-height:1.3}
+#app .b140 button{font-size:13px;border:1px solid var(--g-line);padding:9px 12px;color:var(--g-ink);background:var(--g-paper);border-radius:8px;min-height:38px;cursor:pointer;width:auto}
+#app .b140 button:hover,#app .b140 summary:hover{color:var(--g-green);background:var(--g-soft);border-color:var(--jade140)}
+#app .b140 :focus-visible{outline:2px solid var(--blue140);outline-offset:1px}
+#app .b140 button[aria-pressed=true]{color:white;background:#09685b;border-color:#09685b}
+#app .b140 :is(.b140-top,nav,.b140-links,.b140-config>div,.b140-list>div,.b140-list header,.b140-goal>div){display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+#app .b140 .b140-top>div:first-child small{font-size:11px;font-weight:750;color:var(--g-green);letter-spacing:.1em;margin-bottom:5px}
+#app .b140 nav{background:transparent;justify-content:flex-start;padding:16px 0 12px;gap:5px;height:auto;width:100%}
+#app .b140 nav button{flex:1 1 auto;padding:8px}
+#app .b140-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(136px,100%),1fr));align-items:end;gap:9px}
+#app .b140-tools label{display:grid;gap:4px;color:var(--g-muted);font-size:12px;margin:0}
+#app .b140-tools :is(input,select){margin:0;width:100%;height:39px;border-radius:8px;border:1px solid var(--g-line);font:inherit;font-size:13px;background:var(--g-paper);color:var(--g-ink);padding:6px}
+#app .b140 .b140-note{border-left:3px solid #d99a38;padding:3px 12px;margin:14px 0}
+#app .b140 details{background:transparent;border:none;padding:0;margin:10px 0}
+#app .b140 summary{width:fit-content;color:var(--g-green);font-size:13px;padding:5px 0;font-weight:600}
+#app .b140 .b140-config>div{justify-content:flex-end;margin-bottom:4px}
+#app .b140-config label{display:flex;align-items:center;gap:8px;flex:1 1 148px}
+#app .b140-config input{width:17px;flex:none;margin:0}
+#app .b140 :is(.b140-grid,.b140-kpis),#app .staff140{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#app .b140 .b140-kpis,#app .staff140{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0;gap:10px}
+#app .b140-grid article,#app .b140 .b140-list,#app .b140 button.b140-stat,#app .staff140 button{display:flex;flex-direction:column;align-items:stretch;gap:7px;border-radius:14px;text-align:left;background:var(--g-paper);padding:clamp(12px,1.8cqw,20px);border:1px solid var(--g-line);color:var(--g-ink);width:100%}
+#app .b140 button.b140-stat{gap:4px;justify-content:space-between;border-top:3px solid var(--jade140)}
+#app .b140 button.b140-stat:nth-child(n+4){border-top-color:var(--blue140)}
+#app .b140 button.b140-stat:last-child{border-top-color:#db8c43}
+#app .b140 button.b140-stat:hover{background:var(--g-soft)}
+#app .b140-stat b,#app .staff140 b{font-size:clamp(19px,2.4cqw,27px);font-weight:700;letter-spacing:-.025em}
+#app .b140 .wide140{grid-column:1/-1}
+#app .b140 .b140-list{margin:12px 0;scroll-margin-top:100px;border:2px solid var(--jade140)}
+#app .b140 .b140-list header{padding:0;background:transparent;color:inherit}
+#app .b140-list>div{border-top:1px solid var(--g-line);padding:8px 0}
+#app .b140-list>div>div{flex:1 1 150px}
+#app .b140 .b140-row,#app .b140 .b140-bar,#app .b140-pair button{display:flex;gap:8px;align-items:center;text-align:left;justify-content:space-between;background:transparent;border:0;border-bottom:1px solid var(--g-line);padding:8px 4px;flex-wrap:wrap}
+#app .b140 .b140-row b,#app .b140 .b140-bar b{color:var(--g-green)}
+#app .b140 .b140-bar span{flex:0 1 38%}
+#app .b140 progress{width:100%;height:10px;overflow:hidden;border:0;background:var(--g-bg);border-radius:6px;appearance:none;accent-color:var(--jade140)}
+#app .b140 progress::-webkit-progress-bar{background:var(--g-bg)}
+#app .b140 progress::-webkit-progress-value{background:var(--jade140);border-radius:6px}
+#app .b140 button progress{flex:1 1 40px}
+#app .b140-pair{display:grid;grid-template-columns:24% 1fr;gap:6px;align-items:center}
+#app .b140 .b140-pair button{width:100%;min-height:27px;border:0;padding:4px;font-size:12px}
+#app .b140-pair button:nth-child(2) progress::-webkit-progress-value{background:var(--blue140)}
+#app .b140-key{color:var(--g-green);font-size:12px}
+#app .b140-key span{color:var(--g-muted)}
+#app .b140-key span:before{content:'● ';color:var(--blue140)}
+#app .b140-goal{padding:8px 0}
+#app .b140-map{display:grid;grid-template-columns:repeat(3,1fr);grid-template-areas:". a b" "c d e" "f g h" ". i j";gap:5px}
+#app .b140-map .z2{grid-area:a}#app .b140-map .z1{grid-area:b}#app .b140-map .z4{grid-area:c}#app .b140-map .z3{grid-area:d}#app .b140-map .z0{grid-area:e}#app .b140-map .z5{grid-area:f}#app .b140-map .z6{grid-area:g}#app .b140-map .z9{grid-area:h}#app .b140-map .z7{grid-area:i}#app .b140-map .z8{grid-area:j}
+#app .b140-map .zone{padding:6px;font-size:12px}
+#app .b140-map b{display:block;font-size:18px}
+#app .b140-map .q1{background:#d6f1ea;color:#07584d}
+#app .b140-map .q2{background:#96d6c6;color:#0b453b}
+#app .b140-map .q3{background:#147d6d;color:white}
+#app .b140-map .q4{background:#07584d;color:white}
+@container(max-width:740px){#app .b140 .b140-grid{grid-template-columns:1fr}#app .b140 .b140-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:410px){#app .b140 .b140-kpis{grid-template-columns:1fr}#app .b140 .b140-top>div:last-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#app .b140 nav{display:grid;grid-template-columns:1fr 1fr}#app .b140 nav button{padding:7px 3px;min-height:44px}}
+@media(max-width:560px){#app .staff140{grid-template-columns:1fr}}

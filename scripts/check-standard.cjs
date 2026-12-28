@@ -1,0 +1,12 @@
+const fs=require('node:fs')
+const i=Number(process.argv[2])
+if(!Number.isInteger(i)||i<1||i>20)throw Error('Fall 1–20 wählen')
+const places=['Koblenz','Bendorf','Neuwied','Engers','Andernach']
+let s=fs.readFileSync('flow-standard.sql','utf8')
+ .replaceAll('Koblenz',places[i%places.length]).replaceAll('GW-R24-E2E-Fassadenanstrich','GW-R41-Fassade-'+i)
+ .replaceAll('550000',String(510000+2500*i)).replaceAll('35000',String(31000+500*i))
+ .replaceAll('Testbetrieb R24','Testbetrieb R41-'+i).replaceAll('Firma Test','Firma Test '+i)
+ .replaceAll('Testaufgabe','Testaufgabe '+i)
+if(i%2===0)s=s.replace("insert into gewerkora_v2.case_tasks(job_id,created_by,title,due_on) values(j,e,'Testaufgabe "+i+"',current_date);","perform cockpit_run(a,'save',jsonb_build_object('kind','incident','job',j,'data','{\"title\":\"Vertretung\",\"state\":\"Offen\",\"note\":\"Testvertretung\"}'::jsonb));")
+if(!s.trim().endsWith('rollback;'))throw Error('Nur Rollback')
+console.log(s)

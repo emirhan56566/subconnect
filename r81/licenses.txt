@@ -1,0 +1,20 @@
+scikit-learn 1.8.0 BSD-3-Clause
+lxml 6.1.1 BSD-3-Clause
+Pillow 13.0.0 MIT-CMU
+cryptography 50.0.0 Apache-2.0 OR BSD-3-Clause
+reportlab 4.4.10 BSD license (see license.txt for details), Copyright (c) 2000-2025, ReportLab In
+numpy 2.3.5 Copyright (c) 2005-2025, NumPy Developers.
+ All rights reserved.
+
+ Redistributio
+scipy 1.17.0 Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers.
+ All rights rese
+joblib 1.5.3 BSD-3-Clause
+threadpoolctl 3.6.0 BSD-3-Clause
+cffi 2.1.1 MIT-0
+pycparser 3.0 BSD-3-Clause
+charset-normalizer 3.5.3 MIT
+playwright 1.62.0 Apache-2.0
+pdftotext version 25.03.0
+tesseract 5.5.0
+OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)
