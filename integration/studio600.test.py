@@ -18,7 +18,7 @@ ev("""()=>{
  const firm={id:'f',partner:'f',name:'Testbetrieb',lat:50,lon:7,km:50,verified:true,account:true,trade:'Elektro',slots:2,valid:'2099-12-31'}
  if(url.endsWith('gw_network580'))return new Response(JSON.stringify({jobs:[{id:document.querySelector('#studio600 [name=job]').value,lat:50,lon:7}],rows:[firm,{...firm,id:'z',blocked:true}]}))
  if(url.endsWith('gw_tender55'))return new Response(JSON.stringify({partners:[firm]}))
- if(!url.endsWith('gw_studio600'))return upstream(url,opt)
+ if(!url.endsWith('gw_studio600')&&!url.endsWith('gw_control620'))return upstream(url,opt)
  if(window.empty600)return new Response(JSON.stringify({jobs:[],rows:[],people:[],tasks:[],owner:true,today:'2026-12-29'}))
  const res=await bridge600({...JSON.parse(opt.body),staff:!!profile.staff_role})
  return new Response(JSON.stringify(res.error?{message:res.error}:res),{status:res.error?400:200})

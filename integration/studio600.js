@@ -1,8 +1,8 @@
-const names600={docs:'Dokumentenbibliothek',templates:'Vorlagen',lv:'LV erstellen',lots:'Vergabematrix'}
+const names600={docs:'Dokumentenbibliothek',templates:'Vorlagen',lv:'LV erstellen',lots:'Vergabematrix',finance:'Finanzcenter',mail:'Postfach'}
 function link600(tab,job=''){
  return owner350()?'<button type="button" class="alt" data-start600="'+tab+'" data-case600="'+esc(job)+'">'+names600[tab]+'</button>':''
 }
-let start600=({'/r600-online.html':'lots','/vergabe.html':'lots','/dokumente.html':'docs'})[location.pathname]
+let start600=({'/r620-online.html':'finance','/finanzcenter.html':'finance','/postfach.html':'mail','/r600-online.html':'lots','/vergabe.html':'lots','/dokumente.html':'docs'})[location.pathname]
 function landing600(){if(start600&&owner350()){const tab=start600;start600='';queueMicrotask(()=>studio600(tab))}}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-start600]')
@@ -28,14 +28,14 @@ function studio600(tab,job=''){
  const safe=()=>check600(valid(),'Sitzung beendet.')
  const discard=()=>!dirty||confirm('Nicht gespeicherte Änderungen verwerfen?')
  dlg.id='studio600';dlg.setAttribute('aria-labelledby','title600')
- dlg.innerHTML='<header><div><small>GEWERKORA · R600 · INTERNER TEST</small><h2 id="title600">Vergabe & Dokumente</h2></div>'+btn('close','Schließen')+'</header><div role="status"></div><div class="work600"></div>'
+ dlg.innerHTML='<header><div><small>GEWERKORA · R620 · INTERNER TEST</small><h2 id="title600">Auftragsverwaltung</h2></div>'+btn('close','Schließen')+'</header><div role="status"></div><div class="work600"></div>'
  document.body.append(dlg);dlg.showModal()
  const root=get('.work600'),note=m=>get('[role=status]').textContent=m
  const timer=setInterval(()=>{if(!valid()){clearInterval(timer);dlg.remove()}},1300)
  dlg.onclose=()=>{clearInterval(timer);dlg.remove()}
  dlg.oncancel=e=>{if(waiting||!discard())e.preventDefault()}
  dlg.oninput=e=>{
-  if(!['job','q','categoryFilter','compare','lot','phase','version'].includes(e.target.name))dirty=true
+  if(!['job','q','cq','cf','categoryFilter','compare','lot','phase','version'].includes(e.target.name))dirty=true
   if(['region','trade','deadline'].includes(e.target.name)&&get('#firms600'))get('#firms600').replaceChildren()
  }
  async function call(op,p={},name='gw_studio600'){
@@ -48,7 +48,7 @@ function studio600(tab,job=''){
   waiting=true;root.inert=true;dlg.setAttribute('aria-busy','true');note('Wird geprüft …')
   try{const msg=await fn();safe();note(msg||'')}
   catch(e){if(!valid())return dlg.remove()
-   note(e.show600?e.message:error[e.message.replace('R600 ','')]||'Vorgang nicht bestätigt. Bitte Eingaben und Sitzung prüfen und neu laden.')}
+   note(e.show600||e.local220?e.message:errors620[e.message]||error[e.message.replace('R600 ','')]||'Vorgang nicht bestätigt. Bitte Eingaben und Sitzung prüfen und neu laden.')}
   finally{root.inert=false;waiting=false;dlg.removeAttribute('aria-busy')}
  }
  const key=x=>({src:x.src,doc:x.doc,rev:x.rev,job:x.job})
@@ -241,11 +241,15 @@ function studio600(tab,job=''){
  }
  async function load(next,id){
   tab=next;r=null;upload=null;lines=[];t=null
+  get('#title600').textContent=names600[tab]
+  if(tab==='finance'||tab==='mail')return control.open(tab)
   if(tab==='lots'){lots=(await call('lots')).lots;tender(id)}
   else if(tab==='lv'){r=fresh('lv');r.title=active()?.title||'';editor()}
   else await library()
  }
+ const control=create620({get job(){return job},get jobs(){return jobs},get today(){return today},select:(next,id)=>{tab=next;job=id;get('#title600').textContent=names600[tab]},paint,h,card,grid,bar,field,btn,area,sel,table,call,safe,el,val,get,discard,jobLabel,dlg})
  async function run(k,v){
+  if(k.startsWith('c-'))return control.run(k.slice(2),v)
   if(['close','tab','back','reload','version','use','submit','return','approve','reocr'].includes(k)&&!discard())return
   if(k==='close')return dlg.close()
   if(k==='tab'||k==='back'||k==='reload'){query=category='';return load(k==='tab'?v:tab==='lv'&&k==='back'?'docs':tab)}
@@ -308,7 +312,7 @@ function studio600(tab,job=''){
   }
   if(k==='pdf'||k==='zip'){
    if(!confirm('Private Akte mit ggf. ungeprüften Anfrageanhängen · '+jobLabel(active())+' mit Kontaktdaten lokal herunterladen? Sicher ablegen.'))return
-   const data=await call('packet',{job})
+   const data=await call('packet',{job},'gw_control620')
    const blob=await packet600(data,k==='zip',binary,safe,note)
    safe();await ownerSessionCheck();safe();download400(blob,'Akte-'+job+'.'+k)
    return data.documents.length+' Dokumentstände exportiert.'

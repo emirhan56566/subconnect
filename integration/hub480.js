@@ -240,7 +240,7 @@ function start480(page='home'){
    bar(Object.entries(tabs).map(([k,name])=>btn('filter',name+' · '+mailer.filter(x=>L.segment(x,k,day)).length,k,k===filter)).join(''))+
    small('Zähler je Seite · ab Nachricht '+(mailOffset+1))+
    table(['Betreff','Kontakt','Status','Frist'],visible.map(x=>[x.subject,x.address,x.state,x.due_on]),visible.map(x=>btn('message','Öffnen',x.id,x.id===mid)))+
-   bar(btn('desk','Postausgang & Testzustellung','mail')+btn('page','Verlauf','flow'))
+   bar(link600('mail')+btn('desk','Postausgang & Testzustellung','mail')+btn('page','Verlauf','flow'))
   if(m&&detail){
    const links=detail.notes.filter(n=>n.kind==='attachment'),picked=detail.notes.find(n=>n.kind==='assign')
    const staff=[['','Bitte wählen'],...detail.people.map(s=>[s.id,s.name])]
