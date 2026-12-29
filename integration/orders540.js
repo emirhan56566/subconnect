@@ -1,4 +1,4 @@
-// R531–R550. Data is kept inside the owner dialog. No local cache of orders or contact details.
+// R531–R540. Data is kept inside the owner dialog. No local cache of orders or contact details.
 const orderLink540=(job='')=>owner350()?`<button type="button" class="alt" data-order540="${esc(job)}" aria-haspopup="dialog">${job?'360°-Ansicht':'Auftragszentrale'}</button>`:''
 function side540(){
  const b=document.createElement('button')
@@ -19,7 +19,7 @@ function orders540(initial=''){
  if(!owner350()||document.getElementById('orders540'))return
  const dlg=document.createElement('dialog'),user=profile
  dlg.id='orders540';dlg.setAttribute('aria-labelledby','orderTitle540')
- dlg.innerHTML=`<header><div><small>GEWERKORA · R550 · TESTBETRIEB</small><h2 id="orderTitle540">Auftragszentrale</h2></div>
+ dlg.innerHTML=`<header><div><small>GEWERKORA · R560 · TESTBETRIEB</small><h2 id="orderTitle540">Auftragszentrale</h2></div>
  <div class="tools540"><button type="button" data-do="refresh">Aktualisieren</button><button type="button" data-do="exit">Schließen</button></div></header>
  <output role="status" aria-live="polite"></output><div class="body540"></div>`
  document.body.append(dlg);dlg.showModal()

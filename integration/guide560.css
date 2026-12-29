@@ -1,0 +1,30 @@
+#gw-process-panel .guide560,#gw-process-panel .advice560{color:#19394d;background:#f3f8f8;border:1px solid #cfe0e0;border-radius:14px;padding:14px;margin:12px 0;overflow-wrap:anywhere;min-width:0;container-type:inline-size}
+#gw-process-panel :is(.guide560,.advice560) *{min-width:0;max-width:100%;box-sizing:border-box}
+#gw-process-panel .guide560 [hidden],#gw-process-panel .guide560 [hidden] *{display:none!important}
+#gw-process-panel .bar560,#gw-process-panel .sources560{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#gw-process-panel .bar560 b{flex:1 1 175px}
+#gw-process-panel .stats560{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+#gw-process-panel .stats560 button{background:white;border:1px solid #cfdddf;border-radius:10px;color:#15394a;font-size:14px;text-align:left;padding:9px 14px}
+#gw-process-panel .stats560 button[aria-pressed=true]{color:white;background:#09695e}
+#gw-process-panel .stats560 strong{display:block;font-size:22px;line-height:1.2}
+#gw-process-panel :is(.guide560,.advice560) button{width:auto;min-height:40px;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+#gw-process-panel .guide560 button:focus-visible{outline:3px solid #ec9223}
+#gw-process-panel .next560,#gw-process-panel [data-line560]{display:grid;grid-template-columns:1fr minmax(140px,32%);gap:14px;align-items:center;background:white;border-bottom:1px solid #d5e0e4;padding:14px}
+#gw-process-panel .next560{background:#113449;color:white;border-radius:11px}
+#gw-process-panel .next560 b,#gw-process-panel [data-line560] b{display:block;font-size:16px;margin:4px 0}
+#gw-process-panel .next560 small{color:#9fe0d1}
+#gw-process-panel .next560 button{background:#fff;color:#14384e}
+#gw-process-panel .trade560{padding:10px 0 0}
+#gw-process-panel .guide560 summary,#gw-process-panel .advice560 summary{cursor:pointer;font-weight:650}
+#gw-process-panel [data-results560] section{margin:14px 0 0;padding:0}
+#gw-process-panel [data-results560] h4{margin:8px 0}
+#gw-process-panel .answers560 p{white-space:pre-line}
+#gw-process-panel .advice560:empty{display:none}
+#gw-process-panel .advice560 p{margin:4px 0}
+#gw-process-panel .late560,#gw-process-panel .sources560 span{display:inline-block;padding:4px 7px;border-radius:6px;color:#943717;background:#ffede1;font-size:13px;margin:4px 0}
+#gw-process-panel .sources560 span{color:#0a6057;background:#d9efe8}
+@container(max-width:590px){
+ #gw-process-panel .stats560{grid-template-columns:1fr 1fr}
+ #gw-process-panel .next560,#gw-process-panel [data-line560]{grid-template-columns:1fr}
+ #gw-process-panel :is(.guide560,.advice560) button{min-height:44px}
+}

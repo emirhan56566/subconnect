@@ -9,6 +9,7 @@ function prepare170(page){
 function pct170(d){
  const a=d.steps||[]
  if(!a.length)return 0
+ if(!d.pilot){const m=steps560(d);if(m.complete)return m.pct;if(d.phase_count===10)return Math.min(99,Math.round(100*a.filter(x=>x.done).length/Math.max(35,a.length)))}
  if((d.closed||d.finished170)&&gwProcessPhases(d).every(p=>p.complete)&&a.every(s=>s.done))return 100
  return Math.min(99,Math.round(100*a.filter(s=>s.done).length/a.length))
 }
@@ -21,7 +22,7 @@ function label170(x){
 function progress170(d){
  const pct=pct170(d),ok=pct===100,r=d.ledger100||d.ledger170
  const name=ok?(d.finished170?'✓ Testauftrag abgeschlossen':'✓ Auftrag abgeschlossen'):d.next?.title||'Abschluss prüfen'
- return '<button type="button" class="progress170 '+(ok?'complete170':'')+'" data-progress170="'+esc(d.job_id)+'"><strong>'+pct+' % · '+esc(name)+'</strong><progress max="100" value="'+pct+'"></progress><span>'+d.steps.filter(x=>x.done).length+' von '+d.steps.length+' Schritten'+(r?.bill?' · Testrechnung · '+esc(f100Status(r.bill)):'')+'</span><span>'+(ok?'Abschlussprotokoll':'Offene Schritte')+' ansehen →</span></button>'
+ return '<button type="button" class="progress170 '+(ok?'complete170':'')+'" data-progress170="'+esc(d.job_id)+'"><strong>'+pct+' % · '+esc(name)+'</strong><progress max="100" value="'+pct+'"></progress><span>'+(summary560(d)||d.steps.filter(x=>x.done).length+' von '+d.steps.length+' Schritten')+(r?.bill?' · Testrechnung · '+esc(f100Status(r.bill)):'')+'</span><span>'+(ok?'Abschlussprotokoll':'Offene Schritte')+' ansehen →</span></button>'
 }
 function protocol170(id){
  const detail=opsCase===id,x=gwQuickRow(id),d=detail?gwProcessCurrent:x?.process
@@ -54,7 +55,7 @@ function protocol170(id){
  el.onclick=e=>{
   if(e.target.hasAttribute('data-exit'))el.close()
   if(e.target.hasAttribute('data-pdf')){
-   const body=[...lines,...phases.map(p=>p.no+' · '+p.title+' · '+p.done+'/'+p.total),...events].join('\n')
+   const body=[...lines,...phases.map(p=>p.no+' · '+p.title+' · '+p.done+'/'+p.total),...trail560(d),...events].join('\n')
    try{save29(new Blob([gwDraftPdf([{close170:true,title:'Abschlussprotokoll',body,revision:b?.rev||1,numbers:x?.numbers}])],{type:'application/pdf'}),'Abschlussprotokoll-'+num+'.pdf')}
    catch{error('PDF konnte nicht erstellt werden. Bitte über die Druckfunktion des Browsers speichern.')}
   }
