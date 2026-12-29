@@ -60,7 +60,7 @@ async function notify390(){
  }catch{if(button.isConnected)button.textContent=pages390.inbox+' · prüfen'}
 }
 setInterval(notify390,180000)
-function launch390(tab='team',job=''){
+function launch390(tab='team',job='',selected580='',day580=''){
  const own=owner350()
  if(!gwWorkspace()||(!own&&tab!=='inbox')||document.getElementById('ops390'))return
  const dlg=document.createElement('dialog'),h=v=>esc(String(v??''))
@@ -83,7 +83,7 @@ function launch390(tab='team',job=''){
  dlg.innerHTML='<header>'+row('<b id="title390">Prüfzentrale · R430</b>'+btn('refresh','Aktualisieren','',true)+btn('exit','Schließen','',true))+'<small>Geschützter Testbetrieb · Nur fiktive Daten · Keine externen Aktionen</small><nav aria-label="Prüfbereiche">'+tabs.map(([k,t])=>btn('page',t,k,true)).join('')+'</nav></header><output role="status" aria-live="polite"></output><main></main>'
  document.body.append(dlg);dlg.showModal()
  const $=s=>dlg.querySelector(s),root=$('main'),out=$('output')
- let state={people:[],jobs:[],rules:[]},working=false,dirty=false,person='',rid='',pid='',firms=[],day='',query='',offset=0,archived='active',loaded=[],current=null,scan=null,routePreview='',dayJob=job
+ let state={people:[],jobs:[],rules:[]},working=false,dirty=false,person=tab==='team'?selected580:'',rid='',pid=tab==='partners'?selected580:'',firms=[],day=day580,query='',offset=0,archived='active',loaded=[],current=null,scan=null,routePreview='',dayJob=job
  const who=id=>state.people.find(t=>t.uid===id)?.name||'Inhaber'
  const jobs=(k='job',v=job,all='Akte wählen')=>sel(k,'Auftragsakte',[['',all],...state.jobs.map(t=>[t.id,t.label])],v)
  const users=()=>state.people.map(t=>[t.uid,t.name+' · '+(t.role||'Team')+(t.ready?'':' · gesperrt')])

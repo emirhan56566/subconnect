@@ -36,6 +36,7 @@ const api=async(op,d={})=>{
  const res=await fetch(base+'/rest/v1/rpc/gw_team_26',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({p_op:op,p_data:d})})
  const v=await res.json();if(!res.ok)throw Error(v.message||'Keine Berechtigung');return v}
 class Team extends HTMLElement{
+ static catalog580(){return steps.map(row=>row.slice(0,5))}
  connectedCallback(){this.page=this.getAttribute('page');this.accountSection=0;this.onclick=e=>this.click26(e);this.onsubmit=e=>this.submit26(e);this.onchange=e=>this.change26(e);this.oninput=e=>{if(e.target.name==='search')this.search(e.target.value)};this.load()}
  async load(msg=''){this.innerHTML='<p>Teambereich wird geladen …</p>';try{this.o=await api('overview');this.knowledge=await work27('knowledge').catch(()=>null);this.me=this.o.people.find(p=>p.uid===this.o.actor);this.names=Object.fromEntries(this.o.people.map(p=>[p.uid,p.name]));if(this.job&&this.page==='r26_jobs'){
  this.case=await api('case',{job:this.job})

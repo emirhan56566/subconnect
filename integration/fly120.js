@@ -205,6 +205,7 @@ function f120Bind(side,staff){
    landing540()
    landing550()
    landing560()
+   landing580()
    if(openOps390){openOps390=false;queueMicrotask(()=>{if(owner350())launch390()})}
   }
   const [alerts]=take('notifications')
