@@ -25,7 +25,7 @@ function side430(){
  return b
 }
 let loading430
-async function preview430(seed){
+async function loadPdf600(){
  if(!loading430)loading430=(async()=>{
   for(const name of ['pdfmake.min.js','vfs_fonts.js']){
    await new Promise((ok,no)=>{
@@ -35,6 +35,9 @@ async function preview430(seed){
   }
  })().catch(e=>{loading430=null;throw e})
  await loading430
+}
+async function preview430(seed){
+ await loadPdf600()
  return new Promise((ok,no)=>{
   const timer=setTimeout(()=>no(Error('R430 render')),18000)
   window.pdfMake.createPdf(layout430(seed)).getBlob(blob=>{clearTimeout(timer);ok(blob)})
@@ -196,7 +199,7 @@ function open430(job='',bill=null,qr=''){
  const opts=map=>Object.entries(map).map(([v,n])=>'<option value="'+h430(v)+'">'+h430(n)+'</option>').join('')
  const chosen=(x)=>x.id===qr||bill&&x.bill===bill&&x.kind==='invoice'
  dlg.id='vault430';dlg.setAttribute('aria-labelledby','title430')
- dlg.innerHTML='<header>'+bar('<div><small>GEWERKORA &nbsp; / &nbsp; R580 &nbsp; · &nbsp; TESTBETRIEB</small><h2 id="title430">Belegarchiv</h2></div>'+btn('close','Schließen'))+
+ dlg.innerHTML='<header>'+bar('<div><small>GEWERKORA &nbsp; / &nbsp; R600 &nbsp; · &nbsp; TESTBETRIEB</small><h2 id="title430">Belegarchiv</h2></div>'+btn('close','Schließen'))+
  '<nav>'+btn('docs','Belege')+btn('add','+ Original ablegen')+btn('capacity','Speicher')+btn('backup','Sicherung')+btn('log','Protokoll')+'</nav></header><output role="status" aria-live="polite"></output><main></main>'
  document.body.append(dlg);dlg.showModal()
  const $=q=>dlg.querySelector(q),main=$('main'),status=$('output')

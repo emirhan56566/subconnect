@@ -1,0 +1,26 @@
+#studio600{padding:0;width:min(1140px,96vw);max-width:96vw;height:92dvh;max-height:94dvh;border:0;border-radius:17px;background:#eff4f6;color:#153548;box-shadow:0 12px 70px #112c4855;overflow:auto;overscroll-behavior:contain}
+#studio600::backdrop{background:#071d30aa}
+#studio600 *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+#studio600 header{position:static;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#163447;color:white;padding:18px 22px}
+#studio600 h2,#studio600 h3{margin:4px 0 10px;color:inherit;line-height:1.2}
+#studio600 small{color:#8ce5d2;letter-spacing:1px}
+#studio600 [role=status]:not(:empty){position:sticky;top:0;z-index:4;padding:12px 18px;background:#fff0c8;color:#654314;font-weight:600}
+#studio600 .work600{padding:clamp(8px,2vw,24px)}
+#studio600 article,#studio600 fieldset{margin:12px 0;padding:clamp(10px,2vw,20px);background:white;border:1px solid #d5e0e6;border-radius:14px}
+#studio600 .bar600,#studio600 .grid600{display:flex;align-items:end;flex-wrap:wrap;gap:9px;margin:10px 0}
+#studio600 .grid600{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}
+#studio600 label{display:grid;gap:5px;font-weight:600;color:#365767;font-size:13px;flex:1 1 190px}
+#studio600 button,#studio600 :is(input,textarea,select){display:block;width:100%;max-width:100%;height:auto;min-height:42px;padding:10px 12px;border-radius:9px;border:1px solid #becfd7;background:#fff;color:#103548;font:inherit;font-size:15px;line-height:1.35;white-space:normal}
+#studio600 select{white-space:nowrap;text-overflow:ellipsis}
+#studio600 button{width:auto;cursor:pointer;font-weight:650;font-size:14px}
+#studio600 button:hover,#studio600 button.strong600{background:#096b62;border-color:#096b62;color:white}
+#studio600 textarea{resize:vertical;min-height:135px;white-space:pre-wrap}
+#studio600 .table600{overflow:auto}
+#studio600 table{width:100%;border-collapse:collapse;table-layout:auto;font-size:14px}
+#studio600 :is(td,th){min-width:108px;padding:10px;text-align:left;border-bottom:1px solid #dee7ea}
+#studio600 th{background:#eef6f6}
+#studio600 pre{max-height:45vh;overflow:auto;white-space:pre-wrap;font:14px/1.55 system-ui}
+#studio600 .opt600{display:flex;align-items:center}
+#studio600 .opt600 input{width:22px}
+#studio600 img{max-width:100%}
+@media(max-width:540px){#studio600 header{padding:11px}#studio600 h2{font-size:19px}#studio600 .bar600 button{flex:1 1 135px}#studio600 .bar600 label{flex-basis:100%}}

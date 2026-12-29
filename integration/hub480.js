@@ -186,7 +186,7 @@ function start480(page='home'){
  }
  function tenders(){
   const t=currentLot()
-  let out=bar(btn('page','LV erstellen','draft',true)+btn('app','Ausschreibungsportal','erp_tenders55')+btn('desk','Verhandlung & Vorauswahl','tender'))+
+  let out=bar(link600('lots')+link600('lv')+btn('page','LV erstellen','draft',true)+btn('app','Ausschreibungsportal','erp_tenders55')+btn('desk','Verhandlung & Vorauswahl','tender'))+
    box('Lose und Rücklauf',table(['Los','Region','Frist','Angebote','Offen'],lots.map(x=>[x.title,x.region,x.deadline,x.bids.filter(b=>b.state==='Angebot').length,x.bids.filter(b=>b.state==='Offen').length]),lots.map(x=>btn('lot','Preisspiegel',x.id))))
   if(!t)return out
   const compare=L.compare(t,history,day),ranked=rank(t.trade,t.region,t),notes=hub.notes.filter(n=>n.ref===t.id)

@@ -76,7 +76,7 @@ function open580(page,jobId=''){
  let data,day='',trade='',skill='',q='',filter='',focus='',waiting=false,dirty=false,dept='',rights=null,edit='',history=null,cert=''
  const get=s=>dlg.querySelector(s)
  dlg.id='network580';dlg.setAttribute('aria-labelledby','title580')
- dlg.innerHTML='<header><div><small>GEWERKORA · R580 · TESTBETRIEB</small><h2 id="title580"></h2></div>'+bar((own?btn('switch',page==='firms'?'Personalplanung':'Fachbetriebe'):'')+btn('reload','Neu laden')+btn('close','Schließen'))+'</header><output role="status"></output><main></main>'
+ dlg.innerHTML='<header><div><small>GEWERKORA · R600 · TESTBETRIEB</small><h2 id="title580"></h2></div>'+bar((own?btn('switch',page==='firms'?'Personalplanung':'Fachbetriebe'):'')+btn('reload','Neu laden')+btn('close','Schließen'))+'</header><output role="status"></output><main></main>'
  document.body.append(dlg);dlg.showModal()
  const root=get('main'),note=t=>{get('output').textContent=t}
  const safe=()=>!dirty||confirm('Nicht gespeicherte Eingaben verwerfen?')

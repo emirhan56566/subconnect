@@ -18,6 +18,8 @@ export function buildScan390(out){
  'tesseract.js/dist/tesseract.min.js.LICENSE.txt','tesseract.js/dist/worker.min.js.LICENSE.txt'])copy(src)
  cpSync(path('postal-mime/dist/esm'),join(dir,'mime'),{recursive:true})
  copy('postal-mime/LICENSE.txt','mime-license.txt')
+ copy('fflate/esm/browser.js','zip600.mjs')
+ copy('fflate/LICENSE','fflate-license.txt')
  copy('pdfmake/build/pdfmake.min.js')
  copy('pdfmake/build/vfs_fonts.js')
  copy('pdfmake/LICENSE','pdfmake-license.txt')
