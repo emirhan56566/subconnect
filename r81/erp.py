@@ -198,6 +198,10 @@ class Handler(server.Handler):
         if self.headers.get('Host')!=server.HOST:return self.reply(403,b'{}')
         if path=='/health':return self.reply(200,b'{"version":"R83"}')
         if path in ('/','/index.html','/erp-20261222-r90.html','/erp-20261222-r83.html','/marketplace-staging.html'):name='index.html'
+        elif re.fullmatch('/workspace-[a-f0-9]{16}[.]css',path):
+            f=WEB/path[1:]
+            if not f.is_file():return self.reply(404,b'{}')
+            return self.reply(200,f.read_bytes(),'text/css; charset=utf-8')
         elif re.fullmatch('/marketplace-staging-(config|[a-f0-9]{16})[.]js',path):name=path[1:]
         else:return self.reply(404,b'{}')
         f=WEB/name

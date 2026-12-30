@@ -1,0 +1,17 @@
+/* Variable-length labels, public and authenticated workspace. Keep data tables scrollable. */
+:is(#app,dialog,#gw-sidebar,#nav) :is(button,summary,label,h1,h2,h3,h4,legend){overflow-wrap:anywhere;word-break:normal}
+:is(#board140,#studio600,#orders540,#crm550,#network580,#queue560) :is(fieldset,article,section,.bar600,.grid600,.flow640>* , .lead640>* ){min-inline-size:0}
+#studio600 .flow640{grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,1.1fr);gap:24px}
+#studio600 .flow640 article+article:before{left:-20px}
+#studio600 .lead640 :is(strong,span),#studio600 .stat640 strong{overflow-wrap:anywhere}
+#studio600 .lead640 meter{max-width:100%}
+#studio600 .lanes640 h4{hyphens:auto}
+@media(max-width:1000px){
+ #studio600 .flow640{grid-template-columns:minmax(0,1fr);gap:28px}
+ #studio600 .flow640 article+article:before{content:'↓';top:-27px;left:50%;line-height:20px}
+}
+@media(max-width:760px){
+ :is(#app,dialog) :is(button,summary){max-inline-size:100%}
+ :is(#app,dialog) :is(input:not([type=checkbox],[type=radio]),select,textarea){min-inline-size:0;max-inline-size:100%;font-size:16px}
+ :is(#studio600,#board140,#network580,#orders540,#crm550,#queue560) button{min-block-size:42px}
+}

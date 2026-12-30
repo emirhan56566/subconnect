@@ -37,7 +37,10 @@ def run(root,setup=None):
         return v.get('ok')
     try:
         html=web.urlopen(server.ORIGIN).read().decode()
-        assert 'R350' in html
+        assert re.search(r'name="gw-release" content="[^"]+-R[0-9]+-ONLINE-[a-f0-9]{16}"',html)
+        style=re.search('href="(workspace-[a-f0-9]{16}.css)"',html)[1]
+        with web.urlopen(server.ORIGIN+'/'+style) as css:
+            assert css.headers.get_content_type()=='text/css' and b'#board140' in css.read()
         asset=re.search('src="(marketplace-staging-[a-f0-9]{16}.js)"',html)[1]
         js=web.urlopen(server.ORIGIN+'/'+asset).read().decode()
         assert all(t in js for t in ['erp_81','data-gw81','/erp-api','class Operations81','proof81','r26_people'])

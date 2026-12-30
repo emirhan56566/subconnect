@@ -158,7 +158,7 @@ function start480(page='home'){
   const link=new URL('/',location.origin);link.searchParams.set('gw_ad',adId)
   const calendar=rows.filter(x=>x.end||x.start).sort((a,b)=>String(a.end||a.start).localeCompare(b.end||b.start))
   return grid(stat('Monatsbudget',money(budget),'market')+stat('Ausgaben im laufenden Monat',money(spent),'market')+stat('Verbleibend',money(budget-spent),'market'))+
-  box('Anzeigen und Ertrag',bar(btn('app','Marktplätze & Kampagnen','erp_marketing')+btn('export','Bericht als Excel')+btn('page','Anfragen anzeigen','flow'))+dates()+small(range.from+' bis '+range.to+' · Anfragen nach Eingangsdatum, Testzahlungen brutto nach heutigem Stand. Saldo nach Werbung und variablem Aufwand. Kein buchhalterischer Gewinn.')+
+  box('Anzeigen und Ertrag',bar(link600('sales')+btn('app','Marktplätze & Kampagnen','erp_marketing')+btn('export','Bericht als Excel')+btn('page','Anfragen anzeigen','flow'))+dates()+small(range.from+' bis '+range.to+' · Anfragen nach Eingangsdatum, Testzahlungen brutto nach heutigem Stand. Saldo nach Werbung und variablem Aufwand. Kein buchhalterischer Gewinn.')+
    table(cols,rows.map(record),rows.map(x=>btn('ad','Details',x.id)))+list(alerts))+
   fold('Google Ads und Meta · Tageskosten importieren',form('costs',grid(select('provider','Quelle',[['Google','Google Ads'],['Meta','Facebook oder Instagram']])+input('file','CSV in EUR','','file','required accept=".csv,.tsv"'))+small('Tag, Anzeigen-ID und Kosten oder Amount spent (EUR). Externe Kennung vorher in der Anzeige hinterlegen.'),'Import prüfen')+'<div id="preview480"></div>')+
   fold('A/B-Vergleich · Anteil qualifizierter Anfragen',table(['Kanal','Variante','Quote','Variante','Quote','Aussage'],L.variants(rows)))+

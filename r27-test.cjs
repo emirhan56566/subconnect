@@ -3,7 +3,7 @@ const read=f=>fs.readFileSync(f,'utf8')
 const built=read('staging-public/marketplace-staging.js'),classes={},root={innerHTML:''}
 const ctx={profile:{owner:true},token:'test',HTMLElement:class{isConnected=true;querySelector(){return root}hasAttribute(){return false}},customElements:{define(n,C){classes[n]=C}},esc:s=>String(s??'').replaceAll('<','&lt;'),berlinDate:()=> '2026-12-20',opButton:()=>'',erpApps:[],location:new URL('https://example.invalid'),URLSearchParams,gwInviteProfiles:null,document:{createElement(){return {}},head:{append(){}},addEventListener(){}}}
 for(let file of ['work27.js','portal27.js','team-r26.js','marketing.js']){let s=read(file);assert.ok(built.includes(s));vm.runInNewContext(s,ctx)}
-for(let key of ['<gw-hub','<gw-project-draft','<gw-trade-questions','data-results27','fileSummary27(x.rows)','erp_hub27'])assert.ok(built.includes(key),key)
+for(let key of ['<gw-hub','data-save530','data-restore530','data-questions530','questions530(projectDraft)','data-results27','fileSummary27(x.rows)','erp_hub27'])assert.ok(built.includes(key),key)
 const me={actor:'a',owner:true},t=new classes['gw-team']()
 t.o=me;t.knowledge=[];t.search('Reklamtion');assert.ok(t.hits.length)
 t.search('Kennwort');assert.ok(t.hits.some(r=>r[1].includes('Passwort')))

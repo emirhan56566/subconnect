@@ -82,7 +82,7 @@ customElements.define('gw-marketing',class extends HTMLElement{
  }
  for(const t of tasks)if(t.date&&t.date<today)alerts.push('Überfällig · '+t.name);
  const add=k=>button('+ '+titles[k],()=>open(k),'primary');
- let out='<div class="top"><h2>Marketing</h2>'+(typeof link480==='function'?link480('market','Werbeerfolg & Kostenimport'):'')+add('ads')+'</div><div class="tabs">'+tabs.map((t,i)=>button(t,()=>go(i),this.page===i?'sel':'')).join('')+'</div>';
+ let out='<div class="top"><h2>Marketing</h2>'+(typeof link600==='function'?link600('sales'):'')+(typeof link480==='function'?link480('market','Werbeerfolg & Kostenimport'):'')+add('ads')+'</div><div class="tabs">'+tabs.map((t,i)=>button(t,()=>go(i),this.page===i?'sel':'')).join('')+'</div>';
  const notices=alerts.map(t=>'<p class="warn">'+E(t)+'</p>').join('');
  const channelTable=()=>table(['Kanal','Status','Online','Plan',...heads],s.channels.map(c=>{const x=metrics(s.ads.filter(a=>a.channel===c.id));return [row('channels',c),x.online?'<b>Aktiv</b>':E(c.status),x.online,eur(c.budget),...stats(x)]}).filter((r,i)=>this.page!==0||r[2]||s.channels[i].status==='Aktiv'||s.channels[i].budget||s.ads.some(a=>a.channel===s.channels[i].id)));
  const ratio=(n,d)=>d?eur(n/d):'–';
