@@ -38,7 +38,9 @@ const api=async(op,d={})=>{
 class Team extends HTMLElement{
  static catalog580(){return steps.map(row=>row.slice(0,5))}
  connectedCallback(){this.page=this.getAttribute('page');this.accountSection=0;this.onclick=e=>this.click26(e);this.onsubmit=e=>this.submit26(e);this.onchange=e=>this.change26(e);this.oninput=e=>{if(e.target.name==='search')this.search(e.target.value)};this.load()}
- async load(msg=''){this.innerHTML='<p>Teambereich wird geladen …</p>';try{this.o=await api('overview');this.knowledge=await work27('knowledge').catch(()=>null);this.me=this.o.people.find(p=>p.uid===this.o.actor);this.names=Object.fromEntries(this.o.people.map(p=>[p.uid,p.name]));if(this.job&&this.page==='r26_jobs'){
+ async load(msg=''){this.innerHTML='<p>Teambereich wird geladen …</p>';try{const overview=await api('overview')
+ if(!Array.isArray(overview?.people))throw Error('Die Mitarbeiterübersicht ist unvollständig. Bitte neu laden.')
+ this.o=overview;this.knowledge=await work27('knowledge').catch(()=>null);this.me=this.o.people.find(p=>p.uid===this.o.actor);this.names=Object.fromEntries(this.o.people.map(p=>[p.uid,p.name]));if(this.job&&this.page==='r26_jobs'){
  this.case=await api('case',{job:this.job})
  this.tasks28=[]
  if(!this.case.pilot&&this.case.steps.some(x=>x.ord===32&&!x.done&&x.right==='direct'))this.tasks28=await rpc29('gw_staff28',{p_job:this.job,p_step:32})

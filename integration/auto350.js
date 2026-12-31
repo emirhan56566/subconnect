@@ -41,7 +41,7 @@ function start350(initial='home'){
  const badge=(s,c='')=>'<span class="tag350 '+c+'">'+h(s)+'</span>'
  const date=s=>s?new Date(s+'T12:00Z').toLocaleDateString('de-DE'):'–'
  el.id='auto350';el.setAttribute('aria-labelledby','title350')
- el.innerHTML='<header><b id="title350">Workflow-Zentrale · R650</b>'+(typeof link600==='function'?link600('rules'):'')+shortcut390('flows','Team-Verteilung')+button('reload','Aktualisieren','','light350')+button('exit','Schließen','','light350')+'</header><aside></aside><nav aria-label="Workflow-Bereiche"></nav><output role="status"></output><main>Regeln und Prüfaufträge werden geladen …</main>'
+ el.innerHTML='<header><b id="title350">Workflow-Zentrale · R660</b>'+(typeof link600==='function'?link600('rules'):'')+shortcut390('flows','Team-Verteilung')+button('reload','Aktualisieren','','light350')+button('exit','Schließen','','light350')+'</header><aside></aside><nav aria-label="Workflow-Bereiche"></nav><output role="status"></output><main><span data-loading660>Regeln und Prüfaufträge werden geladen …</span></main>'
  document.body.append(el);el.showModal()
  const $=s=>el.querySelector(s),root=$('main'),nav=$('nav'),hint=$('output')
  let d,page=initial,edit=null,dirty=false,working=false,filter='',area='',search='',archive=[],more=false
@@ -64,6 +64,8 @@ function start350(initial='home'){
   if(working)return
   working=true;el.setAttribute('aria-busy','true');hint.textContent=''
   try{await fn()}catch(err){
+   const pendingView=root.querySelector('[data-loading660]')
+   if(pendingView)pendingView.textContent='Mit „Aktualisieren“ erneut versuchen.'
    info(err.local220?err.message:gwFixes.get(err.message)?.join(' ')||'Kein bestätigtes Ergebnis. Inhabersitzung prüfen und den Stand aktualisieren.')
   }finally{working=false;el.removeAttribute('aria-busy')}
  }

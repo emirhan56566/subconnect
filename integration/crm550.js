@@ -63,7 +63,7 @@ function crm550(job=''){
  if(!owner350()||document.getElementById('crm550'))return
  const dlg=document.createElement('dialog'),owner=profile
  dlg.id='crm550';dlg.setAttribute('aria-labelledby','title550')
- dlg.innerHTML=`<header><div><small>GEWERKORA · R650 · TESTBETRIEB</small><h2 id="title550">Kundenzentrale</h2></div><div class="tools540"><button type="button" data-c550="list">Übersicht</button><button type="button" data-c550="exit">Schließen</button></div></header>
+ dlg.innerHTML=`<header><div><small>GEWERKORA · R660 · TESTBETRIEB</small><h2 id="title550">Kundenzentrale</h2></div><div class="tools540"><button type="button" data-c550="list">Übersicht</button><button type="button" data-c550="exit">Schließen</button></div></header>
  <output role="status" aria-live="polite"></output><div class="body540"></div>`
  document.body.append(dlg);dlg.showModal()
  const $=s=>dlg.querySelector(s),body=$('.body540'),info=$('output')

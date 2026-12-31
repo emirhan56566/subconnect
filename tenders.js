@@ -215,7 +215,12 @@ function stats55(d){
 const pages55={home:'Übersicht',partners:'Fachbetriebe',draft:'Ausschreiben',lots:'Preisspiegel',prices:'Preisarchiv',compare:'Cosuno-Vergleich'}
 class Tender55 extends Base55{
  async load(msg=''){
- this.d=await rpc55('overview')
+ const overview=await rpc55('overview')
+ if(!['lots','jobs','partners','requests'].every(key=>Array.isArray(overview?.[key]))){
+  this.shell(btn55('refresh','Neu laden'),'Die Ausschreibungsübersicht ist unvollständig. Bitte neu laden.')
+  return
+ }
+ this.d=overview
  try{this.pool161=await rpc29('gw_flow161',{op:'pool',p:{}})}catch{this.pool161=[]}
  this.page||='home';this.draw(msg)}
  draw(msg=''){

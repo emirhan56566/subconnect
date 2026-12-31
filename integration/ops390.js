@@ -99,6 +99,8 @@ function launch390(tab='team',job='',selected580='',day580=''){
   if(working)return
   working=true;dlg.setAttribute('aria-busy','true');info('Bitte warten …')
   try{await fn();if(out.textContent==='Bitte warten …')info('')}catch(e){
+   const pendingView=root.querySelector('[data-loading660]')
+   if(pendingView)pendingView.textContent='Mit „Aktualisieren“ erneut versuchen.'
    warn(e.local220?e.message:gwFixes.get(e.message)?.join(' ')||'Kein Ergebnis bestätigt. Sitzung und Rechte prüfen, dann aktualisieren.')
   }finally{working=false;dlg.removeAttribute('aria-busy')}
  }
@@ -108,7 +110,7 @@ function launch390(tab='team',job='',selected580='',day580=''){
   if(!dlg.isConnected||!tabs.some(([key])=>key===k))return
   tab=k;dirty=false;routePreview='';scan=null;current=null
   for(const b of dlg.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(b.dataset.val===k))
-  root.innerHTML=empty('Ansicht wird geladen …')
+  root.innerHTML='<p class="empty390" data-loading660>Ansicht wird geladen …</p>'
   if(own)state=await rpc390('home')
   if(k==='team')team()
   if(k==='flows')flows()

@@ -97,7 +97,7 @@ function start220(section,focus='',transfer350=null){
  if(!profile?.owner||!gwWorkspace())return
  const el=document.createElement('dialog')
  el.id='desk220'
- el.innerHTML='<header><b>'+D220[section]+'</b>'+(section!=='finance'&&!document.getElementById('hub480')&&typeof link480==='function'?link480(section==='mail'?'mail':'lots','Vertriebszentrale'):'')+button220('refresh','Aktualisieren')+button220('exit','Schließen')+'</header><aside>Testbetrieb · Nur fiktive Daten. Keine externe Vergabe, Zustellung oder Geldbewegung.</aside><nav></nav><output role="status"></output><main>Wird geladen …</main>'
+ el.innerHTML='<header><b>'+D220[section]+'</b>'+(section!=='finance'&&!document.getElementById('hub480')&&typeof link480==='function'?link480(section==='mail'?'mail':'lots','Vertriebszentrale'):'')+button220('refresh','Aktualisieren')+button220('exit','Schließen')+'</header><aside>Testbetrieb · Nur fiktive Daten. Keine externe Vergabe, Zustellung oder Geldbewegung.</aside><nav></nav><output role="status"></output><main><span data-loading660>Wird geladen …</span></main>'
  document.body.append(el);el.showModal()
  const $=s=>el.querySelector(s),root=$('main'),nav=$('nav'),hint=$('output')
  let data,items=[],page='',index=0,offset=0,q='',busy=false,dirty=false,bank=[],receipt=null,sheet=[],thread=null
@@ -111,6 +111,8 @@ function start220(section,focus='',transfer350=null){
  if(busy)return
  busy=true;el.setAttribute('aria-busy','true');hint.textContent=''
  try{await fn()}catch(err){
+ const pendingView=root.querySelector('[data-loading660]')
+ if(pendingView)pendingView.textContent='Mit „Aktualisieren“ erneut versuchen.'
  hint.textContent=/^R280 /.test(err.message)?error280(err):err.local220?err.message:/Duplicate220/.test(err.message)?'Referenz bereits erfasst. Kein zweiter Eintrag.':/Conflict220|Version changed/.test(err.message)?'Der Stand hat sich geändert oder die Aktion ist gesperrt. Bitte aktualisieren.':'Aktion nicht bestätigt. Bitte Sitzung, Freigabe, Beträge und aktuellen Status prüfen.'
  hint.scrollIntoView({block:'nearest'})
  }finally{busy=false;el.removeAttribute('aria-busy')}
