@@ -43,7 +43,7 @@ def application(env,start):
         return [body]
     method,path=env['REQUEST_METHOD'],env['PATH_INFO']
     if path=='/health' and method=='GET':
-        return reply(200,dict(api='R83',release='R650',ui='separate',mode='test',commit=os.environ.get('RENDER_GIT_COMMIT','')[:12]))
+        return reply(200,dict(api='R83',release='R656',ui='separate',mode='test',commit=os.environ.get('RENDER_GIT_COMMIT','')[:12]))
     if path!='/erp-api':return reply(404,{})
     if not origin:return reply(403,{})
     if method=='OPTIONS':return reply(204)

@@ -1,5 +1,5 @@
 // Only private invalidations travel on the channel. Data always comes from the guarded RPC.
-function stream520(box,active,onData,onState,denied){
+function stream520(box,active,onData,onState,denied,options={}){
  let socket,joined=false,stamp='',stopped=false,pending=false,again=false,abort,wsToken
  let next=0,retry=0,sendAt=0,lastSeen=0,serial=0,failures=0,timer,observer
  const valid=()=>!stopped&&box.isConnected&&active()&&!ownerIdleExpired()
@@ -50,7 +50,7 @@ function stream520(box,active,onData,onState,denied){
   const timeout=setTimeout(()=>abort.abort(),9000)
   next=Infinity
   try{
-   const r=await fetch(base+'/rest/v1/rpc/gw_live520',{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({known:stamp}),cache:'no-store',signal:abort.signal})
+   const r=await fetch(base+'/rest/v1/rpc/'+(options.rpc||'gw_live520'),{method:'POST',headers:{apikey:cfg.publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({known:stamp}),cache:'no-store',signal:abort.signal})
    if(!valid()||document.hidden)return
    if([401,403].includes(r.status)){close();denied();return}
    if(!r.ok)throw Error()
@@ -61,7 +61,7 @@ function stream520(box,active,onData,onState,denied){
    connect(d.topic)
    onData(d);stamp=d.version;failures=0
    onState(joined?'push':'poll',d.server)
-   next=Math.min(next,Date.now()+(joined?20000:5000))
+   next=Math.min(next,Date.now()+(joined?(options.pushInterval||20000):5000))
   }catch{
    if(valid()&&!document.hidden){
     onState('offline');next=Date.now()+Math.min(30000,2000*2**Math.min(4,failures++))

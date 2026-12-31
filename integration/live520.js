@@ -12,8 +12,8 @@ function side520(){
  b.innerHTML=f141Icon('home')+'<span class="gw-side-label">Gewerkora Live</span>'
  return b
 }
-let route520=['/live.html','/r520-online.html'].includes(location.pathname)
-function landing520(){if(route520&&owner350()){route520=false;queueMicrotask(start520)}}
+let route520=['/live.html','/r656-online.html','/r520-online.html'].includes(location.pathname)
+function landing520(){if(route520&&owner350()){route520=false;queueMicrotask(location.pathname==='/r520-online.html'?startClassic520:start520)}}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-start520]')
  if(!b||!owner350())return
@@ -21,7 +21,8 @@ document.addEventListener('click',e=>{
  b.closest('details')?.removeAttribute('open')
  start520()
 })
-function start520(){
+function start520(){return startOcc656()}
+function startClassic520(){
  if(!owner350()||document.getElementById('live520'))return
  const user=profile,box=document.createElement('dialog'),h=h430
  const btn=(k,s,v='',on=false)=>'<button type="button" data-l="'+k+'" data-v="'+h(v)+'" class="'+(on?'sel':'')+'">'+h(s)+'</button>'

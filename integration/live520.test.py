@@ -37,6 +37,7 @@ def ready():
  assert ev('()=>ws.private')
  assert not errors,errors
 p.locator('#board140 [data-start520]').click()
+p.locator('#occ656 [data-occ=classic]').click()
 ready()
 assert q('.pulse').count()==0
 assert q('.stats b').all_text_contents()==['2','1','1','2']
@@ -94,12 +95,13 @@ q('button').first.click()
 mock()
 p.locator('[data-gw-group="Meine Zentrale"] summary').click()
 p.locator('[data-gw-group="Meine Zentrale"] [data-start520]').click()
+p.locator('#occ656 [data-occ=classic]').click()
 ready()
 ev('()=>ownerClearSession()')
 assert not p.locator('#live520').count()
 assert ev('()=>ws.readyState===3')
 assert not errors,errors
-p.goto('http://localhost/live.html')
+p.goto('http://localhost/r520-online.html')
 confirm_owner()
 p.locator('#live520').wait_for()
 assert not errors,errors
