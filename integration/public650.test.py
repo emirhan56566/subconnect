@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 exec(Path('integration/entry140.test.py').read_text().split('assert not p.locator("#gw-sidebar")')[0])
 html=(root/'index.html').read_text()
-assert 'R660-ONLINE' in html
+assert 'R670-ONLINE' in html
 aliases=[f for f in root.glob('*.html') if not f.name.startswith('test-') and (f.name.startswith('erp-') or f.name.endswith('-online.html') or f.name in ['erp.html','kunden.html','auftraege.html','vertrieb.html','regelwerk.html','postfach.html','live.html','finanzcenter.html','vergabe.html','dokumente.html','fachbetriebe.html','personalplanung.html','prozessfristen.html','zentrale.html','pruefzentrale.html','workflows.html','index.html','marketplace-staging.html'])]
 for f in aliases:assert f.read_text()==html,f
 script=(root/'marketplace-staging.js').read_text()
@@ -12,7 +12,7 @@ assert (root/re.search('href="(workspace-[a-f0-9]{16}.css)"',html)[1]).stat().st
 # Check all assembled user-facing release labels against the HTML declaration.
 release=re.search(r'name="gw-release" content="[^"]*-(R[0-9]+)-ONLINE-',html)[1]
 labels=re.findall(r'(?<![A-Za-z0-9])R[0-9]{3}(?= · (?:GESCHÜTZTER TESTBETRIEB|TESTBETRIEB|INTERNER TEST|\$\{step)|</small>|</span>| &nbsp; · &nbsp; TESTBETRIEB|</b>)',script)
-assert labels.count(release)>=12 and 'R650' not in labels and 'R656' not in labels,labels
+assert labels.count(release)>=12 and not set(labels).intersection({'R650','R656','R660'}),labels
 for key in ['form','action']:
  names=set(re.findall(r'data-'+key+'="([a-zA-Z0-9_:-]+)"',script))
  for name in names:
@@ -23,7 +23,7 @@ for key in ['form','action']:
   assert re.search("""['"]"""+re.escape(name)+"""['"]""",stripped),name
  print('Static references',key,len(names))
 print('Same version',len(aliases),'entry files',flush=True)
-for path in ['r660-online','r656-online','r650-online','vertrieb','regelwerk','r640-online','r620-online','erp']:
+for path in ['r670-online','r660-online','r656-online','r650-online','vertrieb','regelwerk','r640-online','r620-online','erp']:
  p.goto('http://localhost/'+path+'.html')
  assert p.locator('[data-form=login] button').inner_text()=='Anmelden'
  assert not p.locator('#gw-sidebar,#board140,#studio600').count()
@@ -59,5 +59,5 @@ for key in ev("()=>oldTrades()"):
  ev("()=>document.querySelector('[data-action=nav][data-id=home]').click()")
  p.wait_for_function("()=>!busy&&document.querySelector('#quickstart')")
 assert not errors,errors
-print('PASS public pages',len(pages),'trade shortcuts 18, eight login gates and invalid login')
+print('PASS public pages',len(pages),'trade shortcuts 18, nine login gates and invalid login')
 b.close();pw.stop()

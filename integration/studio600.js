@@ -28,7 +28,7 @@ function studio600(tab,job=''){
  const safe=()=>check600(valid(),'Sitzung beendet.')
  const discard=()=>!dirty||confirm('Nicht gespeicherte Änderungen verwerfen?')
  dlg.id='studio600';dlg.setAttribute('aria-labelledby','title600')
- dlg.innerHTML='<header><div><small>GEWERKORA · R660 · INTERNER TEST</small><h2 id="title600">Auftragsverwaltung</h2></div>'+btn('close','Schließen')+'</header><div role="status"></div><div class="work600"></div>'
+ dlg.innerHTML='<header><div><small>GEWERKORA · R670 · INTERNER TEST</small><h2 id="title600">Auftragsverwaltung</h2></div>'+btn('close','Schließen')+'</header><div role="status"></div><div class="work600"></div>'
  document.body.append(dlg);dlg.showModal()
  const root=get('.work600'),note=m=>get('[role=status]').textContent=m
  const timer=setInterval(()=>{if(!valid()){clearInterval(timer);dlg.remove()}},1300)

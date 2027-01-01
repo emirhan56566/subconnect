@@ -80,7 +80,7 @@ for(const anchor of ['<gw-hub job=', 'data-save530','gw-trade-questions></gw-tra
 if(!script.includes("customElements.define('gw-post'")||!script.includes("gw_staff28")||script.toString().split('<gw-post job=').length!==3)throw Error('Missing R28/R29');
 for(const anchor of ['<gw-tenders55>','<gw-bidder55>',"customElements.define('gw-tenders55'",'<gw-cockpit ','<gw-supplement job=','<gw-preflight>',"customElements.define('gw-cockpit'"])if(!script.includes(anchor))throw Error('Missing integration '+anchor)
 const revision = createHash('sha256').update(uiVersion).update(readFileSync(join(root,'integration/quality650.css'))).update(html).update(script).digest('hex').slice(0,16);
-const release = '2026-12-31-'+uiVersion+'-ONLINE';
+const release = '2027-01-01-'+uiVersion+'-ONLINE';
 const scriptFile = 'marketplace-staging-' + revision + '.js';
 if (!html.includes('src="marketplace-staging.js"')) throw new Error('Missing staging script tag');
 const inlinePage = html.replace('<title>Gewerkora | Staging</title>','<title>Gewerkora | Fachbetriebe finden und Projekte anfragen · Testumgebung</title><meta name="description" content="Projekt beschreiben, Anfragen verwalten und Angebote von Fachbetrieben prüfen. Gewerkora Testumgebung."><link rel="preload" as="script" href="'+scriptFile+'">').replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + csp + '">').replace('src="marketplace-staging.js"','src="'+scriptFile+'"').replace('</head>','<meta name="gw-release" content="'+release+'-'+revision+'"></head>');
@@ -114,6 +114,7 @@ writeFileSync(join(out,'auftraege.html'),page);
 writeFileSync(join(out,'r520-online.html'),page);
 writeFileSync(join(out,'r480-online.html'),page);
 writeFileSync(join(out,'live.html'),page);
+writeFileSync(join(out,'r660-online.html'),page);
 writeFileSync(join(out,'r656-online.html'),page);
 writeFileSync(join(out,'r650-online.html'),page);
 writeFileSync(join(out,'r430-online.html'),page);

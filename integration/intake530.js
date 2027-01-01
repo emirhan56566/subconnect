@@ -94,7 +94,7 @@ function restoredRequest(){
   <button type="button" class="alt" data-edit530="${sos?0:1}">Angaben ändern</button></div>`+(last?contact530(d,sos):'<p>Es wurden noch keine Betriebe kontaktiert.</p>')
  }
  a.innerHTML=`<article id="intake530" class="wizard-panel ${sos?'urgent530':''}">
- <div class="heading530"><span>${sos?'SOS-Anfrage':'Projektanfrage'}</span><small>R660 · ${step+1} / ${labels.length}</small></div>
+ <div class="heading530"><span>${sos?'SOS-Anfrage':'Projektanfrage'}</span><small>R670 · ${step+1} / ${labels.length}</small></div>
  <div class="steps530">${labels.map((l,i)=>`<button type="button" data-edit530="${i}" ${i>=step?'disabled':''} ${step===i?'aria-current="step"':''} data-past="${i<step}">${l}</button>`).join('')}</div>
  <h2 tabindex="-1">${last?'Wie erreichen wir Sie?':sos?'Wo wird Hilfe benötigt?':['Wo findet das Projekt statt?','Was ist geplant?','Stimmen Ihre Angaben?'][step]}</h2>
  ${sos?'<p class="hint530">Kein Notrufdienst. Bei akuter Gefahr 112 wählen. Keine garantierte Einsatzzeit.</p>':''}

@@ -25,6 +25,8 @@ await raw(fs.readFileSync('integration/team400.sql','utf8'))
 const call=async(op,p={})=>(await one('select public.gw_ops390($1,$2) r',[op,{confirm:'yes',rev:0,...p}])).r
 await tick()
 if(process.argv.includes('--browser-fixture')){
+ // The scoring fixture requires a completed, fully paid local test order.
+ if(process.argv.includes('--completed-order'))await raw("update gewerkora_erp.bills100 set paid=gross,finished='test'")
  const io=(await import('node:readline')).createInterface({input:process.stdin})
  for await(const line of io){
   try{

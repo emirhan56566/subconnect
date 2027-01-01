@@ -20,7 +20,7 @@ p.route("**/*",serve)
 p.goto("http://localhost/")
 ev=p.evaluate
 assert not p.locator("#gw-sidebar").count()
-for path in ('erp.html','r660-online.html','r656-online.html','r650-online.html','pruefzentrale.html','zentrale.html','live.html','r520-online.html','r480-online.html','r430-online.html','r400-online.html','r390-online.html','workflows.html','r350-online.html','r280-online.html','r220-online.html','r190-online.html','r170-online.html','r161-online.html','r141-online.html','r140-online.html','r90-online.html'):
+for path in ('erp.html','r670-online.html','r660-online.html','r656-online.html','r650-online.html','pruefzentrale.html','zentrale.html','live.html','r520-online.html','r480-online.html','r430-online.html','r400-online.html','r390-online.html','workflows.html','r350-online.html','r280-online.html','r220-online.html','r190-online.html','r170-online.html','r161-online.html','r141-online.html','r140-online.html','r90-online.html'):
  p.goto('http://localhost/'+path)
  assert p.locator('[data-form=login]').count()==1,path
  assert not p.locator('#gw-sidebar,#board140,#auto350,#ops390,#vault430,#hub480,#live520,#occ656,[data-start520],[data-start480],[data-center390],[data-open350]').count()
@@ -85,7 +85,10 @@ for w,h in [(1366,720),(1024,650),(768,780),(390,760),(320,620)]:
  return b.right<=innerWidth+1&&b.top>=0&&b.bottom<=innerHeight&&(b.right<r.left||b.bottom<r.top)}"""),w
  top.click()
  check_workflows()
- if w<=760:p.locator('[data-g90-bar] button').first.tap()
+ if w<=760:
+  menu=p.locator('[data-g90-bar] button').first
+  assert menu.bounding_box()['height']>=44
+  menu.tap()
  link=p.locator('#gw-sidebar .gw-side-list > [data-open350]')
  assert link.evaluate("""e=>{const b=e.getBoundingClientRect(),r=e.parentElement.getBoundingClientRect()
  return b.top>=r.top&&b.bottom<=r.bottom&&b.left>=0&&b.right<=innerWidth+1}"""),w

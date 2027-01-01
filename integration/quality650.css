@@ -15,3 +15,40 @@
  :is(#app,dialog) :is(input:not([type=checkbox],[type=radio]),select,textarea){min-inline-size:0;max-inline-size:100%;font-size:16px}
  :is(#studio600,#board140,#network580,#orders540,#crm550,#queue560) button{min-block-size:42px}
 }
+
+/* R670. The scroll area, not each grid row, must absorb the height constraint.
+   Otherwise the message table collapses when a preceding disclosure expands. */
+#hub480 main{grid-auto-rows:max-content;scroll-padding-block:12px}
+#hub480 .table480{min-block-size:min-content;scroll-padding-top:3rem}
+#hub480 .table480 th{z-index:1}
+:is(#app,dialog,#gw-sidebar,#nav) :is(button,input,select,textarea,summary,a[href],[tabindex]):focus-visible{
+ outline:3px solid #197bbd;outline-offset:2px;scroll-margin-block:14px
+}
+.g90-dark :is(#app,dialog,#gw-sidebar) :focus-visible{outline-color:#65d7ff}
+dialog.f100{grid-auto-rows:max-content;scroll-padding-block:80px 60px}
+dialog.f100 :is(.f100-row,fieldset,article,section,.f100-line){min-inline-size:0}
+@media(max-width:780px),(max-height:560px){
+ dialog.f100 header,dialog.f100 [data-error100]:not(:empty){position:static}
+ dialog.f100{scroll-padding-block:12px}
+ dialog.f100 .f100-row>button{flex:1 1 9rem}
+}
+@media(max-width:760px){
+ #app .b140 :is(button,select,input),#app .b140 .b140-pair button,
+ #app :is(button,summary),dialog[open] :is(button,summary),
+ :is(#occ656,#desk220,#money280,#ops390,#hub480,#master190,#finance100) :is(button,summary){
+  min-block-size:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.3
+ }
+ #app summary,dialog[open] summary{box-sizing:border-box;padding-block:11px}
+ #app .b140 nav{flex-wrap:wrap}
+ #app .b140-tools :is(input,select),#app .b140 :is(input,select),dialog[open] :is(input:not([type=checkbox],[type=radio]),select,textarea){font-size:16px}
+ #app :is(input[type=file],fieldset),dialog[open] :is(input[type=file],fieldset){min-width:0;max-width:100%}
+}
+@media(max-width:760px){
+ #footer .footgrid button,.gw-erp-shell #app [data-g90-bar] button.g90-btn,
+ #gw-sidebar .gw-side-head button,#gw-sidebar .g90-link button:is(.g90-btn,.w110-badge,.gw-side-link),
+ #gw-sidebar .gw-side-group>summary{
+  min-height:44px;box-sizing:border-box
+ }
+ #footer .footgrid button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ #gw-sidebar .g90-link button:is(.g90-btn,.w110-badge){min-width:40px}
+}
